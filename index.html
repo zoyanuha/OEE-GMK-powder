@@ -567,33 +567,52 @@
     return { dt, runMin, good, stdOut, A, P, Q, OEE };
   }
 
-  // Safe Excel reader: anti ghost-rows freeze + deteksi header otomatis
-  function parseExcelSafe(arrayBuffer, headerHints = [], opts = {}) {
-    const maxEmptyStreak = opts.maxEmptyStreak ?? 80;
-    const maxRows = opts.maxRows ?? 50000;
-    const maxCols = opts.maxCols ?? 40;
+  // Safe Excel reader: anti ghost-rows freeze + deteksi header otomatis + yield UI
+  async function parseExcelSafe(arrayBuffer, headerHints = [], opts = {}) {
+    const maxEmptyStreak = opts.maxEmptyStreak ?? 60;
+    const maxRows = opts.maxRows ?? 25000;
+    const maxCols = opts.maxCols ?? 35;
 
-    const wb = XLSX.read(arrayBuffer, { type: "array", dense: true });
+    // Baca hanya sheet terakhir jika didukung, atau parse ringan
+    const wb = XLSX.read(arrayBuffer, {
+      type: "array",
+      dense: true,
+      cellFormula: false,
+      cellHTML: false,
+      cellStyles: false
+    });
     const sheetName = wb.SheetNames[wb.SheetNames.length - 1];
     const ws = wb.Sheets[sheetName];
     if (!ws || !ws["!ref"]) return { rows: [], truncated: false, skippedGhost: 0 };
 
     const ref = XLSX.utils.decode_range(ws["!ref"]);
+    // Batasi row range awal agar tidak loop jutaan ghost rows di !ref
+    const safeEndRow = Math.min(ref.e.r, ref.s.r + maxRows * 3);
     const colEnd = Math.min(ref.e.c, ref.s.c + maxCols - 1);
     const matrix = [];
     let emptyStreak = 0;
-    let truncated = false;
+    let truncated = ref.e.r > safeEndRow;
     let skippedGhost = 0;
 
-    for (let r = ref.s.r; r <= ref.e.r; r++) {
+    for (let r = ref.s.r; r <= safeEndRow; r++) {
+      if (r % 250 === 0) {
+        await new Promise(resolve => setTimeout(resolve, 0));
+      }
       if (matrix.length >= maxRows) {
         truncated = true;
         break;
       }
       const row = [];
       let hasValue = false;
+      const wsRow = ws.data?.[r];
+      if (!wsRow) {
+        emptyStreak++;
+        skippedGhost++;
+        if (emptyStreak >= maxEmptyStreak) break;
+        continue;
+      }
       for (let c = ref.s.c; c <= colEnd; c++) {
-        const cell = ws.data?.[r]?.[c];
+        const cell = wsRow[c];
         const val = cell ? cell.v : "";
         if (val !== null && val !== undefined && String(val).trim() !== "") hasValue = true;
         row.push(val ?? "");
@@ -627,6 +646,9 @@
     const headers = matrix[headerIdx].map((h, idx) => String(h || "").trim() || `__col_${idx}`);
     const rows = [];
     for (let i = headerIdx + 1; i < matrix.length; i++) {
+      if (i % 500 === 0) {
+        await new Promise(resolve => setTimeout(resolve, 0));
+      }
       const obj = {};
       let nonEmpty = false;
       for (let c = 0; c < headers.length; c++) {
@@ -759,10 +781,15 @@
       document.getElementById("dbStatus").textContent = `Live: Firestore (${DB_PREFIX}_*)`;
       document.getElementById("configNotice").classList.add("hidden");
 
+      let renderTimer = null;
+      const scheduleRender = () => {
+        clearTimeout(renderTimer);
+        renderTimer = setTimeout(() => renderAll(), 120);
+      };
       Object.keys(COL).forEach(key => {
         fs.onSnapshot(fs.collection(db, COL[key]), snap => {
           state[key] = snap.docs.map(d => ({ id: d.id, ...d.data() }));
-          renderAll();
+          scheduleRender();
         }, err => {
           console.error(err);
           document.getElementById("dbDot").className = "dot err";
@@ -1107,7 +1134,7 @@
     toast("Membaca JPT (mode aman ghost-rows)...");
     try {
       const buf = await file.arrayBuffer();
-      const { rows, truncated } = parseExcelSafe(buf, ["no batch", "bn", "produk", "product", "mesin", "por", "jumlah"]);
+      const { rows, truncated } = await parseExcelSafe(buf, ["no batch", "bn", "produk", "product", "mesin", "por", "jumlah"]);
       const tgl = document.getElementById("jptFilterTgl").value || todayStr();
       const docs = [];
       for (const r of rows) {
@@ -1124,7 +1151,7 @@
           qty: parseNumberSafe(pickField(r, ["Jumlah (Kg)", "Target (kg)", "Qty", "Hasil cetak (kg)"]))
         });
       }
-      await putDocsChunked("jpt_baris", docs);
+      await putDocsChunked("jpt_baris", docs, 50);
       toast(`${docs.length} baris JPT diimpor${truncated ? " (terpotong batas aman)" : ""}.`);
     } catch (err) {
       console.error(err);
@@ -1140,7 +1167,7 @@
     toast("Membaca JPR (mode aman ghost-rows)...");
     try {
       const buf = await file.arrayBuffer();
-      const { rows, truncated } = parseExcelSafe(buf, ["no batch", "nama product", "produk", "qty actual", "rencana kemas"]);
+      const { rows, truncated } = await parseExcelSafe(buf, ["no batch", "nama product", "produk", "qty actual", "rencana kemas"]);
       const tgl = document.getElementById("jprFilterTgl").value || todayStr();
       const docs = [];
       for (const r of rows) {
@@ -1157,7 +1184,7 @@
           rencana_kemas: String(pickField(r, ["Rencana Kemas", "Tanggal"])).trim()
         });
       }
-      await putDocsChunked("jpr_baris", docs);
+      await putDocsChunked("jpr_baris", docs, 50);
       toast(`${docs.length} baris JPR diimpor${truncated ? " (terpotong batas aman)" : ""}.`);
     } catch (err) {
       console.error(err);
