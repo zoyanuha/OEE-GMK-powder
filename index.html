@@ -498,7 +498,7 @@
     el.textContent = msg;
     el.style.display = "block";
     clearTimeout(toast._t);
-    toast._t = setTimeout(() => { el.style.display = "none"; }, 3000);
+    toast._t = setTimeout(() => { el.style.display = "none"; }, 3500);
   }
 
   function todayStr() {
@@ -514,6 +514,10 @@
     if (!s) return "-";
     const [y, m, d] = String(s).slice(0, 10).split("-");
     return (y && m && d) ? `${d}/${m}/${y}` : s;
+  }
+
+  function normalizeBatchKey(val) {
+    return String(val ?? "").trim().replace(/\.0+$/, "").replace(/\s+/g, " ");
   }
 
   function ekstrakKgDariProduk(produk) {
@@ -534,11 +538,11 @@
   }
 
   function cariPor(noBatch) {
-    const bn = String(noBatch || "").trim().toLowerCase();
+    const bn = normalizeBatchKey(noBatch).toLowerCase();
     if (!bn) return "";
-    const ref = state.por_referensi.find(r => String(r.no_batch || "").trim().toLowerCase() === bn);
+    const ref = state.por_referensi.find(r => normalizeBatchKey(r.no_batch).toLowerCase() === bn);
     if (ref && ref.no_por) return ref.no_por;
-    const b = [...state.batches].reverse().find(x => String(x.no_batch || "").trim().toLowerCase() === bn && x.no_por);
+    const b = [...state.batches].reverse().find(x => normalizeBatchKey(x.no_batch).toLowerCase() === bn && x.no_por);
     return b ? b.no_por : "";
   }
 
@@ -563,6 +567,99 @@
     return { dt, runMin, good, stdOut, A, P, Q, OEE };
   }
 
+  // Safe Excel reader: anti ghost-rows freeze + deteksi header otomatis
+  function parseExcelSafe(arrayBuffer, headerHints = [], opts = {}) {
+    const maxEmptyStreak = opts.maxEmptyStreak ?? 80;
+    const maxRows = opts.maxRows ?? 50000;
+    const maxCols = opts.maxCols ?? 40;
+
+    const wb = XLSX.read(arrayBuffer, { type: "array", dense: true });
+    const sheetName = wb.SheetNames[wb.SheetNames.length - 1];
+    const ws = wb.Sheets[sheetName];
+    if (!ws || !ws["!ref"]) return { rows: [], truncated: false, skippedGhost: 0 };
+
+    const ref = XLSX.utils.decode_range(ws["!ref"]);
+    const colEnd = Math.min(ref.e.c, ref.s.c + maxCols - 1);
+    const matrix = [];
+    let emptyStreak = 0;
+    let truncated = false;
+    let skippedGhost = 0;
+
+    for (let r = ref.s.r; r <= ref.e.r; r++) {
+      if (matrix.length >= maxRows) {
+        truncated = true;
+        break;
+      }
+      const row = [];
+      let hasValue = false;
+      for (let c = ref.s.c; c <= colEnd; c++) {
+        const cell = ws.data?.[r]?.[c];
+        const val = cell ? cell.v : "";
+        if (val !== null && val !== undefined && String(val).trim() !== "") hasValue = true;
+        row.push(val ?? "");
+      }
+      if (!hasValue) {
+        emptyStreak++;
+        skippedGhost++;
+        if (emptyStreak >= maxEmptyStreak) break;
+        continue;
+      }
+      emptyStreak = 0;
+      matrix.push(row);
+    }
+
+    if (!matrix.length) return { rows: [], truncated, skippedGhost };
+
+    // Cari baris header terbaik dalam 25 baris pertama
+    const hints = headerHints.map(h => h.toLowerCase());
+    let headerIdx = 0;
+    let bestScore = -1;
+    const scanLimit = Math.min(matrix.length, 25);
+    for (let i = 0; i < scanLimit; i++) {
+      const cells = matrix[i].map(v => String(v || "").trim().toLowerCase());
+      const score = cells.reduce((acc, c) => acc + (hints.some(h => c.includes(h)) ? 1 : 0), 0);
+      if (score > bestScore) {
+        bestScore = score;
+        headerIdx = i;
+      }
+    }
+
+    const headers = matrix[headerIdx].map((h, idx) => String(h || "").trim() || `__col_${idx}`);
+    const rows = [];
+    for (let i = headerIdx + 1; i < matrix.length; i++) {
+      const obj = {};
+      let nonEmpty = false;
+      for (let c = 0; c < headers.length; c++) {
+        const v = matrix[i][c] ?? "";
+        if (String(v).trim() !== "") nonEmpty = true;
+        obj[headers[c]] = v;
+      }
+      if (nonEmpty) rows.push(obj);
+    }
+
+    return { rows, truncated, skippedGhost };
+  }
+
+  function pickField(row, keys) {
+    for (const k of keys) {
+      if (k in row && String(row[k] ?? "").trim() !== "") return row[k];
+    }
+    const lowerMap = {};
+    for (const k of Object.keys(row)) lowerMap[k.toLowerCase().trim()] = row[k];
+    for (const k of keys) {
+      const lk = k.toLowerCase().trim();
+      if (lk in lowerMap && String(lowerMap[lk] ?? "").trim() !== "") return lowerMap[lk];
+    }
+    return "";
+  }
+
+  function parseNumberSafe(val) {
+    if (typeof val === "number") return Number.isFinite(val) ? val : 0;
+    const clean = String(val ?? "").replace(/[^\d.,-]/g, "").replace(",", ".");
+    const n = parseFloat(clean);
+    return Number.isFinite(n) ? n : 0;
+  }
+
   // Storage helpers (Firestore / localStorage fallback)
   function saveLocal() {
     localStorage.setItem(`${DB_PREFIX}_local_state`, JSON.stringify(state));
@@ -575,7 +672,6 @@
         return;
       } catch {}
     }
-    // Seed contoh awal agar langsung siap diskusi dengan SPV
     const t = todayStr();
     state.standar = [
       { id: "std_1", mesin: "Nautamix 1", produk: "Powder Mix 24 x 250 g", std_jam: 150 },
@@ -600,7 +696,7 @@
     saveLocal();
   }
 
-  async function putDoc(colKey, docObj) {
+  async function putDoc(colKey, docObj, { skipRender = false } = {}) {
     const id = docObj.id || uid(colKey);
     const data = { ...docObj, id };
     if (useFirebase && db && fs) {
@@ -609,10 +705,31 @@
       const idx = state[colKey].findIndex(x => x.id === id);
       if (idx >= 0) state[colKey][idx] = data;
       else state[colKey].push(data);
+      if (!skipRender) {
+        saveLocal();
+        renderAll();
+      }
+    }
+    return id;
+  }
+
+  async function putDocsChunked(colKey, docs, chunkSize = 25) {
+    if (!docs.length) return;
+    if (useFirebase && db && fs) {
+      for (let i = 0; i < docs.length; i += chunkSize) {
+        const slice = docs.slice(i, i + chunkSize);
+        await Promise.all(slice.map(d => fs.setDoc(fs.doc(db, COL[colKey], d.id), d)));
+        await new Promise(r => setTimeout(r, 0));
+      }
+    } else {
+      for (const d of docs) {
+        const idx = state[colKey].findIndex(x => x.id === d.id);
+        if (idx >= 0) state[colKey][idx] = d;
+        else state[colKey].push(d);
+      }
       saveLocal();
       renderAll();
     }
-    return id;
   }
 
   async function delDoc(colKey, id) {
@@ -679,13 +796,13 @@
     const mesinUnik = [...new Set(state.jpt_baris.map(x => x.mesin).filter(Boolean))].sort();
     selMesin.innerHTML = `<option value="">Semua mesin</option>` + mesinUnik.map(m => `<option ${m===fMesin?"selected":""}>${m}</option>`).join("");
 
-    let rows = state.jpt_baris.filter(r => (!fTgl || r.tanggal === fTgl) && (!fMesin || r.mesin === fMesin));
+    const rows = state.jpt_baris.filter(r => (!fTgl || r.tanggal === fTgl) && (!fMesin || r.mesin === fMesin));
     const statusMap = {};
-    state.batches.forEach(b => { statusMap[b.no_batch] = b.selesai ? (b.hasil === "OK" ? "Ended" : "Not OK") : "Belum selesai"; });
+    state.batches.forEach(b => { statusMap[normalizeBatchKey(b.no_batch)] = b.selesai ? (b.hasil === "OK" ? "Ended" : "Not OK") : "Belum selesai"; });
 
     const counts = { "Belum dikerjakan": 0, "Belum selesai": 0, "Ended": 0 };
     rows.forEach(r => {
-      const st = statusMap[r.no_batch] || "Belum dikerjakan";
+      const st = statusMap[normalizeBatchKey(r.no_batch)] || "Belum dikerjakan";
       counts[st] = (counts[st] || 0) + 1;
     });
     document.getElementById("jptKpi").innerHTML = Object.entries(counts)
@@ -699,7 +816,7 @@
         lastGrp = grp;
         html += `<tr class="grp-row"><td colspan="6">${MESIN_KE_LINE[r.mesin] || r.mesin}</td></tr>`;
       }
-      const st = statusMap[r.no_batch] || "Belum dikerjakan";
+      const st = statusMap[normalizeBatchKey(r.no_batch)] || "Belum dikerjakan";
       const pill = st === "Ended" ? "pill-ok" : st === "Belum selesai" ? "pill-warn" : "pill-info";
       html += `<tr><td>${fmtDateId(r.tanggal)}</td><td>${r.no_por || cariPor(r.no_batch) || "-"}</td><td>${r.produk}</td><td>${r.no_batch}</td><td class="right">${Number(r.qty||0).toLocaleString("id-ID")}</td><td><span class="pill ${pill}">${st}</span></td></tr>`;
     });
@@ -711,16 +828,16 @@
     const fMesin = document.getElementById("jprFilterMesin").value;
     const rows = state.jpr_baris.filter(r => (!fTgl || r.tanggal === fTgl) && (!fMesin || r.mesin === fMesin));
     const statusMap = {};
-    state.batches.forEach(b => { statusMap[b.no_batch] = b.selesai ? (b.hasil === "OK" ? "Ended" : "Not OK") : "Belum selesai"; });
+    state.batches.forEach(b => { statusMap[normalizeBatchKey(b.no_batch)] = b.selesai ? (b.hasil === "OK" ? "Ended" : "Not OK") : "Belum selesai"; });
 
     const counts = { "Belum dikerjakan": 0, "Belum selesai": 0, "Ended": 0 };
-    rows.forEach(r => { const st = statusMap[r.no_batch] || "Belum dikerjakan"; counts[st] = (counts[st] || 0) + 1; });
+    rows.forEach(r => { const st = statusMap[normalizeBatchKey(r.no_batch)] || "Belum dikerjakan"; counts[st] = (counts[st] || 0) + 1; });
     document.getElementById("jprKpi").innerHTML = Object.entries(counts)
       .map(([k, v]) => `<div class="kpi"><div class="lbl">${k}</div><div class="val">${v}</div></div>`).join("");
 
     const tbody = document.querySelector("#jprTable tbody");
     tbody.innerHTML = rows.map(r => {
-      const st = statusMap[r.no_batch] || "Belum dikerjakan";
+      const st = statusMap[normalizeBatchKey(r.no_batch)] || "Belum dikerjakan";
       return `<tr><td>${fmtDateId(r.tanggal)}</td><td>${cariPor(r.no_batch)||"-"}</td><td>${r.nama_produk}</td><td>${r.no_batch}</td><td class="right">${Number(r.qty_actual||0).toLocaleString("id-ID")}</td><td>${fmtDateId(r.rencana_kemas)}</td><td>${st}</td></tr>`;
     }).join("") || `<tr><td colspan="7" style="text-align:center;color:var(--muted);">Belum ada data JPR.</td></tr>`;
   }
@@ -983,55 +1100,71 @@
     document.getElementById("stdProduk").value = "";
   });
 
-  // Upload Excel JPT / JPR (SheetJS)
+  // Upload Excel JPT / JPR (Safe SheetJS + chunked save)
   document.getElementById("jptFile").addEventListener("change", async e => {
     const file = e.target.files[0];
     if (!file) return;
-    const buf = await file.arrayBuffer();
-    const wb = XLSX.read(buf, { type: "array" });
-    const ws = wb.Sheets[wb.SheetNames[wb.SheetNames.length - 1]];
-    const rows = XLSX.utils.sheet_to_json(ws, { defval: "" });
-    const tgl = document.getElementById("jptFilterTgl").value || todayStr();
-    let count = 0;
-    for (const r of rows) {
-      const bn = String(r["No Batch"] || r["BN"] || r["no_batch"] || "").trim();
-      const prod = String(r["Produk"] || r["Mesin (produk)"] || r["Product Description"] || "").trim();
-      if (!bn && !prod) continue;
-      await putDoc("jpt_baris", {
-        id: uid("jpt"), tanggal: tgl,
-        mesin: String(r["Mesin"] || r["Line"] || "Nautamix 1").trim(),
-        no_por: String(r["No Por"] || r["No POR"] || "").trim(),
-        produk: prod, no_batch: bn,
-        qty: Number(r["Jumlah (Kg)"] || r["Target (kg)"] || r["Qty"] || 0)
-      });
-      count++;
+    toast("Membaca JPT (mode aman ghost-rows)...");
+    try {
+      const buf = await file.arrayBuffer();
+      const { rows, truncated } = parseExcelSafe(buf, ["no batch", "bn", "produk", "product", "mesin", "por", "jumlah"]);
+      const tgl = document.getElementById("jptFilterTgl").value || todayStr();
+      const docs = [];
+      for (const r of rows) {
+        const bn = normalizeBatchKey(pickField(r, ["No Batch", "BN", "no_batch", "Batch"]));
+        const prod = String(pickField(r, ["Produk", "Mesin (produk)", "Product Description", "Product"])).trim();
+        if (!bn && !prod) continue;
+        docs.push({
+          id: uid("jpt"),
+          tanggal: tgl,
+          mesin: String(pickField(r, ["Mesin", "Line", "line"]) || "Nautamix 1").trim(),
+          no_por: String(pickField(r, ["No Por", "No POR", "POR No", "POR"])).trim(),
+          produk: prod,
+          no_batch: bn,
+          qty: parseNumberSafe(pickField(r, ["Jumlah (Kg)", "Target (kg)", "Qty", "Hasil cetak (kg)"]))
+        });
+      }
+      await putDocsChunked("jpt_baris", docs);
+      toast(`${docs.length} baris JPT diimpor${truncated ? " (terpotong batas aman)" : ""}.`);
+    } catch (err) {
+      console.error(err);
+      toast("Gagal memproses file JPT.");
+    } finally {
+      e.target.value = "";
     }
-    toast(`${count} baris JPT berhasil diimpor.`);
   });
 
   document.getElementById("jprFile").addEventListener("change", async e => {
     const file = e.target.files[0];
     if (!file) return;
-    const buf = await file.arrayBuffer();
-    const wb = XLSX.read(buf, { type: "array" });
-    const ws = wb.Sheets[wb.SheetNames[wb.SheetNames.length - 1]];
-    const rows = XLSX.utils.sheet_to_json(ws, { defval: "" });
-    const tgl = document.getElementById("jprFilterTgl").value || todayStr();
-    let count = 0;
-    for (const r of rows) {
-      const bn = String(r["No Batch"] || r["no_batch"] || "").trim();
-      const prod = String(r["Nama Product"] || r["nama_produk"] || "").trim();
-      if (!bn || !prod) continue;
-      await putDoc("jpr_baris", {
-        id: uid("jpr"), tanggal: tgl,
-        mesin: String(r["Mesin"] || "Manual Kemas").trim(),
-        nama_produk: prod, no_batch: bn,
-        qty_actual: Number(r["Qty Actual"] || r["Qty Actual (Kg)"] || 0),
-        rencana_kemas: String(r["Rencana Kemas"] || "").trim()
-      });
-      count++;
+    toast("Membaca JPR (mode aman ghost-rows)...");
+    try {
+      const buf = await file.arrayBuffer();
+      const { rows, truncated } = parseExcelSafe(buf, ["no batch", "nama product", "produk", "qty actual", "rencana kemas"]);
+      const tgl = document.getElementById("jprFilterTgl").value || todayStr();
+      const docs = [];
+      for (const r of rows) {
+        const bn = normalizeBatchKey(pickField(r, ["No Batch", "BN", "no_batch"]));
+        const prod = String(pickField(r, ["Nama Product", "nama_produk", "Product Description", "Produk"])).trim();
+        if (!bn || !prod) continue;
+        docs.push({
+          id: uid("jpr"),
+          tanggal: tgl,
+          mesin: String(pickField(r, ["Mesin", "Line"]) || "Manual Kemas").trim(),
+          nama_produk: prod,
+          no_batch: bn,
+          qty_actual: parseNumberSafe(pickField(r, ["Qty Actual", "Qty Actual (Kg)", "Qty"])),
+          rencana_kemas: String(pickField(r, ["Rencana Kemas", "Tanggal"])).trim()
+        });
+      }
+      await putDocsChunked("jpr_baris", docs);
+      toast(`${docs.length} baris JPR diimpor${truncated ? " (terpotong batas aman)" : ""}.`);
+    } catch (err) {
+      console.error(err);
+      toast("Gagal memproses file JPR.");
+    } finally {
+      e.target.value = "";
     }
-    toast(`${count} baris JPR berhasil diimpor.`);
   });
 
   // Export Excel Format Template OEE SPV (20 kolom)
