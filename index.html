@@ -939,7 +939,9 @@
       const pill = stApp === "Ended" ? "pill-ok" : stApp === "Belum selesai" ? "pill-warn" : "pill-info";
       const porVal = r.no_por || cariPor(r.no_batch) || "-";
       const waktuVal = formatWaktuExcel(r.waktu);
-      html += `<tr><td>${porVal}</td><td>${r.produk}</td><td>${r.no_batch}</td><td class="right">${Number(r.qty||0).toLocaleString("id-ID")}</td><td>${waktuVal}</td><td><span class="pill ${pill}">${stLabel}</span></td></tr>`;
+      const matchBatch = state.batches.find(b => normalizeBatchKey(b.no_batch) === normalizeBatchKey(r.no_batch) && b.produk);
+      const prodVal = (r.produk && r.produk !== "(Tanpa nama produk)") ? r.produk : (matchBatch ? matchBatch.produk : "-");
+      html += `<tr><td>${porVal}</td><td>${prodVal}</td><td>${r.no_batch}</td><td class="right">${Number(r.qty||0).toLocaleString("id-ID")}</td><td>${waktuVal}</td><td><span class="pill ${pill}">${stLabel}</span></td></tr>`;
     });
     tbody.innerHTML = html || `<tr><td colspan="6" style="text-align:center;color:var(--muted);">Belum ada data JPT.</td></tr>`;
   }
@@ -1264,14 +1266,15 @@
       const docs = [];
 
       for (const r of rows) {
-        const hariRaw = String(pickField(r, ["Hari/Tanggal", "Hari / Tanggal", "Tanggal"])).trim();
-        const porRaw = String(pickField(r, ["No Por", "No POR", "POR No", "POR"])).trim();
-        const lineRaw = String(pickField(r, ["Line", "Mesin", "Unit"])).trim();
-        const prodRaw = String(pickField(r, ["Product Description", "Produk", "Nama Produk", "Product"])).trim();
-        const bnRaw = normalizeBatchKey(pickField(r, ["No Batch", "BN", "Batch"]));
-        const qtyRaw = parseNumberSafe(pickField(r, ["Jumlah (Kg)", "Jumlah Kg", "Qty", "Target (kg)"]));
-        const waktuRaw = formatWaktuExcel(pickField(r, ["Waktu", "Waktu ", "Jam", "Estimasi Waktu", "Estimasi"]));
-        const statusPorRaw = String(pickField(r, ["Status Por", "Status POR", "Status"])).trim();
+        const vals = Object.values(r);
+        const hariRaw = String(pickField(r, ["Hari/Tanggal", "Hari / Tanggal", "Tanggal"]) || vals[0] || "").trim();
+        const porRaw = String(pickField(r, ["No Por", "No POR", "POR No", "POR"]) || vals[1] || "").trim();
+        const lineRaw = String(pickField(r, ["Line", "Mesin", "Unit"]) || vals[2] || "").trim();
+        const prodRaw = String(pickField(r, ["Product Description", "Produk", "Nama Produk", "Product", "Deskripsi", "Item", "Material", "Nama Barang"]) || vals[3] || "").trim();
+        const bnRaw = normalizeBatchKey(pickField(r, ["No Batch", "BN", "Batch"]) || vals[4] || "");
+        const qtyRaw = parseNumberSafe(pickField(r, ["Jumlah (Kg)", "Jumlah Kg", "Qty", "Target (kg)"]) || vals[5] || 0);
+        const waktuRaw = formatWaktuExcel(pickField(r, ["Waktu", "Waktu ", "Jam", "Estimasi Waktu", "Estimasi"]) || vals[6] || "");
+        const statusPorRaw = String(pickField(r, ["Status Por", "Status POR", "Status"]) || "").trim();
 
         // Baris pemisah tanggal (contoh: "Senin, 21 Desember 2026")
         if (hariRaw && !bnRaw && !qtyRaw && !prodRaw) {
