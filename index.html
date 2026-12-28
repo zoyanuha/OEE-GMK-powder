@@ -264,7 +264,7 @@
     <div class="kpi-grid" id="jptKpi"></div>
     <div class="card">
       <div class="table-wrap"><table id="jptTable"><thead><tr>
-        <th>Hari / Tanggal</th><th>No POR</th><th>Mesin / Produk</th><th>No Batch</th><th class="right">Jumlah (Kg)</th><th>Status</th>
+        <th>Hari / Tanggal</th><th>No POR</th><th>Mesin</th><th>Produk</th><th>No Batch</th><th class="right">Jumlah (Kg)</th><th>Waktu</th><th>Status POR</th><th>Status</th>
       </tr></thead><tbody></tbody></table></div>
     </div>
   </section>
@@ -904,17 +904,20 @@
 
     const tbody = document.querySelector("#jptTable tbody");
     let html = "", lastGrp = "";
-    rows.sort((a, b) => `${a.mesin}|${a.tanggal}|${a.no_batch}`.localeCompare(`${b.mesin}|${b.tanggal}|${b.no_batch}`)).forEach(r => {
-      const grp = `${r.tanggal}|${r.mesin}`;
+    rows.sort((a, b) => `${a.mesin}|${a.hari_tanggal || a.tanggal}|${a.no_batch}`.localeCompare(`${b.mesin}|${b.hari_tanggal || b.tanggal}|${b.no_batch}`)).forEach(r => {
+      const grp = `${r.hari_tanggal || r.tanggal}|${r.mesin}`;
       if (grp !== lastGrp) {
         lastGrp = grp;
-        html += `<tr class="grp-row"><td colspan="6">${MESIN_KE_LINE[r.mesin] || r.mesin}</td></tr>`;
+        html += `<tr class="grp-row"><td colspan="9">${MESIN_KE_LINE[r.mesin] || r.mesin} — ${r.hari_tanggal || fmtDateId(r.tanggal)}</td></tr>`;
       }
       const st = statusMap[normalizeBatchKey(r.no_batch)] || "Belum dikerjakan";
       const pill = st === "Ended" ? "pill-ok" : st === "Belum selesai" ? "pill-warn" : "pill-info";
-      html += `<tr><td>${fmtDateId(r.tanggal)}</td><td>${r.no_por || cariPor(r.no_batch) || "-"}</td><td>${r.produk}</td><td>${r.no_batch}</td><td class="right">${Number(r.qty||0).toLocaleString("id-ID")}</td><td><span class="pill ${pill}">${st}</span></td></tr>`;
+      const porVal = r.no_por || cariPor(r.no_batch) || "-";
+      const waktuVal = r.waktu || "-";
+      const stPorVal = r.status_por || "-";
+      html += `<tr><td>${r.hari_tanggal || fmtDateId(r.tanggal)}</td><td>${porVal}</td><td>${MESIN_KE_LINE[r.mesin] || r.mesin}</td><td>${r.produk}</td><td>${r.no_batch}</td><td class="right">${Number(r.qty||0).toLocaleString("id-ID")}</td><td>${waktuVal}</td><td>${stPorVal}</td><td><span class="pill ${pill}">${st}</span></td></tr>`;
     });
-    tbody.innerHTML = html || `<tr><td colspan="6" style="text-align:center;color:var(--muted);">Belum ada data JPT.</td></tr>`;
+    tbody.innerHTML = html || `<tr><td colspan="9" style="text-align:center;color:var(--muted);">Belum ada data JPT.</td></tr>`;
   }
 
   function renderJpr() {
@@ -1219,62 +1222,66 @@
       const buf = await file.arrayBuffer();
       const { rows, truncated, sheetName } = await parseExcelSafe(
         buf,
-        ["no batch", "bn", "produk", "nama produk", "product", "material", "mesin", "line", "por", "jumlah", "qty"],
-        { maxRows: 15000, maxEmptyStreak: 80 }
+        ["hari/tanggal", "no por", "line", "product description", "no batch", "jumlah (kg)", "waktu", "status por"],
+        { maxRows: 15000, maxCols: 8, maxEmptyStreak: 80 }
       );
       console.log("JPT sheet:", sheetName, "raw rows:", rows.length, "headers:", Object.keys(rows[0] || {}), "sample:", rows[0]);
 
-      const tgl = document.getElementById("jptFilterTgl").value || todayStr();
+      const fallbackTgl = document.getElementById("jptFilterTgl").value || todayStr();
+      const lineMap = {
+        "N1": "Nautamix 1", "N2": "Nautamix 2", "N3": "Nautamix 3", "N4": "Nautamix 4",
+        "SM4": "SM 4", "METDEC 1": "Metdec 1", "METDEC 2": "Metdec 2", "METDEC 3": "Metdec 3",
+        "FM11": "FM 11 (Leepack)", "FM12": "FM 12", "FM13": "FM 13", "FM14": "FM 14",
+        "KARTONING": "Cartoning", "CARTONING": "Cartoning", "MANUAL": "Manual"
+      };
+
+      let curHariTgl = "";
+      let curMesin = "";
       const docs = [];
+
       for (const r of rows) {
-        const vals = Object.values(r);
-        const bn = normalizeBatchKey(pickField(r, ["No Batch", "Batch No", "Batch", "BN", "no_batch"]));
-        const prod = String(pickField(r, [
-          "Produk", "Nama Produk", "Nama Product", "Mesin (produk)",
-          "Product Description", "Product", "Material", "Item", "Deskripsi", "Nama Barang"
-        ])).trim();
-        let mesinRaw = String(pickField(r, [
-          "Mesin", "Line", "line", "Unit", "Mesin / Line", "Mesin (produk)", "Machine", "Group", "Section", "Work Center"
-        ]) || "").trim();
+        const hariRaw = String(pickField(r, ["Hari/Tanggal", "Hari / Tanggal", "Tanggal"])).trim();
+        const porRaw = String(pickField(r, ["No Por", "No POR", "POR No", "POR"])).trim();
+        const lineRaw = String(pickField(r, ["Line", "Mesin", "Unit"])).trim();
+        const prodRaw = String(pickField(r, ["Product Description", "Produk", "Nama Produk", "Product"])).trim();
+        const bnRaw = normalizeBatchKey(pickField(r, ["No Batch", "BN", "Batch"]));
+        const qtyRaw = parseNumberSafe(pickField(r, ["Jumlah (Kg)", "Jumlah Kg", "Qty", "Target (kg)"]));
+        const waktuRaw = String(pickField(r, ["Waktu", "Jam"])).trim();
+        const statusPorRaw = String(pickField(r, ["Status Por", "Status POR", "Status"])).trim();
 
-        // Jika kolom mesin tidak ada, coba deteksi dari teks produk / kode batch
-        if (!mesinRaw) {
-          const combined = `${prod} ${bn}`.toLowerCase();
-          if (/\bfm\s*11\b|leepack/.test(combined)) mesinRaw = "FM 11 (Leepack)";
-          else if (/\bfm\s*12\b/.test(combined)) mesinRaw = "FM 12";
-          else if (/\bfm\s*13\b/.test(combined)) mesinRaw = "FM 13";
-          else if (/\bfm\s*14\b/.test(combined)) mesinRaw = "FM 14";
-          else if (/nautamix\s*1|\bn1\b/.test(combined)) mesinRaw = "Nautamix 1";
-          else if (/nautamix\s*2|\bn2\b/.test(combined)) mesinRaw = "Nautamix 2";
-          else if (/nautamix\s*3|\bn3\b/.test(combined)) mesinRaw = "Nautamix 3";
-          else if (/nautamix\s*4|\bn4\b/.test(combined)) mesinRaw = "Nautamix 4";
-          else if (/\bsm\s*4\b/.test(combined)) mesinRaw = "SM 4";
-          else if (/metdec\s*1/.test(combined)) mesinRaw = "Metdec 1";
-          else if (/metdec\s*2/.test(combined)) mesinRaw = "Metdec 2";
-          else if (/metdec\s*3/.test(combined)) mesinRaw = "Metdec 3";
-          else if (/cartoning|kartoning/.test(combined)) mesinRaw = "Cartoning";
-          else if (/manual/.test(combined)) mesinRaw = "Manual";
-          else mesinRaw = "Nautamix 1";
+        // Baris pemisah tanggal (contoh: "Senin, 21 Desember 2026")
+        if (hariRaw && !bnRaw && !qtyRaw && !prodRaw) {
+          curHariTgl = hariRaw;
+          continue;
         }
-        const mesin = mesinRaw;
-        const no_por = String(pickField(r, ["No Por", "No POR", "POR No", "POR", "POR Number", "No. POR"])).trim();
-        const qty = parseNumberSafe(pickField(r, [
-          "Jumlah (Kg)", "Jumlah Kg", "Target (kg)", "Qty", "Qty Actual", "Hasil cetak (kg)", "Kg", "Total Kg"
-        ]));
+        if (hariRaw) curHariTgl = hariRaw;
 
-        if (!bn && !prod && !qty) continue;
+        if (lineRaw) {
+          const upper = lineRaw.toUpperCase().replace(/\s+/g, " ").trim();
+          curMesin = lineMap[upper] || lineRaw;
+        }
+
+        // Skip baris non-batch seperti "Cuci mesin" atau baris kosong
+        const isCuciMesin = /cuci\s*mesin/i.test(prodRaw);
+        if (isCuciMesin || (!bnRaw && !qtyRaw)) continue;
+
+        const mesin = curMesin || "Nautamix 1";
         docs.push({
           id: uid("jpt"),
-          tanggal: tgl,
+          tanggal: fallbackTgl,
+          hari_tanggal: curHariTgl || fmtDateId(fallbackTgl),
+          no_por: porRaw,
           mesin,
-          no_por,
-          produk: prod || (vals.find(v => typeof v === "string" && v.trim() && v.trim() !== bn && v.trim() !== mesin) || "(Tanpa nama produk)"),
-          no_batch: bn || "-",
-          qty
+          produk: prodRaw || "(Tanpa nama produk)",
+          no_batch: bnRaw || "-",
+          qty: qtyRaw,
+          waktu: waktuRaw,
+          status_por: statusPorRaw
         });
       }
+
       await putDocsChunked("jpt_baris", docs, 400);
-      toast(`${docs.length} baris JPT berhasil diimpor dari "${sheetName}"${truncated ? " (terpotong batas aman)" : ""}.`);
+      toast(`${docs.length} baris JPT berhasil diimpor dari "${sheetName}" (A..H)${truncated ? " (terpotong batas aman)" : ""}.`);
     } catch (err) {
       console.error(err);
       toast("Gagal memproses file JPT: " + (err.message || ""));
