@@ -257,6 +257,9 @@
           <select id="jptFilterMesin"><option value="">Semua mesin</option></select>
         </div>
       </div>
+      <div class="row-actions" style="margin-top:10px;">
+        <button class="btn btn-danger btn-sm" id="btnHapusSemuaJpt">Hapus Semua Data JPT</button>
+      </div>
     </div>
     <div class="kpi-grid" id="jptKpi"></div>
     <div class="card">
@@ -288,6 +291,9 @@
             <option value="Masema">Masema</option>
           </select>
         </div>
+      </div>
+      <div class="row-actions" style="margin-top:10px;">
+        <button class="btn btn-danger btn-sm" id="btnHapusSemuaJpr">Hapus Semua Data JPR</button>
       </div>
     </div>
     <div class="kpi-grid" id="jprKpi"></div>
@@ -804,6 +810,27 @@
     }
   }
 
+  async function clearCollectionChunked(colKey, batchSize = 400) {
+    const items = [...(state[colKey] || [])];
+    if (!items.length) return 0;
+    if (useFirebase && db && fs && fs.writeBatch) {
+      for (let i = 0; i < items.length; i += batchSize) {
+        const slice = items.slice(i, i + batchSize);
+        const batch = fs.writeBatch(db);
+        for (const d of slice) {
+          batch.delete(fs.doc(db, COL[colKey], d.id));
+        }
+        await batch.commit();
+        toast(`Menghapus ${colKey.toUpperCase()}: ${Math.min(i + batchSize, items.length)} / ${items.length}...`);
+      }
+    } else {
+      state[colKey] = [];
+      saveLocal();
+      renderAll();
+    }
+    return items.length;
+  }
+
   async function initFirebase() {
     if (isPlaceholder) {
       loadLocal();
@@ -1063,6 +1090,21 @@
   });
 
   // Form listeners
+  document.getElementById("btnHapusSemuaJpt").addEventListener("click", async () => {
+    const total = state.jpt_baris.length;
+    if (!total) return toast("Data JPT sudah kosong.");
+    if (!confirm(`Hapus semua ${total} data JPT?`)) return;
+    const deleted = await clearCollectionChunked("jpt_baris", 400);
+    toast(`${deleted} data JPT berhasil dihapus.`);
+  });
+  document.getElementById("btnHapusSemuaJpr").addEventListener("click", async () => {
+    const total = state.jpr_baris.length;
+    if (!total) return toast("Data JPR sudah kosong.");
+    if (!confirm(`Hapus semua ${total} data JPR?`)) return;
+    const deleted = await clearCollectionChunked("jpr_baris", 400);
+    toast(`${deleted} data JPR berhasil dihapus.`);
+  });
+
   document.getElementById("jptFilterTgl").addEventListener("change", renderJpt);
   document.getElementById("jptFilterMesin").addEventListener("change", renderJpt);
   document.getElementById("jprFilterTgl").addEventListener("change", renderJpr);
