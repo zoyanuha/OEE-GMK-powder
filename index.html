@@ -682,10 +682,11 @@
           }
         }
 
-        const headers = matrix[headerIdx].map((h, idx) => String(h || "").replace(/\s+/g, " ").trim() || ("__col_" + idx));
+        const rawHeaders = matrix[headerIdx].map((h, idx) => String(h || "").replace(/\s+/g, " ").trim() || ("__col_" + idx));
+        const headers = rawHeaders.map((h, idx) => `${h}__${idx}`);
         const rows = [];
         for (let i = headerIdx + 1; i < matrix.length; i++) {
-          const obj = {};
+          const obj = { __cells: matrix[i] };
           let nonEmpty = false;
           for (let c = 0; c < headers.length; c++) {
             const v = matrix[i][c] ?? "";
@@ -731,11 +732,14 @@
   }
 
     function pickField(row, keys) {
-    for (const k of keys) {
-      if (k in row && String(row[k] ?? "").trim() !== "") return row[k];
-    }
     const lowerMap = {};
-    for (const k of Object.keys(row)) lowerMap[k.toLowerCase().trim()] = row[k];
+    for (const k of Object.keys(row)) {
+      if (k === "__cells") continue;
+      const base = k.replace(/__\d+$/, "").toLowerCase().trim();
+      if (!(base in lowerMap) && String(row[k] ?? "").trim() !== "") {
+        lowerMap[base] = row[k];
+      }
+    }
     for (const k of keys) {
       const lk = k.toLowerCase().trim();
       if (lk in lowerMap && String(lowerMap[lk] ?? "").trim() !== "") return lowerMap[lk];
@@ -1266,7 +1270,7 @@
       const docs = [];
 
       for (const r of rows) {
-        const vals = Object.values(r);
+        const vals = Array.isArray(r.__cells) ? r.__cells : [];
         const hariRaw = String(pickField(r, ["Hari/Tanggal", "Hari / Tanggal", "Tanggal"]) || vals[0] || "").trim();
         const porRaw = String(pickField(r, ["No Por", "No POR", "POR No", "POR"]) || vals[1] || "").trim();
         const lineRaw = String(pickField(r, ["Line", "Mesin", "Unit"]) || vals[2] || "").trim();
@@ -1274,7 +1278,7 @@
         const bnRaw = normalizeBatchKey(pickField(r, ["No Batch", "BN", "Batch"]) || vals[4] || "");
         const qtyRaw = parseNumberSafe(pickField(r, ["Jumlah (Kg)", "Jumlah Kg", "Qty", "Target (kg)"]) || vals[5] || 0);
         const waktuRaw = formatWaktuExcel(pickField(r, ["Waktu", "Waktu ", "Jam", "Estimasi Waktu", "Estimasi"]) || vals[6] || "");
-        const statusPorRaw = String(pickField(r, ["Status Por", "Status POR", "Status"]) || "").trim();
+        const statusPorRaw = String(pickField(r, ["Status Por", "Status POR", "Status"]) || vals[7] || "").trim();
 
         // Baris pemisah tanggal (contoh: "Senin, 21 Desember 2026")
         if (hariRaw && !bnRaw && !qtyRaw && !prodRaw) {
