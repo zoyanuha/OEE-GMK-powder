@@ -264,7 +264,7 @@
     <div class="kpi-grid" id="jptKpi"></div>
     <div class="card">
       <div class="table-wrap"><table id="jptTable"><thead><tr>
-        <th>Hari / Tanggal</th><th>No POR</th><th>Mesin</th><th>Produk</th><th>No Batch</th><th class="right">Jumlah (Kg)</th><th>Waktu</th><th>Status POR</th><th>Status</th>
+        <th>Hari / Tanggal</th><th>No POR</th><th>Mesin</th><th>Produk</th><th>No Batch</th><th class="right">Jumlah (Kg)</th><th>Waktu</th><th>Status</th>
       </tr></thead><tbody></tbody></table></div>
     </div>
   </section>
@@ -522,6 +522,30 @@
     return (y && m && d) ? `${d}/${m}/${y}` : s;
   }
 
+  function formatWaktuExcel(val) {
+    if (val === null || val === undefined || val === "") return "-";
+    if (typeof val === "number" && Number.isFinite(val)) {
+      const frac = val >= 1 ? (val % 1) : val;
+      const totalMin = Math.round(frac * 24 * 60) % (24 * 60);
+      const hh = String(Math.floor(totalMin / 60)).padStart(2, "0");
+      const mm = String(totalMin % 60).padStart(2, "0");
+      return `${hh}:${mm}`;
+    }
+    const s = String(val).trim();
+    if (!s || s === "-") return "-";
+    const m = s.match(/(\d{1,2}):(\d{2})/);
+    if (m) return `${m[1].padStart(2, "0")}:${m[2]}`;
+    const num = Number(s.replace(",", "."));
+    if (Number.isFinite(num) && num >= 0 && num < 10) {
+      const frac = num >= 1 ? (num % 1) : num;
+      const totalMin = Math.round(frac * 24 * 60) % (24 * 60);
+      const hh = String(Math.floor(totalMin / 60)).padStart(2, "0");
+      const mm = String(totalMin % 60).padStart(2, "0");
+      return `${hh}:${mm}`;
+    }
+    return s;
+  }
+
   function normalizeBatchKey(val) {
     return String(val ?? "").trim().replace(/\.0+$/, "").replace(/\s+/g, " ");
   }
@@ -658,7 +682,7 @@
           }
         }
 
-        const headers = matrix[headerIdx].map((h, idx) => String(h || "").trim() || ("__col_" + idx));
+        const headers = matrix[headerIdx].map((h, idx) => String(h || "").replace(/\s+/g, " ").trim() || ("__col_" + idx));
         const rows = [];
         for (let i = headerIdx + 1; i < matrix.length; i++) {
           const obj = {};
@@ -908,16 +932,16 @@
       const grp = `${r.hari_tanggal || r.tanggal}|${r.mesin}`;
       if (grp !== lastGrp) {
         lastGrp = grp;
-        html += `<tr class="grp-row"><td colspan="9">${MESIN_KE_LINE[r.mesin] || r.mesin} — ${r.hari_tanggal || fmtDateId(r.tanggal)}</td></tr>`;
+        html += `<tr class="grp-row"><td colspan="8">${MESIN_KE_LINE[r.mesin] || r.mesin} — ${r.hari_tanggal || fmtDateId(r.tanggal)}</td></tr>`;
       }
-      const st = statusMap[normalizeBatchKey(r.no_batch)] || "Belum dikerjakan";
-      const pill = st === "Ended" ? "pill-ok" : st === "Belum selesai" ? "pill-warn" : "pill-info";
+      const stApp = statusMap[normalizeBatchKey(r.no_batch)] || "Belum dikerjakan";
+      const stLabel = r.status_por ? `${stApp} (${r.status_por})` : stApp;
+      const pill = stApp === "Ended" ? "pill-ok" : stApp === "Belum selesai" ? "pill-warn" : "pill-info";
       const porVal = r.no_por || cariPor(r.no_batch) || "-";
-      const waktuVal = r.waktu || "-";
-      const stPorVal = r.status_por || "-";
-      html += `<tr><td>${r.hari_tanggal || fmtDateId(r.tanggal)}</td><td>${porVal}</td><td>${MESIN_KE_LINE[r.mesin] || r.mesin}</td><td>${r.produk}</td><td>${r.no_batch}</td><td class="right">${Number(r.qty||0).toLocaleString("id-ID")}</td><td>${waktuVal}</td><td>${stPorVal}</td><td><span class="pill ${pill}">${st}</span></td></tr>`;
+      const waktuVal = formatWaktuExcel(r.waktu);
+      html += `<tr><td>${r.hari_tanggal || fmtDateId(r.tanggal)}</td><td>${porVal}</td><td>${MESIN_KE_LINE[r.mesin] || r.mesin}</td><td>${r.produk}</td><td>${r.no_batch}</td><td class="right">${Number(r.qty||0).toLocaleString("id-ID")}</td><td>${waktuVal}</td><td><span class="pill ${pill}">${stLabel}</span></td></tr>`;
     });
-    tbody.innerHTML = html || `<tr><td colspan="9" style="text-align:center;color:var(--muted);">Belum ada data JPT.</td></tr>`;
+    tbody.innerHTML = html || `<tr><td colspan="8" style="text-align:center;color:var(--muted);">Belum ada data JPT.</td></tr>`;
   }
 
   function renderJpr() {
@@ -1028,7 +1052,7 @@
         ${b.status_hold === "Hold" ? `<button class="btn btn-warn btn-sm" onclick="window.__putusHold('${b.id}')">Terapkan Hold</button>` : ""}
         <button class="btn btn-danger btn-sm" onclick="window.__hapusBatch('${b.id}')">Hapus</button>
       </td></tr>`;
-    }).join("") || `<tr><td colspan="9" style="text-align:center;color:var(--muted);">Belum ada batch.</td></tr>`;
+    }).join("") || `<tr><td colspan="8" style="text-align:center;color:var(--muted);">Belum ada batch.</td></tr>`;
   }
 
   // Global action handlers for SPV table buttons
@@ -1222,8 +1246,8 @@
       const buf = await file.arrayBuffer();
       const { rows, truncated, sheetName } = await parseExcelSafe(
         buf,
-        ["hari/tanggal", "no por", "line", "product description", "no batch", "jumlah (kg)", "waktu", "status por"],
-        { maxRows: 15000, maxCols: 8, maxEmptyStreak: 80 }
+        ["hari/tanggal", "no por", "line", "product description", "no batch", "jumlah (kg)", "waktu"],
+        { maxRows: 15000, maxCols: 7, maxEmptyStreak: 80 }
       );
       console.log("JPT sheet:", sheetName, "raw rows:", rows.length, "headers:", Object.keys(rows[0] || {}), "sample:", rows[0]);
 
@@ -1246,7 +1270,7 @@
         const prodRaw = String(pickField(r, ["Product Description", "Produk", "Nama Produk", "Product"])).trim();
         const bnRaw = normalizeBatchKey(pickField(r, ["No Batch", "BN", "Batch"]));
         const qtyRaw = parseNumberSafe(pickField(r, ["Jumlah (Kg)", "Jumlah Kg", "Qty", "Target (kg)"]));
-        const waktuRaw = String(pickField(r, ["Waktu", "Jam"])).trim();
+        const waktuRaw = formatWaktuExcel(pickField(r, ["Waktu", "Waktu ", "Jam", "Estimasi Waktu", "Estimasi"]));
         const statusPorRaw = String(pickField(r, ["Status Por", "Status POR", "Status"])).trim();
 
         // Baris pemisah tanggal (contoh: "Senin, 21 Desember 2026")
@@ -1281,7 +1305,7 @@
       }
 
       await putDocsChunked("jpt_baris", docs, 400);
-      toast(`${docs.length} baris JPT berhasil diimpor dari "${sheetName}" (A..H)${truncated ? " (terpotong batas aman)" : ""}.`);
+      toast(`${docs.length} baris JPT berhasil diimpor dari "${sheetName}" (A..G)${truncated ? " (terpotong batas aman)" : ""}.`);
     } catch (err) {
       console.error(err);
       toast("Gagal memproses file JPT: " + (err.message || ""));
