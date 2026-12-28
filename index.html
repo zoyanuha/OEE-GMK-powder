@@ -619,7 +619,7 @@
         let rawMatrix = [];
         let truncated = false;
 
-        // Cari sheet yang punya isi (mulai dari sheet terakhir, lalu mundur jika kosong)
+        // Pilih sheet dengan cepat: mulai dari sheet terakhir, lalu cek sheet lain hanya jika kosong
         const order = [...wb.SheetNames].reverse();
         for (const name of order) {
           const candidate = wb.Sheets[name];
@@ -627,10 +627,10 @@
           const aoa = XLSX.utils.sheet_to_json(candidate, {
             header: 1,
             defval: "",
-            raw: true
+            raw: true,
+            blankrows: false
           });
-          const nonEmptyCount = aoa.filter(r => Array.isArray(r) && r.some(v => String(v ?? "").trim() !== "")).length;
-          if (nonEmptyCount > 0) {
+          if (aoa.length > 0) {
             sheetName = name;
             ws = candidate;
             rawMatrix = aoa;
@@ -807,7 +807,7 @@
     return id;
   }
 
-  async function putDocsChunked(colKey, docs, batchSize = 400) {
+  async function putDocsChunked(colKey, docs, batchSize = 500) {
     if (!docs.length) return;
     if (useFirebase && db && fs && fs.writeBatch) {
       for (let i = 0; i < docs.length; i += batchSize) {
@@ -838,7 +838,7 @@
     }
   }
 
-  async function clearCollectionChunked(colKey, batchSize = 400) {
+  async function clearCollectionChunked(colKey, batchSize = 500) {
     const items = [...(state[colKey] || [])];
     if (!items.length) return 0;
     if (useFirebase && db && fs && fs.writeBatch) {
@@ -936,7 +936,8 @@
       const grp = `${r.hari_tanggal || r.tanggal}|${r.mesin}`;
       if (grp !== lastGrp) {
         lastGrp = grp;
-        html += `<tr class="grp-row"><td colspan="6">${MESIN_KE_LINE[r.mesin] || r.mesin} — ${r.hari_tanggal || fmtDateId(r.tanggal)}</td></tr>`;
+        const lineLabel = MESIN_KE_LINE[r.mesin] || (normalizeLineName ? "" : r.mesin) || "Line JPT";
+        html += `<tr class="grp-row"><td colspan="6">${lineLabel} — ${r.hari_tanggal || fmtDateId(r.tanggal)}</td></tr>`;
       }
       const stApp = statusMap[normalizeBatchKey(r.no_batch)] || "Belum dikerjakan";
       const stLabel = r.status_por ? `${stApp} (${r.status_por})` : stApp;
@@ -947,6 +948,9 @@
       const prodVal = (r.produk && r.produk !== "(Tanpa nama produk)") ? r.produk : (matchBatch ? matchBatch.produk : "-");
       html += `<tr><td>${porVal}</td><td>${prodVal}</td><td>${r.no_batch}</td><td class="right">${Number(r.qty||0).toLocaleString("id-ID")}</td><td>${waktuVal}</td><td><span class="pill ${pill}">${stLabel}</span></td></tr>`;
     });
+    if (rows.length > 500) {
+      html += `<tr><td colspan="6" style="text-align:center;color:var(--warn);">Menampilkan ${rows.length} baris JPT (mode cepat).</td></tr>`;
+    }
     tbody.innerHTML = html || `<tr><td colspan="6" style="text-align:center;color:var(--muted);">Belum ada data JPT.</td></tr>`;
   }
 
@@ -1265,35 +1269,85 @@
         "KARTONING": "Cartoning", "CARTONING": "Cartoning", "MANUAL": "Manual"
       };
 
+      function normalizeLineName(raw) {
+        const s = String(raw || "").toUpperCase().replace(/\s+/g, " ").trim();
+        if (!s) return "";
+        if (lineMap[s]) return lineMap[s];
+        if (/^N\s*1$|^NAUTAMIX\s*1$/i.test(s)) return "Nautamix 1";
+        if (/^N\s*2$|^NAUTAMIX\s*2$/i.test(s)) return "Nautamix 2";
+        if (/^N\s*3$|^NAUTAMIX\s*3$/i.test(s)) return "Nautamix 3";
+        if (/^N\s*4$|^NAUTAMIX\s*4$/i.test(s)) return "Nautamix 4";
+        if (/^SM\s*4$/i.test(s)) return "SM 4";
+        if (/^METDEC\s*1$/i.test(s)) return "Metdec 1";
+        if (/^METDEC\s*2$/i.test(s)) return "Metdec 2";
+        if (/^METDEC\s*3$/i.test(s)) return "Metdec 3";
+        if (/FM\s*11|LEEPACK/i.test(s)) return "FM 11 (Leepack)";
+        if (/^FM\s*12$/i.test(s)) return "FM 12";
+        if (/^FM\s*13$/i.test(s)) return "FM 13";
+        if (/^FM\s*14$/i.test(s)) return "FM 14";
+        if (/KARTONING|CARTONING/i.test(s)) return "Cartoning";
+        if (/MANUAL/i.test(s)) return "Manual";
+        return "";
+      }
+
       let curHariTgl = "";
       let curMesin = "";
+      let curProdukGroup = "";
       const docs = [];
 
       for (const r of rows) {
         const vals = Array.isArray(r.__cells) ? r.__cells : [];
-        const hariRaw = String(pickField(r, ["Hari/Tanggal", "Hari / Tanggal", "Tanggal"]) || vals[0] || "").trim();
-        const porRaw = String(pickField(r, ["No Por", "No POR", "POR No", "POR"]) || vals[1] || "").trim();
-        const lineRaw = String(pickField(r, ["Line", "Mesin", "Unit"]) || vals[2] || "").trim();
-        const prodRaw = String(pickField(r, ["Product Description", "Produk", "Nama Produk", "Product", "Deskripsi", "Item", "Material", "Nama Barang"]) || vals[3] || "").trim();
-        const bnRaw = normalizeBatchKey(pickField(r, ["No Batch", "BN", "Batch"]) || vals[4] || "");
-        const qtyRaw = parseNumberSafe(pickField(r, ["Jumlah (Kg)", "Jumlah Kg", "Qty", "Target (kg)"]) || vals[5] || 0);
-        const waktuRaw = formatWaktuExcel(pickField(r, ["Waktu", "Waktu ", "Jam", "Estimasi Waktu", "Estimasi"]) || vals[6] || "");
-        const statusPorRaw = String(pickField(r, ["Status Por", "Status POR", "Status"]) || vals[7] || "").trim();
+        const c0 = String(vals[0] ?? "").trim();
+        const c1 = String(vals[1] ?? "").trim();
+        const c2 = String(vals[2] ?? "").trim();
+        const c3 = String(vals[3] ?? "").trim();
+        const c4 = String(vals[4] ?? "").trim();
+        const c5 = vals[5] ?? "";
+        const c6 = vals[6] ?? "";
 
-        // Baris pemisah tanggal (contoh: "Senin, 21 Desember 2026")
-        if (hariRaw && !bnRaw && !qtyRaw && !prodRaw) {
+        const hariRaw = String(pickField(r, ["Hari/Tanggal", "Hari / Tanggal", "Tanggal"]) || c0).trim();
+        const porRaw = String(pickField(r, ["No Por", "No POR", "POR No", "POR"]) || c1).trim();
+        const linePick = String(pickField(r, ["Line", "Mesin", "Unit"]) || c2).trim();
+        const prodPick = String(pickField(r, ["Product Description", "Produk", "Nama Produk", "Product", "Deskripsi", "Item", "Material", "Nama Barang"]) || c3).trim();
+        const bnRaw = normalizeBatchKey(pickField(r, ["No Batch", "BN", "Batch"]) || c4);
+        const qtyRaw = parseNumberSafe(pickField(r, ["Jumlah (Kg)", "Jumlah Kg", "Qty", "Target (kg)"]) || c5);
+        const waktuRaw = formatWaktuExcel(pickField(r, ["Waktu", "Waktu ", "Jam", "Estimasi Waktu", "Estimasi"]) || c6);
+        const statusPorRaw = String(pickField(r, ["Status Por", "Status POR", "Status"]) || "").trim();
+
+        const mappedLine = normalizeLineName(linePick) || normalizeLineName(c0) || normalizeLineName(c1);
+        if (mappedLine) curMesin = mappedLine;
+
+        // Deteksi baris pemisah tanggal / grup (contoh: "Senin, 21 Desember 2026" atau "Chocolate Sponge Cake ... — Selasa, 22 Desember 2026")
+        const combinedText = [c0, c1, c2, c3, c4].filter(Boolean).join(" ").trim();
+        const isDateHeader = /(senin|selasa|rabu|kamis|jumat|sabtu|minggu),\s*\d{1,2}\s+(januari|februari|maret|april|mei|juni|juli|agustus|september|oktober|november|desember)/i.test(combinedText);
+        if (isDateHeader && !bnRaw && !qtyRaw) {
+          const mTgl = combinedText.match(/((?:senin|selasa|rabu|kamis|jumat|sabtu|minggu),\s*\d{1,2}\s+\w+\s+\d{4})/i);
+          if (mTgl) curHariTgl = mTgl[1];
+          const prodPart = combinedText.split(/—|-\s*(?:senin|selasa|rabu|kamis|jumat|sabtu|minggu)/i)[0].trim();
+          if (prodPart && !/^(senin|selasa|rabu|kamis|jumat|sabtu|minggu)/i.test(prodPart)) {
+            curProdukGroup = prodPart;
+          }
+          continue;
+        }
+        if (hariRaw && !bnRaw && !qtyRaw && !prodPick) {
           curHariTgl = hariRaw;
           continue;
         }
-        if (hariRaw) curHariTgl = hariRaw;
+        if (hariRaw && !isDateHeader) curHariTgl = hariRaw;
 
-        if (lineRaw) {
-          const upper = lineRaw.toUpperCase().replace(/\s+/g, " ").trim();
-          curMesin = lineMap[upper] || lineRaw;
+        // Cegah No Batch masuk ke kolom Produk
+        let prodRaw = prodPick;
+        if (prodRaw && normalizeBatchKey(prodRaw) === bnRaw) prodRaw = "";
+        if (!prodRaw && curProdukGroup) prodRaw = curProdukGroup;
+
+        // Cegah POR tertukar dengan BN
+        let porClean = porRaw;
+        if (porClean && normalizeBatchKey(porClean) === bnRaw && !/^POR/i.test(porClean)) {
+          porClean = "";
         }
 
         // Skip baris non-batch seperti "Cuci mesin" atau baris kosong
-        const isCuciMesin = /cuci\s*mesin/i.test(prodRaw);
+        const isCuciMesin = /cuci\s*mesin/i.test(prodRaw) || /cuci\s*mesin/i.test(combinedText);
         if (isCuciMesin || (!bnRaw && !qtyRaw)) continue;
 
         const mesin = curMesin || "Nautamix 1";
@@ -1301,7 +1355,7 @@
           id: uid("jpt"),
           tanggal: fallbackTgl,
           hari_tanggal: curHariTgl || fmtDateId(fallbackTgl),
-          no_por: porRaw,
+          no_por: porClean || cariPor(bnRaw),
           mesin,
           produk: prodRaw || "(Tanpa nama produk)",
           no_batch: bnRaw || "-",
@@ -1311,6 +1365,7 @@
         });
       }
 
+      await clearCollectionChunked("jpt_baris", 400);
       await putDocsChunked("jpt_baris", docs, 400);
       toast(`${docs.length} baris JPT berhasil diimpor dari "${sheetName}" (A..G)${truncated ? " (terpotong batas aman)" : ""}.`);
     } catch (err) {
