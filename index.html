@@ -584,46 +584,54 @@
           cellDates: false
         });
 
-        const sheetName = wb.SheetNames[wb.SheetNames.length - 1];
-        const ws = wb.Sheets[sheetName];
-        if (!ws || !ws["!ref"]) {
-          self.postMessage({ ok: true, rows: [], truncated: false });
+        let sheetName = wb.SheetNames[wb.SheetNames.length - 1];
+        let ws = wb.Sheets[sheetName];
+        let rawMatrix = [];
+        let truncated = false;
+
+        // Cari sheet yang punya isi (mulai dari sheet terakhir, lalu mundur jika kosong)
+        const order = [...wb.SheetNames].reverse();
+        for (const name of order) {
+          const candidate = wb.Sheets[name];
+          if (!candidate || !candidate["!ref"]) continue;
+          const aoa = XLSX.utils.sheet_to_json(candidate, {
+            header: 1,
+            defval: "",
+            raw: true
+          });
+          const nonEmptyCount = aoa.filter(r => Array.isArray(r) && r.some(v => String(v ?? "").trim() !== "")).length;
+          if (nonEmptyCount > 0) {
+            sheetName = name;
+            ws = candidate;
+            rawMatrix = aoa;
+            break;
+          }
+        }
+
+        if (!ws || !rawMatrix.length) {
+          self.postMessage({ ok: true, rows: [], truncated: false, sheetName });
           return;
         }
 
-        const ref = XLSX.utils.decode_range(ws["!ref"]);
-        const safeEndRow = Math.min(ref.e.r, ref.s.r + maxRows + 50);
-        const colEnd = Math.min(ref.e.c, ref.s.c + maxCols - 1);
         const matrix = [];
         let emptyStreak = 0;
-        let truncated = ref.e.r > safeEndRow;
+        const limitRows = Math.min(rawMatrix.length, maxRows + 50);
+        if (rawMatrix.length > maxRows) truncated = true;
 
-        for (let r = ref.s.r; r <= safeEndRow; r++) {
+        for (let r = 0; r < limitRows; r++) {
           if (matrix.length >= maxRows) {
             truncated = true;
             break;
           }
-          const wsRow = ws["!data"] ? ws["!data"][r] : (ws.data ? ws.data[r] : null);
-          if (!wsRow) {
-            emptyStreak++;
-            if (emptyStreak >= maxEmptyStreak) break;
-            continue;
-          }
-          const row = [];
-          let hasValue = false;
-          for (let c = ref.s.c; c <= colEnd; c++) {
-            const cell = wsRow[c];
-            const val = cell ? cell.v : "";
-            if (val !== null && val !== undefined && String(val).trim() !== "") hasValue = true;
-            row.push(val ?? "");
-          }
+          const srcRow = Array.isArray(rawMatrix[r]) ? rawMatrix[r].slice(0, maxCols) : [];
+          const hasValue = srcRow.some(v => v !== null && v !== undefined && String(v).trim() !== "");
           if (!hasValue) {
             emptyStreak++;
             if (emptyStreak >= maxEmptyStreak) break;
             continue;
           }
           emptyStreak = 0;
-          matrix.push(row);
+          matrix.push(srcRow);
         }
 
         if (!matrix.length) {
