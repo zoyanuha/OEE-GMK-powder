@@ -1175,25 +1175,41 @@
     toast("Membaca JPT di background (anti-freeze)...");
     try {
       const buf = await file.arrayBuffer();
-      const { rows, truncated } = await parseExcelSafe(buf, ["no batch", "bn", "produk", "product", "mesin", "por", "jumlah"]);
+      const { rows, truncated, sheetName } = await parseExcelSafe(
+        buf,
+        ["no batch", "bn", "produk", "nama produk", "product", "material", "mesin", "line", "por", "jumlah", "qty"],
+        { maxRows: 15000, maxEmptyStreak: 80 }
+      );
+      console.log("JPT sheet:", sheetName, "raw rows:", rows.length, "headers:", Object.keys(rows[0] || {}), "sample:", rows[0]);
+
       const tgl = document.getElementById("jptFilterTgl").value || todayStr();
       const docs = [];
       for (const r of rows) {
-        const bn = normalizeBatchKey(pickField(r, ["No Batch", "BN", "no_batch", "Batch"]));
-        const prod = String(pickField(r, ["Produk", "Mesin (produk)", "Product Description", "Product"])).trim();
-        if (!bn && !prod) continue;
+        const vals = Object.values(r);
+        const bn = normalizeBatchKey(pickField(r, ["No Batch", "Batch No", "Batch", "BN", "no_batch"]));
+        const prod = String(pickField(r, [
+          "Produk", "Nama Produk", "Nama Product", "Mesin (produk)",
+          "Product Description", "Product", "Material", "Item", "Deskripsi", "Nama Barang"
+        ])).trim();
+        const mesin = String(pickField(r, ["Mesin", "Line", "line", "Unit", "Mesin / Line"]) || "Nautamix 1").trim();
+        const no_por = String(pickField(r, ["No Por", "No POR", "POR No", "POR", "POR Number", "No. POR"])).trim();
+        const qty = parseNumberSafe(pickField(r, [
+          "Jumlah (Kg)", "Jumlah Kg", "Target (kg)", "Qty", "Qty Actual", "Hasil cetak (kg)", "Kg", "Total Kg"
+        ]));
+
+        if (!bn && !prod && !qty) continue;
         docs.push({
           id: uid("jpt"),
           tanggal: tgl,
-          mesin: String(pickField(r, ["Mesin", "Line", "line"]) || "Nautamix 1").trim(),
-          no_por: String(pickField(r, ["No Por", "No POR", "POR No", "POR"])).trim(),
-          produk: prod,
-          no_batch: bn,
-          qty: parseNumberSafe(pickField(r, ["Jumlah (Kg)", "Target (kg)", "Qty", "Hasil cetak (kg)"]))
+          mesin,
+          no_por,
+          produk: prod || (vals.find(v => typeof v === "string" && v.trim() && v.trim() !== bn && v.trim() !== mesin) || "(Tanpa nama produk)"),
+          no_batch: bn || "-",
+          qty
         });
       }
       await putDocsChunked("jpt_baris", docs, 400);
-      toast(`${docs.length} baris JPT berhasil diimpor${truncated ? " (terpotong batas aman)" : ""}.`);
+      toast(`${docs.length} baris JPT berhasil diimpor dari "${sheetName}"${truncated ? " (terpotong batas aman)" : ""}.`);
     } catch (err) {
       console.error(err);
       toast("Gagal memproses file JPT: " + (err.message || ""));
