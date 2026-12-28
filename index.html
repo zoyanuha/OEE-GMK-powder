@@ -936,7 +936,7 @@
       const grp = `${r.hari_tanggal || r.tanggal}|${r.mesin}`;
       if (grp !== lastGrp) {
         lastGrp = grp;
-        const lineLabel = MESIN_KE_LINE[r.mesin] || (normalizeLineName ? "" : r.mesin) || "Line JPT";
+        const lineLabel = MESIN_KE_LINE[r.mesin] || r.mesin || "Line JPT";
         html += `<tr class="grp-row"><td colspan="6">${lineLabel} — ${r.hari_tanggal || fmtDateId(r.tanggal)}</td></tr>`;
       }
       const stApp = statusMap[normalizeBatchKey(r.no_batch)] || "Belum dikerjakan";
@@ -1355,7 +1355,7 @@
           id: uid("jpt"),
           tanggal: fallbackTgl,
           hari_tanggal: curHariTgl || fmtDateId(fallbackTgl),
-          no_por: porClean || cariPor(bnRaw),
+          no_por: porClean || "",
           mesin,
           produk: prodRaw || "(Tanpa nama produk)",
           no_batch: bnRaw || "-",
