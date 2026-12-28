@@ -904,7 +904,7 @@
 
     const tbody = document.querySelector("#jptTable tbody");
     let html = "", lastGrp = "";
-    rows.sort((a, b) => `${a.tanggal}${a.mesin}`.localeCompare(`${b.tanggal}${b.mesin}`)).forEach(r => {
+    rows.sort((a, b) => `${a.mesin}|${a.tanggal}|${a.no_batch}`.localeCompare(`${b.mesin}|${b.tanggal}|${b.no_batch}`)).forEach(r => {
       const grp = `${r.tanggal}|${r.mesin}`;
       if (grp !== lastGrp) {
         lastGrp = grp;
@@ -1233,7 +1233,30 @@
           "Produk", "Nama Produk", "Nama Product", "Mesin (produk)",
           "Product Description", "Product", "Material", "Item", "Deskripsi", "Nama Barang"
         ])).trim();
-        const mesin = String(pickField(r, ["Mesin", "Line", "line", "Unit", "Mesin / Line"]) || "Nautamix 1").trim();
+        let mesinRaw = String(pickField(r, [
+          "Mesin", "Line", "line", "Unit", "Mesin / Line", "Mesin (produk)", "Machine", "Group", "Section", "Work Center"
+        ]) || "").trim();
+
+        // Jika kolom mesin tidak ada, coba deteksi dari teks produk / kode batch
+        if (!mesinRaw) {
+          const combined = `${prod} ${bn}`.toLowerCase();
+          if (/\bfm\s*11\b|leepack/.test(combined)) mesinRaw = "FM 11 (Leepack)";
+          else if (/\bfm\s*12\b/.test(combined)) mesinRaw = "FM 12";
+          else if (/\bfm\s*13\b/.test(combined)) mesinRaw = "FM 13";
+          else if (/\bfm\s*14\b/.test(combined)) mesinRaw = "FM 14";
+          else if (/nautamix\s*1|\bn1\b/.test(combined)) mesinRaw = "Nautamix 1";
+          else if (/nautamix\s*2|\bn2\b/.test(combined)) mesinRaw = "Nautamix 2";
+          else if (/nautamix\s*3|\bn3\b/.test(combined)) mesinRaw = "Nautamix 3";
+          else if (/nautamix\s*4|\bn4\b/.test(combined)) mesinRaw = "Nautamix 4";
+          else if (/\bsm\s*4\b/.test(combined)) mesinRaw = "SM 4";
+          else if (/metdec\s*1/.test(combined)) mesinRaw = "Metdec 1";
+          else if (/metdec\s*2/.test(combined)) mesinRaw = "Metdec 2";
+          else if (/metdec\s*3/.test(combined)) mesinRaw = "Metdec 3";
+          else if (/cartoning|kartoning/.test(combined)) mesinRaw = "Cartoning";
+          else if (/manual/.test(combined)) mesinRaw = "Manual";
+          else mesinRaw = "Nautamix 1";
+        }
+        const mesin = mesinRaw;
         const no_por = String(pickField(r, ["No Por", "No POR", "POR No", "POR", "POR Number", "No. POR"])).trim();
         const qty = parseNumberSafe(pickField(r, [
           "Jumlah (Kg)", "Jumlah Kg", "Target (kg)", "Qty", "Qty Actual", "Hasil cetak (kg)", "Kg", "Total Kg"
