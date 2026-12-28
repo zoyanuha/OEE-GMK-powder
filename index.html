@@ -1202,25 +1202,32 @@
     toast("Membaca JPR di background (anti-freeze)...");
     try {
       const buf = await file.arrayBuffer();
-      const { rows, truncated } = await parseExcelSafe(buf, ["no batch", "nama product", "produk", "qty actual", "rencana kemas"]);
+      const { rows, truncated, sheetName } = await parseExcelSafe(
+        buf,
+        ["no batch", "batch", "bn", "nama product", "produk", "product", "qty", "rencana kemas", "por"],
+        { maxRows: 15000, maxEmptyStreak: 80 }
+      );
+      console.log("JPR sheet:", sheetName, "raw rows:", rows.length, "sample:", rows[0]);
+
       const tgl = document.getElementById("jprFilterTgl").value || todayStr();
       const docs = [];
       for (const r of rows) {
-        const bn = normalizeBatchKey(pickField(r, ["No Batch", "BN", "no_batch"]));
-        const prod = String(pickField(r, ["Nama Product", "nama_produk", "Product Description", "Produk"])).trim();
-        if (!bn || !prod) continue;
+        const bn = normalizeBatchKey(pickField(r, ["No Batch", "Batch No", "Batch", "BN", "no_batch"]));
+        const prod = String(pickField(r, ["Nama Product", "Nama Produk", "nama_produk", "Product Description", "Product", "Produk", "Material"])).trim();
+        const qty = parseNumberSafe(pickField(r, ["Qty Actual", "Qty Actual (Kg)", "Qty", "Jumlah (Kg)", "Kg"]));
+        if (!bn && !prod && !qty) continue;
         docs.push({
           id: uid("jpr"),
           tanggal: tgl,
-          mesin: String(pickField(r, ["Mesin", "Line"]) || "Manual Kemas").trim(),
-          nama_produk: prod,
-          no_batch: bn,
-          qty_actual: parseNumberSafe(pickField(r, ["Qty Actual", "Qty Actual (Kg)", "Qty"])),
-          rencana_kemas: String(pickField(r, ["Rencana Kemas", "Tanggal"])).trim()
+          mesin: String(pickField(r, ["Mesin", "Line", "Unit"]) || "Manual Kemas").trim(),
+          nama_produk: prod || "(Tanpa nama produk)",
+          no_batch: bn || "-",
+          qty_actual: qty,
+          rencana_kemas: String(pickField(r, ["Rencana Kemas", "Tgl Kemas", "Tanggal"])).trim()
         });
       }
       await putDocsChunked("jpr_baris", docs, 400);
-      toast(`${docs.length} baris JPR berhasil diimpor${truncated ? " (terpotong batas aman)" : ""}.`);
+      toast(`${docs.length} baris JPR berhasil diimpor dari "${sheetName}"${truncated ? " (terpotong batas aman)" : ""}.`);
     } catch (err) {
       console.error(err);
       toast("Gagal memproses file JPR: " + (err.message || ""));
