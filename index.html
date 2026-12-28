@@ -567,102 +567,132 @@
     return { dt, runMin, good, stdOut, A, P, Q, OEE };
   }
 
-  // Safe Excel reader: anti ghost-rows freeze + deteksi header otomatis + yield UI
-  async function parseExcelSafe(arrayBuffer, headerHints = [], opts = {}) {
-    const maxEmptyStreak = opts.maxEmptyStreak ?? 60;
-    const maxRows = opts.maxRows ?? 25000;
-    const maxCols = opts.maxCols ?? 35;
+  // Safe Excel reader: Web Worker anti-freeze + sheetRows limit
+  const excelWorkerCode = `
+    importScripts("https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js");
 
-    // Baca hanya sheet terakhir jika didukung, atau parse ringan
-    const wb = XLSX.read(arrayBuffer, {
-      type: "array",
-      dense: true,
-      cellFormula: false,
-      cellHTML: false,
-      cellStyles: false
+    self.onmessage = function(e) {
+      const { buffer, headerHints, maxRows, maxCols, maxEmptyStreak } = e.data;
+      try {
+        const wb = XLSX.read(buffer, {
+          type: "array",
+          dense: true,
+          sheetRows: maxRows + 100,
+          cellFormula: false,
+          cellHTML: false,
+          cellStyles: false,
+          cellDates: false
+        });
+
+        const sheetName = wb.SheetNames[wb.SheetNames.length - 1];
+        const ws = wb.Sheets[sheetName];
+        if (!ws || !ws["!ref"]) {
+          self.postMessage({ ok: true, rows: [], truncated: false });
+          return;
+        }
+
+        const ref = XLSX.utils.decode_range(ws["!ref"]);
+        const safeEndRow = Math.min(ref.e.r, ref.s.r + maxRows + 50);
+        const colEnd = Math.min(ref.e.c, ref.s.c + maxCols - 1);
+        const matrix = [];
+        let emptyStreak = 0;
+        let truncated = ref.e.r > safeEndRow;
+
+        for (let r = ref.s.r; r <= safeEndRow; r++) {
+          if (matrix.length >= maxRows) {
+            truncated = true;
+            break;
+          }
+          const wsRow = ws["!data"] ? ws["!data"][r] : (ws.data ? ws.data[r] : null);
+          if (!wsRow) {
+            emptyStreak++;
+            if (emptyStreak >= maxEmptyStreak) break;
+            continue;
+          }
+          const row = [];
+          let hasValue = false;
+          for (let c = ref.s.c; c <= colEnd; c++) {
+            const cell = wsRow[c];
+            const val = cell ? cell.v : "";
+            if (val !== null && val !== undefined && String(val).trim() !== "") hasValue = true;
+            row.push(val ?? "");
+          }
+          if (!hasValue) {
+            emptyStreak++;
+            if (emptyStreak >= maxEmptyStreak) break;
+            continue;
+          }
+          emptyStreak = 0;
+          matrix.push(row);
+        }
+
+        if (!matrix.length) {
+          self.postMessage({ ok: true, rows: [], truncated });
+          return;
+        }
+
+        const hints = (headerHints || []).map(h => h.toLowerCase());
+        let headerIdx = 0;
+        let bestScore = -1;
+        const scanLimit = Math.min(matrix.length, 25);
+        for (let i = 0; i < scanLimit; i++) {
+          const cells = matrix[i].map(v => String(v || "").trim().toLowerCase());
+          const score = cells.reduce((acc, c) => acc + (hints.some(h => c.includes(h)) ? 1 : 0), 0);
+          if (score > bestScore) {
+            bestScore = score;
+            headerIdx = i;
+          }
+        }
+
+        const headers = matrix[headerIdx].map((h, idx) => String(h || "").trim() || ("__col_" + idx));
+        const rows = [];
+        for (let i = headerIdx + 1; i < matrix.length; i++) {
+          const obj = {};
+          let nonEmpty = false;
+          for (let c = 0; c < headers.length; c++) {
+            const v = matrix[i][c] ?? "";
+            if (String(v).trim() !== "") nonEmpty = true;
+            obj[headers[c]] = v;
+          }
+          if (nonEmpty) rows.push(obj);
+        }
+
+        self.postMessage({ ok: true, rows, truncated, sheetName });
+      } catch (err) {
+        self.postMessage({ ok: false, error: err.message || String(err) });
+      }
+    };
+  `;
+
+  function parseExcelSafe(arrayBuffer, headerHints = [], opts = {}) {
+    return new Promise((resolve, reject) => {
+      const blob = new Blob([excelWorkerCode], { type: "application/javascript" });
+      const workerUrl = URL.createObjectURL(blob);
+      const worker = new Worker(workerUrl);
+
+      worker.onmessage = (e) => {
+        worker.terminate();
+        URL.revokeObjectURL(workerUrl);
+        if (e.data.ok) resolve(e.data);
+        else reject(new Error(e.data.error));
+      };
+      worker.onerror = (err) => {
+        worker.terminate();
+        URL.revokeObjectURL(workerUrl);
+        reject(err);
+      };
+
+      worker.postMessage({
+        buffer: arrayBuffer,
+        headerHints,
+        maxRows: opts.maxRows ?? 10000,
+        maxCols: opts.maxCols ?? 35,
+        maxEmptyStreak: opts.maxEmptyStreak ?? 40
+      }, [arrayBuffer]);
     });
-    const sheetName = wb.SheetNames[wb.SheetNames.length - 1];
-    const ws = wb.Sheets[sheetName];
-    if (!ws || !ws["!ref"]) return { rows: [], truncated: false, skippedGhost: 0 };
-
-    const ref = XLSX.utils.decode_range(ws["!ref"]);
-    // Batasi row range awal agar tidak loop jutaan ghost rows di !ref
-    const safeEndRow = Math.min(ref.e.r, ref.s.r + maxRows * 3);
-    const colEnd = Math.min(ref.e.c, ref.s.c + maxCols - 1);
-    const matrix = [];
-    let emptyStreak = 0;
-    let truncated = ref.e.r > safeEndRow;
-    let skippedGhost = 0;
-
-    for (let r = ref.s.r; r <= safeEndRow; r++) {
-      if (r % 250 === 0) {
-        await new Promise(resolve => setTimeout(resolve, 0));
-      }
-      if (matrix.length >= maxRows) {
-        truncated = true;
-        break;
-      }
-      const row = [];
-      let hasValue = false;
-      const wsRow = ws.data?.[r];
-      if (!wsRow) {
-        emptyStreak++;
-        skippedGhost++;
-        if (emptyStreak >= maxEmptyStreak) break;
-        continue;
-      }
-      for (let c = ref.s.c; c <= colEnd; c++) {
-        const cell = wsRow[c];
-        const val = cell ? cell.v : "";
-        if (val !== null && val !== undefined && String(val).trim() !== "") hasValue = true;
-        row.push(val ?? "");
-      }
-      if (!hasValue) {
-        emptyStreak++;
-        skippedGhost++;
-        if (emptyStreak >= maxEmptyStreak) break;
-        continue;
-      }
-      emptyStreak = 0;
-      matrix.push(row);
-    }
-
-    if (!matrix.length) return { rows: [], truncated, skippedGhost };
-
-    // Cari baris header terbaik dalam 25 baris pertama
-    const hints = headerHints.map(h => h.toLowerCase());
-    let headerIdx = 0;
-    let bestScore = -1;
-    const scanLimit = Math.min(matrix.length, 25);
-    for (let i = 0; i < scanLimit; i++) {
-      const cells = matrix[i].map(v => String(v || "").trim().toLowerCase());
-      const score = cells.reduce((acc, c) => acc + (hints.some(h => c.includes(h)) ? 1 : 0), 0);
-      if (score > bestScore) {
-        bestScore = score;
-        headerIdx = i;
-      }
-    }
-
-    const headers = matrix[headerIdx].map((h, idx) => String(h || "").trim() || `__col_${idx}`);
-    const rows = [];
-    for (let i = headerIdx + 1; i < matrix.length; i++) {
-      if (i % 500 === 0) {
-        await new Promise(resolve => setTimeout(resolve, 0));
-      }
-      const obj = {};
-      let nonEmpty = false;
-      for (let c = 0; c < headers.length; c++) {
-        const v = matrix[i][c] ?? "";
-        if (String(v).trim() !== "") nonEmpty = true;
-        obj[headers[c]] = v;
-      }
-      if (nonEmpty) rows.push(obj);
-    }
-
-    return { rows, truncated, skippedGhost };
   }
 
-  function pickField(row, keys) {
+    function pickField(row, keys) {
     for (const k of keys) {
       if (k in row && String(row[k] ?? "").trim() !== "") return row[k];
     }
@@ -735,26 +765,28 @@
     return id;
   }
 
-  async function putDocsChunked(colKey, docs, chunkSize = 25) {
+  async function putDocsChunked(colKey, docs, batchSize = 400) {
     if (!docs.length) return;
-    if (useFirebase && db && fs) {
-      for (let i = 0; i < docs.length; i += chunkSize) {
-        const slice = docs.slice(i, i + chunkSize);
-        await Promise.all(slice.map(d => fs.setDoc(fs.doc(db, COL[colKey], d.id), d)));
-        await new Promise(r => setTimeout(r, 0));
+    if (useFirebase && db && fs && fs.writeBatch) {
+      for (let i = 0; i < docs.length; i += batchSize) {
+        const slice = docs.slice(i, i + batchSize);
+        const batch = fs.writeBatch(db);
+        for (const d of slice) {
+          batch.set(fs.doc(db, COL[colKey], d.id), d);
+        }
+        await batch.commit();
+        toast(`Mengunggah ${colKey.toUpperCase()}: ${Math.min(i + batchSize, docs.length)} / ${docs.length}...`);
       }
     } else {
-      for (const d of docs) {
-        const idx = state[colKey].findIndex(x => x.id === d.id);
-        if (idx >= 0) state[colKey][idx] = d;
-        else state[colKey].push(d);
-      }
+      const map = new Map(state[colKey].map(x => [x.id, x]));
+      for (const d of docs) map.set(d.id, d);
+      state[colKey] = Array.from(map.values());
       saveLocal();
       renderAll();
     }
   }
 
-  async function delDoc(colKey, id) {
+    async function delDoc(colKey, id) {
     if (useFirebase && db && fs) {
       await fs.deleteDoc(fs.doc(db, COL[colKey], id));
     } else {
@@ -1127,11 +1159,12 @@
     document.getElementById("stdProduk").value = "";
   });
 
-  // Upload Excel JPT / JPR (Safe SheetJS + chunked save)
+  // Upload Excel JPT / JPR (Web Worker + Firestore writeBatch)
   document.getElementById("jptFile").addEventListener("change", async e => {
     const file = e.target.files[0];
     if (!file) return;
-    toast("Membaca JPT (mode aman ghost-rows)...");
+    e.target.disabled = true;
+    toast("Membaca JPT di background (anti-freeze)...");
     try {
       const buf = await file.arrayBuffer();
       const { rows, truncated } = await parseExcelSafe(buf, ["no batch", "bn", "produk", "product", "mesin", "por", "jumlah"]);
@@ -1151,20 +1184,22 @@
           qty: parseNumberSafe(pickField(r, ["Jumlah (Kg)", "Target (kg)", "Qty", "Hasil cetak (kg)"]))
         });
       }
-      await putDocsChunked("jpt_baris", docs, 50);
-      toast(`${docs.length} baris JPT diimpor${truncated ? " (terpotong batas aman)" : ""}.`);
+      await putDocsChunked("jpt_baris", docs, 400);
+      toast(`${docs.length} baris JPT berhasil diimpor${truncated ? " (terpotong batas aman)" : ""}.`);
     } catch (err) {
       console.error(err);
-      toast("Gagal memproses file JPT.");
+      toast("Gagal memproses file JPT: " + (err.message || ""));
     } finally {
       e.target.value = "";
+      e.target.disabled = false;
     }
   });
 
   document.getElementById("jprFile").addEventListener("change", async e => {
     const file = e.target.files[0];
     if (!file) return;
-    toast("Membaca JPR (mode aman ghost-rows)...");
+    e.target.disabled = true;
+    toast("Membaca JPR di background (anti-freeze)...");
     try {
       const buf = await file.arrayBuffer();
       const { rows, truncated } = await parseExcelSafe(buf, ["no batch", "nama product", "produk", "qty actual", "rencana kemas"]);
@@ -1184,17 +1219,18 @@
           rencana_kemas: String(pickField(r, ["Rencana Kemas", "Tanggal"])).trim()
         });
       }
-      await putDocsChunked("jpr_baris", docs, 50);
-      toast(`${docs.length} baris JPR diimpor${truncated ? " (terpotong batas aman)" : ""}.`);
+      await putDocsChunked("jpr_baris", docs, 400);
+      toast(`${docs.length} baris JPR berhasil diimpor${truncated ? " (terpotong batas aman)" : ""}.`);
     } catch (err) {
       console.error(err);
-      toast("Gagal memproses file JPR.");
+      toast("Gagal memproses file JPR: " + (err.message || ""));
     } finally {
       e.target.value = "";
+      e.target.disabled = false;
     }
   });
 
-  // Export Excel Format Template OEE SPV (20 kolom)
+    // Export Excel Format Template OEE SPV (20 kolom)
   document.getElementById("btnExportXlsx").addEventListener("click", () => {
     const tgl = document.getElementById("expTgl").value;
     const sh = Number(document.getElementById("expShift").value);
