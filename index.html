@@ -31,4 +31,444 @@
     .card { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 16px; margin-bottom: 14px; }
     .card h2 { margin: 0 0 12px; font-size: 1.05rem; }
     .grid-3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 10px; }
-    .grid-4 { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap
+    .grid-4 { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
+    .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin-bottom: 12px; }
+    .kpi { background: var(--surface-2); border-left: 4px solid var(--accent); border-radius: 10px; padding: 12px 14px; }
+    .kpi .lbl { font-size: 0.78rem; color: var(--muted); }
+    .kpi .val { font-size: 1.35rem; font-weight: 700; margin-top: 2px; }
+    .btn { background: var(--accent-dark); color: #fff; border: 0; border-radius: 8px; padding: 9px 14px; font-size: 0.86rem; font-weight: 600; cursor: pointer; }
+    .btn-secondary { background: var(--surface-2); color: var(--text); border: 1px solid var(--border); }
+    .btn-danger { background: #b91c1c; }
+    .btn-warn { background: #b45309; }
+    .btn-sm { padding: 5px 9px; font-size: 0.78rem; }
+    .table-wrap { overflow-x: auto; border: 1px solid var(--border); border-radius: 10px; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.82rem; }
+    th, td { padding: 8px 9px; border-bottom: 1px solid var(--border); text-align: left; white-space: nowrap; }
+    th { background: #0f2537; color: #e2e8f0; position: sticky; top: 0; }
+    tr.grp-row td { background: #3b3510; color: #fde68a; font-weight: 700; text-align: center; }
+    .right { text-align: right; }
+    .pill { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 0.74rem; font-weight: 600; }
+    .pill-ok { background: rgba(34,197,94,0.18); color: #4ade80; }
+    .pill-warn { background: rgba(245,158,11,0.18); color: #fbbf24; }
+    .pill-err { background: rgba(239,68,68,0.18); color: #f87171; }
+    .pill-info { background: rgba(56,189,248,0.18); color: #7dd3fc; }
+    .hidden { display: none !important; }
+    .notice { padding: 10px 12px; border-radius: 8px; font-size: 0.84rem; margin-bottom: 10px; background: rgba(245,158,11,0.12); border: 1px solid rgba(245,158,11,0.35); color: #fde68a; }
+    .row-actions { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+    #toast { position: fixed; right: 16px; bottom: 16px; background: #0f3d5e; color: #fff; border: 1px solid var(--accent); border-radius: 10px; padding: 10px 14px; font-size: 0.85rem; z-index: 999; display: none; }
+  </style>
+</head>
+<body>
+<div class="container">
+  <div class="header">
+    <div>
+      <h1>Aplikasi OEE — GMK Powder</h1>
+      <p>Input oleh Foreman &middot; Validasi oleh SPV &middot; Firebase Firestore (<code>OEE_GMK_powder_*</code>)</p>
+    </div>
+    <div class="badge" id="dbBadge"><span class="dot" id="dbDot"></span><span id="dbStatus">Mode Lokal</span></div>
+  </div>
+
+  <div class="session-bar">
+    <div><label>Tanggal Shift</label><input type="date" id="sesiTanggal" /></div>
+    <div><label>Shift</label><select id="sesiShift"><option value="1">Shift 1 (06-14)</option><option value="2">Shift 2 (14-22)</option><option value="3">Shift 3 (22-06)</option></select></div>
+    <div><label>Foreman</label><select id="sesiForeman"><option value="">-- Pilih Foreman --</option><option value="A.Sobari">A.Sobari</option><option value="Taryono Hamdan">Taryono Hamdan</option><option value="A.Musnandar">A.Musnandar</option><option value="Arif">Arif</option></select></div>
+    <div><label>Peran Sementara (Uji Coba)</label><select id="sesiRole"><option value="Foreman">Foreman</option><option value="SPV">SPV</option></select></div>
+  </div>
+
+  <div id="configNotice" class="notice hidden"></div>
+
+  <div class="tabs" id="tabBar">
+    <button class="tab-btn active" data-tab="jpt">📋 JPT</button>
+    <button class="tab-btn" data-tab="jpr">📦 JPR</button>
+    <button class="tab-btn" data-tab="input">📝 Input Batch</button>
+    <button class="tab-btn" data-tab="downtime">⏱️ Input Downtime</button>
+    <button class="tab-btn" data-tab="oee">📊 Hasil OEE</button>
+    <button class="tab-btn" data-tab="spv">✅ Validasi SPV</button>
+  </div>
+
+  <section id="tab-jpt" class="tab-panel">
+    <div class="card">
+      <h2>Upload Jadwal JPT (Excel)</h2>
+      <div class="grid-3">
+        <div><label>File Excel JPT (.xlsx / .xlsb / .xlsm)</label><input type="file" id="jptFile" accept=".xlsx,.xlsb,.xlsm,.xls" /></div>
+        <div><label>Tanggal JPT</label><input type="date" id="jptFilterTgl" /></div>
+        <div><label>Filter Mesin</label><select id="jptFilterMesin"><option value="">Semua mesin</option></select></div>
+      </div>
+      <div class="row-actions" style="margin-top:10px;"><button class="btn btn-danger btn-sm" id="btnHapusSemuaJpt">Hapus Semua Data JPT</button></div>
+    </div>
+    <div class="kpi-grid" id="jptKpi"></div>
+    <div class="card">
+      <div class="table-wrap"><table id="jptTable"><thead><tr>
+        <th>No POR</th><th>Produk</th><th>No Batch</th><th class="right">Jumlah (Kg)</th><th>Waktu</th><th>Status</th>
+      </tr></thead><tbody></tbody></table></div>
+    </div>
+  </section>
+
+  <section id="tab-jpr" class="tab-panel hidden">
+    <div class="card">
+      <h2>Upload Jadwal JPR (Repack)</h2>
+      <div class="grid-3">
+        <div><label>File Excel JPR</label><input type="file" id="jprFile" accept=".xlsx,.xlsb,.xlsm,.xls" /></div>
+        <div><label>Tanggal JPR</label><input type="date" id="jprFilterTgl" /></div>
+        <div><label>Filter Mesin JPR</label><select id="jprFilterMesin"><option value="">Semua mesin</option><option value="Manual Kemas">Manual Kemas</option><option value="Leepack">Leepack</option><option value="Masema">Masema</option></select></div>
+      </div>
+      <div class="row-actions" style="margin-top:10px;"><button class="btn btn-danger btn-sm" id="btnHapusSemuaJpr">Hapus Semua Data JPR</button></div>
+    </div>
+    <div class="kpi-grid" id="jprKpi"></div>
+    <div class="card">
+      <div class="table-wrap"><table id="jprTable"><thead><tr>
+        <th>Hari / Tanggal</th><th>No POR</th><th>Mesin / Produk</th><th>No Batch</th><th class="right">Qty (Kg)</th><th>Rencana Kemas</th><th>Status</th>
+      </tr></thead><tbody></tbody></table></div>
+    </div>
+  </section>
+
+  <section id="tab-input" class="tab-panel hidden">
+    <div class="card">
+      <h2>1. Mulai Batch</h2>
+      <div class="grid-4">
+        <div><label>No Batch</label><input type="text" id="inNoBatch" /></div>
+        <div><label>No POR</label><input type="text" id="inNoPor" /></div>
+        <div><label>Produk</label><input type="text" id="inProduk" /></div>
+        <div><label>Mesin Aktual</label><select id="inMesin"></select></div>
+        <div><label>Jam Mulai</label><input type="time" id="inMulai" /></div>
+        <div><label>Target (kg)</label><input type="number" id="inTarget" min="0" step="10" /></div>
+        <div><label>kg / karton (Auto)</label><input type="number" id="inKgCtn" min="0" step="0.1" readonly /></div>
+        <div style="display:flex;align-items:end;"><button class="btn" style="width:100%;" id="btnMulaiBatch">Mulai Batch</button></div>
+      </div>
+    </div>
+    <div class="card">
+      <h2>2. Isi Hasil / Ended Shift</h2>
+      <div class="grid-4">
+        <div><label>Pilih Batch Aktif</label><select id="hsBatch"></select></div>
+        <div><label>Hasil Shift Ini (kg)</label><input type="number" id="hsTotal" min="0" step="10" value="0" /></div>
+        <div><label>Waste RM/Bulk (kg)</label><input type="number" id="hsWaste" min="0" step="0.1" value="0" /></div>
+        <div><label>Waste PM (kg)</label><input type="number" id="hsWastePm" min="0" step="0.1" value="0" /></div>
+        <div><label>Istirahat (menit)</label><input type="number" id="hsIstirahat" min="0" max="480" value="0" /></div>
+        <div><label>Status Produk</label><select id="hsStatus"><option value="OK">OK</option><option value="Hold">Hold</option></select></div>
+        <div><label>Jam Selesai</label><input type="time" id="hsSelesai" /></div>
+        <div><label>Catatan / Alasan Hold</label><input type="text" id="hsCatatan" /></div>
+      </div>
+      <div style="margin-top:10px;display:flex;gap:10px;flex-wrap:wrap;align-items:center;">
+        <label style="display:flex;align-items:center;gap:6px;margin:0;color:var(--text);"><input type="checkbox" id="hsPaksa" style="width:auto;" /> Selesai walau kurang dari target</label>
+        <button class="btn" id="btnSimpanHasil">Simpan Hasil Shift</button>
+      </div>
+    </div>
+    <div class="card">
+      <h2>Batch Aktif / Shift Ini</h2>
+      <div class="table-wrap"><table id="batchShiftTable"><thead><tr>
+        <th>No POR</th><th>No Batch</th><th>Produk</th><th>Mesin</th><th>Status</th><th>Mulai</th><th>Selesai</th>
+        <th class="right">Target (kg)</th><th class="right">Output (kg)</th><th class="right">Waste (kg)</th>
+        <th class="right">DT (mnt)</th><th class="right">OEE %</th><th>Foreman</th>
+      </tr></thead><tbody></tbody></table></div>
+    </div>
+  </section>
+
+  <section id="tab-downtime" class="tab-panel hidden">
+    <div class="card">
+      <h2>Input Downtime Batch</h2>
+      <div class="grid-4">
+        <div><label>Batch</label><select id="dtBatch"></select></div>
+        <div><label>Kategori</label><select id="dtKategori"></select></div>
+        <div><label>Durasi (menit)</label><input type="number" id="dtDurasi" min="1" max="480" value="10" /></div>
+        <div><label>Keterangan</label><input type="text" id="dtKet" /></div>
+      </div>
+      <div style="margin-top:10px;"><button class="btn" id="btnSimpanDt">Simpan Downtime</button></div>
+    </div>
+    <div class="card">
+      <h2>Daftar Downtime</h2>
+      <div class="table-wrap"><table id="dtTable"><thead><tr>
+        <th>No POR</th><th>No Batch</th><th>Mesin</th><th>Tanggal</th><th>Shift</th><th>Kategori</th><th class="right">Durasi (mnt)</th><th>Keterangan</th>
+      </tr></thead><tbody></tbody></table></div>
+    </div>
+  </section>
+
+  <section id="tab-oee" class="tab-panel hidden">
+    <div class="row-actions" style="margin-bottom:12px;">
+      <label style="display:flex;align-items:center;gap:6px;margin:0;color:var(--text);"><input type="checkbox" id="oeeOnlyValid" style="width:auto;" /> Hanya data yang sudah divalidasi SPV</label>
+    </div>
+    <div class="kpi-grid" id="oeeKpi"></div>
+    <div class="card"><h2>Total Downtime per Kategori (menit)</h2><canvas id="dtChart" height="90"></canvas></div>
+    <div class="card">
+      <h2>Rekap Batch OK</h2>
+      <div class="table-wrap"><table id="oeeTable"><thead><tr>
+        <th>No POR</th><th>No Batch</th><th>Produk</th><th>Mesin</th><th>Status</th><th>Tanggal</th>
+        <th class="right">A %</th><th class="right">P %</th><th class="right">Q %</th><th class="right">OEE %</th>
+        <th class="right">Output (kg)</th><th class="right">Waste (kg)</th><th class="right">DT (mnt)</th>
+      </tr></thead><tbody></tbody></table></div>
+    </div>
+  </section>
+
+  <section id="tab-spv" class="tab-panel hidden">
+    <div class="card">
+      <h2>Ekspor Excel Format Template OEE SPV</h2>
+      <div class="grid-4">
+        <div><label>Tanggal Laporan</label><input type="date" id="expTgl" /></div>
+        <div><label>Shift</label><select id="expShift"><option value="1">Shift 1</option><option value="2">Shift 2</option><option value="3">Shift 3</option></select></div>
+        <div><label>Building</label><input type="text" id="expBuilding" value="D" /></div>
+        <div><label>Group / Nama SPV</label><input type="text" id="expGroup" /></div>
+      </div>
+      <div style="margin-top:10px;"><button class="btn" id="btnExportXlsx">Unduh Excel Template OEE SPV (.xlsx)</button></div>
+    </div>
+    <div class="card">
+      <h2>Standar Output per Mesin & Produk</h2>
+      <div class="grid-4">
+        <div><label>Mesin</label><select id="stdMesin"></select></div>
+        <div><label>Nama Produk</label><input type="text" id="stdProduk" /></div>
+        <div><label>Standar (kg/jam)</label><input type="number" id="stdJam" min="0" step="10" /></div>
+        <div style="display:flex;align-items:end;"><button class="btn" style="width:100%;" id="btnSimpanStd">Simpan Standar</button></div>
+      </div>
+      <div class="table-wrap" style="margin-top:12px;"><table id="stdTable"><thead><tr><th>Mesin</th><th>Produk</th><th class="right">Standar (kg/jam)</th></tr></thead><tbody></tbody></table></div>
+    </div>
+    <div class="card">
+      <h2>Validasi & Tindak Lanjut Batch SPV</h2>
+      <div class="grid-3" style="margin-bottom:10px;">
+        <div><label>Nama Validator (SPV)</label><input type="text" id="spvNama" /></div>
+        <div><label>Keputusan Hold</label><select id="spvHoldAksi"><option value="Rework">Jadwalkan ulang (Rework JPT)</option><option value="Ended">Ended (Selesai / OK)</option><option value="Retur RM">Retur RM</option></select></div>
+        <div><label>Tanggal Rencana / Retur</label><input type="date" id="spvHoldTgl" /></div>
+      </div>
+      <div class="table-wrap"><table id="spvTable"><thead><tr>
+        <th>No POR</th><th>No Batch</th><th>Produk</th><th>Mesin</th><th>Status</th><th>Validator</th>
+        <th class="right">Output (kg)</th><th class="right">OEE %</th><th>Aksi</th>
+      </tr></thead><tbody></tbody></table></div>
+    </div>
+  </section>
+</div>
+<div id="toast"></div>
+
+<script type="module">
+  const firebaseConfig = {
+    apiKey: "AIzaSyDkyfR2TthX8hZHP6JF2Y1-Bc2_p1R6rb4",
+    authDomain: "oee-gmk-powder.firebaseapp.com",
+    projectId: "oee-gmk-powder",
+    storageBucket: "oee-gmk-powder.firebasestorage.app",
+    messagingSenderId: "257583908068",
+    appId: "1:257583908068:web:f7fc2d0b3785b72d9818f1",
+    measurementId: "G-CL1FD84P92"
+  };
+
+  const DB_PREFIX = "OEE_GMK_powder";
+  const COL = {
+    batches: `${DB_PREFIX}_batches`, hasil_shift: `${DB_PREFIX}_hasil_shift`,
+    downtimes: `${DB_PREFIX}_downtimes`, jpt_baris: `${DB_PREFIX}_jpt_baris`,
+    jpr_baris: `${DB_PREFIX}_jpr_baris`, standar: `${DB_PREFIX}_standar`,
+    por_referensi: `${DB_PREFIX}_por_referensi`
+  };
+  const MESIN = ["Nautamix 1","Nautamix 2","Nautamix 3","Nautamix 4","SM 4","Metdec 1","Metdec 2","Metdec 3","FM 11 (Leepack)","FM 12","FM 13","FM 14","Cartoning","Manual"];
+  const KATEGORI = ["Kerusakan mesin","Setup / ganti produk","Tunggu material","Tunggu operator","Masalah kualitas","Listrik / utilitas","Lain-lain"];
+  const MESIN_KE_LINE = {"Nautamix 1":"N1","Nautamix 2":"N2","Nautamix 3":"N3","Nautamix 4":"N4","SM 4":"SM4","Metdec 1":"Metdec 1","Metdec 2":"Metdec 2","Metdec 3":"Metdec 3","FM 11 (Leepack)":"FM11","FM 12":"FM12","FM 13":"FM13","FM 14":"FM14","Cartoning":"Kartoning","Manual":"Manual"};
+
+  let useFirebase = false, db = null, fs = null;
+  const state = { batches: [], hasil_shift: [], downtimes: [], jpt_baris: [], jpr_baris: [], standar: [], por_referensi: [] };
+
+  const toast = (msg) => { const el = document.getElementById("toast"); el.textContent = msg; el.style.display = "block"; clearTimeout(toast._t); toast._t = setTimeout(() => { el.style.display = "none"; }, 3500); };
+  const todayStr = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`; };
+  const uid = (p="id") => `${p}_${Date.now()}_${Math.random().toString(36).slice(2,7)}`;
+  const fmtDateId = (s) => { if (!s) return "-"; const [y,m,d] = String(s).slice(0,10).split("-"); return (y&&m&&d)?`${d}/${m}/${y}`:s; };
+  const normalizeBatchKey = (v) => String(v ?? "").trim().replace(/\.0+$/, "").replace(/\s+/g, " ");
+  const normKey = (s) => String(s ?? "").replace(/\u00a0/g, " ").replace(/\s+/g, " ").toLowerCase().trim();
+  const parseNumberSafe = (v) => { if (typeof v === "number") return Number.isFinite(v)?v:0; const n = parseFloat(String(v??"").replace(/[^\d.,-]/g,"").replace(",",".")); return Number.isFinite(n)?n:0; };
+
+  function formatWaktuExcel(val) {
+    if (val === null || val === undefined || val === "") return "-";
+    if (typeof val === "number" && Number.isFinite(val)) {
+      const totalMin = Math.round((val >= 1 ? val % 1 : val) * 1440) % 1440;
+      return `${String(Math.floor(totalMin/60)).padStart(2,"0")}:${String(totalMin%60).padStart(2,"0")}`;
+    }
+    const s = String(val).trim();
+    const m = s.match(/(\d{1,2}):(\d{2})/);
+    return m ? `${m[1].padStart(2,"0")}:${m[2]}` : (s || "-");
+  }
+
+  function pickField(row, keys) {
+    const map = {};
+    for (const k of Object.keys(row)) {
+      if (k === "__cells") continue;
+      const base = normKey(k.replace(/__\d+$/, ""));
+      if (!(base in map) && String(row[k] ?? "").trim() !== "") map[base] = row[k];
+    }
+    for (const k of keys) { const lk = normKey(k); if (lk in map && String(map[lk] ?? "").trim() !== "") return map[lk]; }
+    return "";
+  }
+
+  const excelWorkerCode = `
+    importScripts("https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js");
+    self.onmessage = function(e) {
+      const { buffer, headerHints, maxRows, maxCols } = e.data;
+      try {
+        const wb = XLSX.read(buffer, { type: "array", dense: true, sheetRows: maxRows + 100, cellFormula: false, cellHTML: false, cellStyles: false, cellDates: false });
+        let sheetName = wb.SheetNames[wb.SheetNames.length - 1], rawMatrix = [], truncated = false;
+        for (const name of [...wb.SheetNames].reverse()) {
+          const ws = wb.Sheets[name];
+          if (!ws || !ws["!ref"]) continue;
+          const aoa = XLSX.utils.sheet_to_json(ws, { header: 1, defval: "", raw: true, blankrows: false });
+          if (aoa.length > 0) { sheetName = name; rawMatrix = aoa; break; }
+        }
+        const matrix = []; let emptyStreak = 0;
+        for (let r = 0; r < Math.min(rawMatrix.length, maxRows + 50); r++) {
+          if (matrix.length >= maxRows) { truncated = true; break; }
+          const srcRow = Array.isArray(rawMatrix[r]) ? rawMatrix[r].slice(0, maxCols) : [];
+          if (!srcRow.some(v => v !== null && v !== undefined && String(v).trim() !== "")) { emptyStreak++; if (emptyStreak >= 200) break; continue; }
+          emptyStreak = 0; matrix.push(srcRow);
+        }
+        const hints = (headerHints || []).map(h => h.toLowerCase());
+        let headerIdx = 0, bestScore = -1;
+        for (let i = 0; i < Math.min(matrix.length, 25); i++) {
+          const score = matrix[i].map(v => String(v||"").trim().toLowerCase()).reduce((a,c) => a + (hints.some(h => c.includes(h))?1:0), 0);
+          if (score > bestScore) { bestScore = score; headerIdx = i; }
+        }
+        const headers = (matrix[headerIdx] || []).map((h, i) => (String(h||"").replace(/\s+/g," ").trim() || ("__col_"+i)) + "__" + i);
+        const rows = [];
+        for (let i = headerIdx + 1; i < matrix.length; i++) {
+          const obj = { __cells: matrix[i] }; let nonEmpty = false;
+          for (let c = 0; c < headers.length; c++) { const v = matrix[i][c] ?? ""; if (String(v).trim() !== "") nonEmpty = true; obj[headers[c]] = v; }
+          if (nonEmpty) rows.push(obj);
+        }
+        self.postMessage({ ok: true, rows, truncated, sheetName });
+      } catch (err) { self.postMessage({ ok: false, error: err.message || String(err) }); }
+    };
+  `;
+
+  function parseExcelSafe(arrayBuffer, headerHints = [], opts = {}) {
+    return new Promise((resolve, reject) => {
+      const blob = new Blob([excelWorkerCode], { type: "application/javascript" });
+      const url = URL.createObjectURL(blob);
+      const worker = new Worker(url);
+      worker.onmessage = (e) => { worker.terminate(); URL.revokeObjectURL(url); e.data.ok ? resolve(e.data) : reject(new Error(e.data.error)); };
+      worker.onerror = (err) => { worker.terminate(); URL.revokeObjectURL(url); reject(err); };
+      worker.postMessage({ buffer: arrayBuffer, headerHints, maxRows: opts.maxRows ?? 15000, maxCols: opts.maxCols ?? 7 }, [arrayBuffer]);
+    });
+  }
+
+  function saveLocal() { localStorage.setItem(`${DB_PREFIX}_local_state`, JSON.stringify(state)); }
+  function loadLocal() {
+    const raw = localStorage.getItem(`${DB_PREFIX}_local_state`);
+    if (raw) { try { Object.assign(state, JSON.parse(raw)); return; } catch {} }
+    saveLocal();
+  }
+
+  async function putDoc(colKey, docObj) {
+    const id = docObj.id || uid(colKey); const data = { ...docObj, id };
+    if (useFirebase && db && fs) await fs.setDoc(fs.doc(db, COL[colKey], id), data);
+    else { const i = state[colKey].findIndex(x => x.id === id); if (i >= 0) state[colKey][i] = data; else state[colKey].push(data); saveLocal(); renderAll(); }
+  }
+  async function putDocsChunked(colKey, docs, batchSize = 400) {
+    if (!docs.length) return;
+    if (useFirebase && db && fs && fs.writeBatch) {
+      for (let i = 0; i < docs.length; i += batchSize) {
+        const b = fs.writeBatch(db); docs.slice(i, i + batchSize).forEach(d => b.set(fs.doc(db, COL[colKey], d.id), d));
+        await b.commit(); toast(`Upload ${colKey}: ${Math.min(i+batchSize, docs.length)}/${docs.length}`);
+      }
+    } else { state[colKey] = docs; saveLocal(); renderAll(); }
+  }
+  async function clearCollectionChunked(colKey, batchSize = 400) {
+    const items = [...(state[colKey] || [])]; if (!items.length) return 0;
+    if (useFirebase && db && fs && fs.writeBatch) {
+      for (let i = 0; i < items.length; i += batchSize) {
+        const b = fs.writeBatch(db); items.slice(i, i + batchSize).forEach(d => b.delete(fs.doc(db, COL[colKey], d.id)));
+        await b.commit();
+      }
+    } else { state[colKey] = []; saveLocal(); renderAll(); }
+    return items.length;
+  }
+
+  async function initFirebase() {
+    try {
+      const appMod = await import("https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js");
+      fs = await import("https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js");
+      db = fs.getFirestore(appMod.initializeApp(firebaseConfig));
+      useFirebase = true;
+      document.getElementById("dbDot").classList.add("live");
+      document.getElementById("dbStatus").textContent = `Live: Firestore (${DB_PREFIX}_*)`;
+      let t = null;
+      Object.keys(COL).forEach(k => fs.onSnapshot(fs.collection(db, COL[k]), snap => {
+        state[k] = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+        clearTimeout(t); t = setTimeout(renderAll, 120);
+      }));
+    } catch { loadLocal(); renderAll(); }
+  }
+
+  function renderAll() { renderJpt(); renderJpr(); renderBatchShift(); renderDowntime(); renderOee(); renderSpv(); }
+
+  function renderJpt() {
+    const fTgl = document.getElementById("jptFilterTgl").value, fMesin = document.getElementById("jptFilterMesin").value;
+    const sel = document.getElementById("jptFilterMesin");
+    const uniq = [...new Set(state.jpt_baris.map(x => x.mesin).filter(Boolean))].sort();
+    sel.innerHTML = `<option value="">Semua mesin</option>` + uniq.map(m => `<option ${m===fMesin?"selected":""}>${m}</option>`).join("");
+    const rows = state.jpt_baris.filter(r => (!fTgl || r.tanggal === fTgl) && (!fMesin || r.mesin === fMesin));
+    document.getElementById("jptKpi").innerHTML = `<div class="kpi"><div class="lbl">Total Baris JPT</div><div class="val">${rows.length}</div></div>`;
+    let html = "", lastGrp = "";
+    rows.sort((a,b) => `${a.mesin}|${a.hari_tanggal||a.tanggal}|${a.no_batch}`.localeCompare(`${b.mesin}|${b.hari_tanggal||b.tanggal}|${b.no_batch}`)).forEach(r => {
+      const grp = `${r.hari_tanggal||r.tanggal}|${r.mesin}`;
+      if (grp !== lastGrp) { lastGrp = grp; html += `<tr class="grp-row"><td colspan="6">${MESIN_KE_LINE[r.mesin]||r.mesin||"Line JPT"} — ${r.hari_tanggal||fmtDateId(r.tanggal)}</td></tr>`; }
+      html += `<tr><td>${r.no_por||"-"}</td><td>${r.produk||"-"}</td><td>${r.no_batch||"-"}</td><td class="right">${Number(r.qty||0).toLocaleString("id-ID")}</td><td>${formatWaktuExcel(r.waktu)}</td><td><span class="pill pill-info">JPT</span></td></tr>`;
+    });
+    document.querySelector("#jptTable tbody").innerHTML = html || `<tr><td colspan="6" style="text-align:center;color:var(--muted);">Belum ada data JPT.</td></tr>`;
+  }
+
+  function renderJpr() { document.querySelector("#jprTable tbody").innerHTML = `<tr><td colspan="7" style="text-align:center;color:var(--muted);">Belum ada data JPR.</td></tr>`; }
+  function renderBatchShift() { document.querySelector("#batchShiftTable tbody").innerHTML = ""; }
+  function renderDowntime() { document.querySelector("#dtTable tbody").innerHTML = ""; }
+  function renderOee() { document.querySelector("#oeeTable tbody").innerHTML = ""; }
+  function renderSpv() { document.querySelector("#spvTable tbody").innerHTML = ""; }
+
+  document.getElementById("jptFile").addEventListener("change", async e => {
+    const file = e.target.files[0]; if (!file) return;
+    e.target.disabled = true; toast("Membaca JPT...");
+    try {
+      const { rows, truncated, sheetName } = await parseExcelSafe(await file.arrayBuffer(), ["hari/tanggal","no por","product","no batch","jumlah","waktu","keterangan"], { maxRows: 15000, maxCols: 7 });
+      const fallbackTgl = document.getElementById("jptFilterTgl").value || todayStr();
+      const lineMap = {"N1":"Nautamix 1","N2":"Nautamix 2","N3":"Nautamix 3","N4":"Nautamix 4","SM4":"SM 4","FM11":"FM 11 (Leepack)","FM12":"FM 12","FM13":"FM 13","FM14":"FM 14"};
+      const normLine = (raw) => { const s = String(raw||"").toUpperCase().replace(/\s+/g," ").trim(); return lineMap[s] || (/^N\s*1$/i.test(s)?"Nautamix 1":/^N\s*2$/i.test(s)?"Nautamix 2":/^N\s*3$/i.test(s)?"Nautamix 3":/^N\s*4$/i.test(s)?"Nautamix 4":""); };
+      let curHariTgl = "", curMesin = "", curProdukGroup = "";
+      const docs = [];
+      for (const r of rows) {
+        const vals = Array.isArray(r.__cells) ? r.__cells : [];
+        const c0 = String(vals[0]??"").replace(/\u00a0/g," ").trim();
+        const c1 = String(vals[1]??"").replace(/\u00a0/g," ").trim();
+        const c2 = String(vals[2]??"").replace(/\u00a0/g," ").trim();
+        const c3 = normalizeBatchKey(vals[3]??"");
+        const qtyRaw = parseNumberSafe(vals[4]??"");
+        const waktuRaw = formatWaktuExcel(vals[5]??"");
+        const c6 = String(vals[6]??"").replace(/\u00a0/g," ").trim();
+        const mappedLine = normLine(c2) || normLine(c0);
+        if (mappedLine && !c3 && !qtyRaw) { curMesin = mappedLine; continue; }
+        if (mappedLine) curMesin = mappedLine;
+        const combined = [c0,c1,c2,c3,c6].filter(Boolean).join(" ").trim();
+        if (/cuci\s*mesin|jadwal\s*produksi/i.test(combined) && !c3) continue;
+        if (!c3 && !qtyRaw) {
+          const mTgl = combined.match(/((?:senin|selasa|rabu|kamis|jumat|sabtu|minggu),\s*\d{1,2}\s+\w+\s+\d{4})/i);
+          if (mTgl) curHariTgl = mTgl[1];
+          if (c2 && !mappedLine && !/^(senin|selasa|rabu|kamis|jumat|sabtu|minggu)/i.test(c2)) curProdukGroup = c2;
+          continue;
+        }
+        const prodFinal = (c2 && !normLine(c2) && normalizeBatchKey(c2) !== c3) ? (curProdukGroup = c2) : (curProdukGroup || "(Tanpa nama produk)");
+        docs.push({ id: uid("jpt"), tanggal: fallbackTgl, hari_tanggal: curHariTgl || fmtDateId(fallbackTgl), no_por: c1, mesin: curMesin || "Nautamix 1", produk: prodFinal, no_batch: c3 || "-", qty: qtyRaw, waktu: waktuRaw, keterangan: c6, status_por: "" });
+      }
+      await clearCollectionChunked("jpt_baris", 400);
+      await putDocsChunked("jpt_baris", docs, 400);
+      toast(`${docs.length} baris JPT diimpor dari "${sheetName}"${truncated?" (terpotong)":""}.`);
+    } catch (err) { toast("Gagal JPT: " + (err.message||"")); }
+    finally { e.target.value = ""; e.target.disabled = false; }
+  });
+
+  document.getElementById("btnHapusSemuaJpt").addEventListener("click", async () => {
+    if (!state.jpt_baris.length || !confirm(`Hapus semua ${state.jpt_baris.length} data JPT?`)) return;
+    await clearCollectionChunked("jpt_baris", 400); toast("Data JPT dihapus.");
+  });
+  document.getElementById("jptFilterTgl").addEventListener("change", renderJpt);
+  document.getElementById("jptFilterMesin").addEventListener("change", renderJpt);
+
+  const today = todayStr();
+  ["sesiTanggal","jptFilterTgl","jprFilterTgl","expTgl","spvHoldTgl"].forEach(id => document.getElementById(id).value = today);
+  ["inMesin","stdMesin"].forEach(id => document.getElementById(id).innerHTML = MESIN.map(m => `<option value="${m}">${m}</option>`).join(""));
+  document.getElementById("dtKategori").innerHTML = KATEGORI.map(k => `<option value="${k}">${k}</option>`).join("");
+  document.querySelectorAll(".tab-btn").forEach(btn => btn.addEventListener("click", () => {
+    document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
+    document.querySelectorAll(".tab-panel").forEach(p => p.classList.add("hidden"));
+    btn.classList.add("active"); document.getElementById(`tab-${btn.dataset.tab}`).classList.remove("hidden");
+  }));
+
+  initFirebase();
+</script>
+</body>
+</html>
