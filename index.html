@@ -264,7 +264,7 @@
     <div class="kpi-grid" id="jptKpi"></div>
     <div class="card">
       <div class="table-wrap"><table id="jptTable"><thead><tr>
-        <th>Hari / Tanggal</th><th>No POR</th><th>Mesin</th><th>Produk</th><th>No Batch</th><th class="right">Jumlah (Kg)</th><th>Waktu</th><th>Status</th>
+        <th>No POR</th><th>Produk</th><th>No Batch</th><th class="right">Jumlah (Kg)</th><th>Waktu</th><th>Status</th>
       </tr></thead><tbody></tbody></table></div>
     </div>
   </section>
@@ -932,16 +932,16 @@
       const grp = `${r.hari_tanggal || r.tanggal}|${r.mesin}`;
       if (grp !== lastGrp) {
         lastGrp = grp;
-        html += `<tr class="grp-row"><td colspan="8">${MESIN_KE_LINE[r.mesin] || r.mesin} — ${r.hari_tanggal || fmtDateId(r.tanggal)}</td></tr>`;
+        html += `<tr class="grp-row"><td colspan="6">${MESIN_KE_LINE[r.mesin] || r.mesin} — ${r.hari_tanggal || fmtDateId(r.tanggal)}</td></tr>`;
       }
       const stApp = statusMap[normalizeBatchKey(r.no_batch)] || "Belum dikerjakan";
       const stLabel = r.status_por ? `${stApp} (${r.status_por})` : stApp;
       const pill = stApp === "Ended" ? "pill-ok" : stApp === "Belum selesai" ? "pill-warn" : "pill-info";
       const porVal = r.no_por || cariPor(r.no_batch) || "-";
       const waktuVal = formatWaktuExcel(r.waktu);
-      html += `<tr><td>${r.hari_tanggal || fmtDateId(r.tanggal)}</td><td>${porVal}</td><td>${MESIN_KE_LINE[r.mesin] || r.mesin}</td><td>${r.produk}</td><td>${r.no_batch}</td><td class="right">${Number(r.qty||0).toLocaleString("id-ID")}</td><td>${waktuVal}</td><td><span class="pill ${pill}">${stLabel}</span></td></tr>`;
+      html += `<tr><td>${porVal}</td><td>${r.produk}</td><td>${r.no_batch}</td><td class="right">${Number(r.qty||0).toLocaleString("id-ID")}</td><td>${waktuVal}</td><td><span class="pill ${pill}">${stLabel}</span></td></tr>`;
     });
-    tbody.innerHTML = html || `<tr><td colspan="8" style="text-align:center;color:var(--muted);">Belum ada data JPT.</td></tr>`;
+    tbody.innerHTML = html || `<tr><td colspan="6" style="text-align:center;color:var(--muted);">Belum ada data JPT.</td></tr>`;
   }
 
   function renderJpr() {
