@@ -683,7 +683,7 @@
         }
 
         const rawHeaders = matrix[headerIdx].map((h, idx) => String(h || "").replace(/\s+/g, " ").trim() || ("__col_" + idx));
-        const headers = rawHeaders.map((h, idx) => `${h}__${idx}`);
+        const headers = rawHeaders.map(function(h, idx) { return h + '__' + idx; });
         const rows = [];
         for (let i = headerIdx + 1; i < matrix.length; i++) {
           const obj = { __cells: matrix[i] };
