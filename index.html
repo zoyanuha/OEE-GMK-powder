@@ -7,71 +7,74 @@
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
   <style>
-    :root, [data-theme="dark"] {
-      /* 60% Neutrals - Obsidian Telemetry ERP */
-      --bg: #0b0f17;
-      --surface: #111827;
-      --surface-2: #162033;
-      --border: #1f2937;
-      --text: #f1f5f9;
-      --muted: #94a3b8;
+        :root, [data-theme="dark"] {
+      /* Slate Charcoal (lebih lembut, tidak terlalu gelap) */
+      --bg: #121826;
+      --surface: #1b2434;
+      --surface-2: #243044;
+      --border: #334155;
+      --text: #f8fafc;
+      --muted: #cbd5e1;
       /* 10% Accent */
       --accent: #38bdf8;
       --accent-dark: #0284c7;
       --accent-ink: #07131f;
       /* Semantic Status (soft tint) */
       --ok: #22c55e;
-      --ok-bg: rgba(34, 197, 94, 0.14);
+      --ok-bg: rgba(34, 197, 94, 0.16);
       --ok-text: #4ade80;
       --warn: #f59e0b;
-      --warn-bg: rgba(245, 158, 11, 0.16);
+      --warn-bg: rgba(245, 158, 11, 0.18);
       --warn-text: #fbbf24;
       --danger: #ef4444;
-      --err-bg: rgba(239, 68, 68, 0.15);
+      --err-bg: rgba(239, 68, 68, 0.18);
       --err-text: #f87171;
       --info: #38bdf8;
-      --info-bg: rgba(56, 189, 248, 0.15);
+      --info-bg: rgba(56, 189, 248, 0.18);
       --info-text: #7dd3fc;
       /* Header & Group Row Highlight */
-      --header-grad: linear-gradient(120deg, #0f2942, #0369a1);
-      --th-bg: #162236;
-      --grp-bg: #2a2412;
-      --grp-text: #fde68a;
+      --header-grad: linear-gradient(120deg, #163a5f, #0369a1);
+      --th-bg: #223047;
+      --grp-bg: #3b3116;
+      --grp-text: #fef08a;
       --grp-border: #f59e0b;
     }
-    [data-theme="light"] {
-    [data-theme="light"] .header { color: #ffffff; }
-    [data-theme="light"] .badge { background: rgba(15, 23, 42, 0.72); color: #f8fafc; }
-      /* 60% Neutrals - Slate Enterprise ERP */
-      --bg: #f8fafc;
+        [data-theme="light"] {
+      /* Slate Enterprise ERP */
+      --bg: #f1f5f9;
       --surface: #ffffff;
-      --surface-2: #f1f5f9;
-      --border: #e2e8f0;
+      --surface-2: #e2e8f0;
+      --border: #cbd5e1;
       --text: #0f172a;
-      --muted: #64748b;
+      --muted: #475569;
       /* 10% Accent */
       --accent: #0284c7;
       --accent-dark: #0369a1;
       --accent-ink: #ffffff;
       /* Semantic Status (soft tint) */
       --ok: #16a34a;
-      --ok-bg: rgba(22, 163, 74, 0.12);
+      --ok-bg: rgba(22, 163, 74, 0.14);
       --ok-text: #15803d;
       --warn: #d97706;
-      --warn-bg: rgba(217, 119, 6, 0.14);
+      --warn-bg: rgba(217, 119, 6, 0.16);
       --warn-text: #b45309;
       --danger: #dc2626;
-      --err-bg: rgba(220, 38, 38, 0.12);
+      --err-bg: rgba(220, 38, 38, 0.14);
       --err-text: #b91c1c;
       --info: #0284c7;
-      --info-bg: rgba(2, 132, 199, 0.12);
+      --info-bg: rgba(2, 132, 199, 0.14);
       --info-text: #0369a1;
       /* Header & Group Row Highlight */
-      --header-grad: linear-gradient(120deg, #0f172a, #0369a1);
-      --th-bg: #f1f5f9;
+      --header-grad: linear-gradient(120deg, #0f2942, #0284c7);
+      --th-bg: #e2e8f0;
       --grp-bg: #fef3c7;
       --grp-text: #78350f;
       --grp-border: #d97706;
+    }
+    [data-theme="light"] .badge {
+      background: rgba(255, 255, 255, 0.18);
+      color: #ffffff;
+      border-color: rgba(255, 255, 255, 0.35);
     }
     * { box-sizing: border-box; }
     body {
@@ -84,6 +87,7 @@
     .container { max-width: 1280px; margin: 0 auto; padding: 16px; }
     .header {
       background: var(--header-grad);
+      color: #ffffff;
       border-radius: 14px;
       padding: 18px 22px;
       display: flex;
@@ -93,6 +97,7 @@
       gap: 12px;
       margin-bottom: 14px;
     }
+    .header h1, .header p { color: #ffffff; }
     .header h1 { margin: 0; font-size: 1.45rem; }
     .header p { margin: 4px 0 0; font-size: 0.88rem; opacity: 0.9; }
     .badge {
@@ -251,6 +256,21 @@
       body.print-jpt #tab-jpr { display: none !important; }
       body.print-jpr #tab-jpt { display: none !important; }
     }
+
+    .confirm-backdrop {
+      position: fixed; inset: 0; background: rgba(2, 6, 23, 0.72);
+      display: none; align-items: center; justify-content: center;
+      z-index: 2000; padding: 16px;
+    }
+    .confirm-backdrop.open { display: flex; }
+    .confirm-box {
+      width: 100%; max-width: 420px; background: var(--surface);
+      border: 1px solid var(--border); border-radius: 14px;
+      padding: 18px 20px; box-shadow: 0 20px 45px rgba(0,0,0,0.45);
+    }
+    .confirm-box h3 { margin: 0 0 8px; font-size: 1.05rem; color: var(--text); }
+    .confirm-box p { margin: 0 0 16px; font-size: 0.9rem; color: var(--muted); }
+    .confirm-actions { display: flex; justify-content: flex-end; gap: 10px; }
   </style>
 </head>
 <body>
@@ -517,6 +537,16 @@
   </section>
 </div>
 
+<div id="confirmModal" class="confirm-backdrop" role="dialog" aria-modal="true" aria-labelledby="confirmTitle">
+  <div class="confirm-box">
+    <h3 id="confirmTitle">Konfirmasi Aksi</h3>
+    <p id="confirmMessage">Apakah Anda yakin ingin melanjutkan aksi ini?</p>
+    <div class="confirm-actions">
+      <button type="button" class="btn btn-secondary" id="confirmNo">No</button>
+      <button type="button" class="btn" id="confirmYes">Yes</button>
+    </div>
+  </div>
+</div>
 <div id="toast"></div>
 
 <script type="module">
@@ -576,6 +606,45 @@
     standar: [],
     por_referensi: []
   };
+
+
+  function confirmYesNo(message, title = "Konfirmasi Aksi") {
+    return new Promise((resolve) => {
+      const backdrop = document.getElementById("confirmModal");
+      const titleEl = document.getElementById("confirmTitle");
+      const msgEl = document.getElementById("confirmMessage");
+      const btnYes = document.getElementById("confirmYes");
+      const btnNo = document.getElementById("confirmNo");
+      if (!backdrop || !btnYes || !btnNo) {
+        resolve(window.confirm(message));
+        return;
+      }
+      titleEl.textContent = title;
+      msgEl.textContent = message;
+      backdrop.classList.add("open");
+
+      const cleanup = (ans) => {
+        backdrop.classList.remove("open");
+        btnYes.removeEventListener("click", onYes);
+        btnNo.removeEventListener("click", onNo);
+        backdrop.removeEventListener("click", onBackdrop);
+        document.removeEventListener("keydown", onKey);
+        resolve(ans);
+      };
+      const onYes = () => cleanup(true);
+      const onNo = () => cleanup(false);
+      const onBackdrop = (ev) => { if (ev.target === backdrop) cleanup(false); };
+      const onKey = (ev) => {
+        if (ev.key === "Escape") cleanup(false);
+        if (ev.key === "Enter") cleanup(true);
+      };
+      btnYes.addEventListener("click", onYes);
+      btnNo.addEventListener("click", onNo);
+      backdrop.addEventListener("click", onBackdrop);
+      document.addEventListener("keydown", onKey);
+      btnYes.focus();
+    });
+  }
 
   function toast(msg) {
     const el = document.getElementById("toast");
@@ -1344,12 +1413,14 @@
     const nama = document.getElementById("spvNama").value.trim() || "SPV";
     const b = state.batches.find(x => x.id === id);
     if (!b) return;
+    if (!(await confirmYesNo(`Validasi batch ${b.no_batch} sebagai ${nama}?`, "Konfirmasi Validasi"))) return;
     await putDoc("batches", { ...b, status: "Valid", validator: nama });
     toast(`Batch ${b.no_batch} divalidasi oleh ${nama}.`);
   };
   window.__batalValid = async (id) => {
     const b = state.batches.find(x => x.id === id);
     if (!b) return;
+    if (!(await confirmYesNo(`Batalkan validasi batch ${b.no_batch}?`, "Konfirmasi Batal Validasi"))) return;
     await putDoc("batches", { ...b, status: "Menunggu", validator: "" });
     toast(`Validasi batch ${b.no_batch} dibatalkan.`);
   };
@@ -1358,6 +1429,7 @@
     if (!b) return;
     const aksi = document.getElementById("spvHoldAksi").value;
     const tglKep = document.getElementById("spvHoldTgl").value || todayStr();
+    if (!(await confirmYesNo(`Terapkan keputusan Hold (${aksi}) pada batch ${b.no_batch}?`, "Konfirmasi Hold"))) return;
     if (aksi === "Ended") {
       await putDoc("batches", { ...b, status_hold: "", hasil: "OK", status: "Menunggu", selesai: b.selesai || "14:00", cycle: b.cycle || 240, tgl_selesai: tglKep });
     } else {
@@ -1366,6 +1438,8 @@
     toast(`Keputusan Hold (${aksi}) diterapkan pada ${b.no_batch}.`);
   };
   window.__hapusBatch = async (id) => {
+    const b = state.batches.find(x => x.id === id);
+    if (!(await confirmYesNo(`Hapus batch ${b ? b.no_batch : id}?`, "Konfirmasi Hapus"))) return;
     await delDoc("batches", id);
     toast("Batch dihapus.");
   };
@@ -1404,14 +1478,14 @@
   document.getElementById("btnHapusSemuaJpt").addEventListener("click", async () => {
     const total = state.jpt_baris.length;
     if (!total) return toast("Data JPT sudah kosong.");
-    if (!confirm(`Hapus semua ${total} data JPT?`)) return;
+    if (!(await confirmYesNo(`Hapus semua ${total} data JPT?`, "Konfirmasi Hapus JPT"))) return;
     const deleted = await clearCollectionChunked("jpt_baris", 400);
     toast(`${deleted} data JPT berhasil dihapus.`);
   });
   document.getElementById("btnHapusSemuaJpr").addEventListener("click", async () => {
     const total = state.jpr_baris.length;
     if (!total) return toast("Data JPR sudah kosong.");
-    if (!confirm(`Hapus semua ${total} data JPR?`)) return;
+    if (!(await confirmYesNo(`Hapus semua ${total} data JPR?`, "Konfirmasi Hapus JPR"))) return;
     const deleted = await clearCollectionChunked("jpr_baris", 400);
     toast(`${deleted} data JPR berhasil dihapus.`);
   });
@@ -1851,6 +1925,30 @@
     applyErpTheme(cur === "dark" ? "light" : "dark");
     renderOee();
   });
+
+
+  function guardActionButton(btnId, message, title) {
+    const btn = document.getElementById(btnId);
+    if (!btn || btn.dataset.guarded) return;
+    btn.dataset.guarded = "1";
+    btn.addEventListener("click", async (ev) => {
+      if (btn.dataset.confirmed === "1") {
+        btn.dataset.confirmed = "";
+        return;
+      }
+      ev.preventDefault();
+      ev.stopImmediatePropagation();
+      const ok = await confirmYesNo(message, title);
+      if (!ok) return;
+      btn.dataset.confirmed = "1";
+      btn.click();
+    }, true);
+  }
+  guardActionButton("btnMulaiBatch", "Mulai batch baru sesuai data yang diisi?", "Konfirmasi Mulai Batch");
+  guardActionButton("btnSimpanHasil", "Simpan hasil shift batch ini?", "Konfirmasi Simpan Hasil");
+  guardActionButton("btnSimpanDt", "Simpan data downtime batch ini?", "Konfirmasi Simpan Downtime");
+  guardActionButton("btnSimpanStd", "Simpan standar output mesin & produk ini?", "Konfirmasi Simpan Standar");
+  guardActionButton("btnExportXlsx", "Unduh file Excel template OEE SPV (.xlsx)?", "Konfirmasi Ekspor Excel");
 
   initFirebase();
 </script>
