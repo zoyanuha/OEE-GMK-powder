@@ -299,7 +299,7 @@
     <div class="kpi-grid" id="jprKpi"></div>
     <div class="card">
       <div class="table-wrap"><table id="jprTable"><thead><tr>
-        <th>No POR</th><th>Mesin / Produk</th><th>No Batch</th><th class="right">Qty (Kg)</th><th>Rencana Kemas</th><th>Status</th>
+        <th>No POR</th><th>Mesin / Produk</th><th>No Batch</th><th class="right">Qty (Kg)</th><th class="right">Qty Karton</th><th>Rencana Kemas</th><th>Status</th>
       </tr></thead><tbody></tbody></table></div>
     </div>
   </section>
@@ -543,6 +543,48 @@
       const mm = String(totalMin % 60).padStart(2, "0");
       return `${hh}:${mm}`;
     }
+    return s;
+  }
+
+  function parseExcelDateToIso(val) {
+    if (val === null || val === undefined || val === "") return "";
+    if (typeof val === "number" && Number.isFinite(val) && val > 20000 && val < 90000) {
+      const epoch = new Date(Date.UTC(1899, 11, 30));
+      const d = new Date(epoch.getTime() + Math.round(val) * 86400000);
+      return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, "0")}-${String(d.getUTCDate()).padStart(2, "0")}`;
+    }
+    const s = String(val).replace(/\u00a0/g, " ").trim();
+    if (!s || s === "-") return "";
+    if (/^\d{4}-\d{2}-\d{2}/.test(s)) return s.slice(0, 10);
+    const m = s.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{2,4})$/);
+    if (m) {
+      const d = m[1].padStart(2, "0");
+      const mo = m[2].padStart(2, "0");
+      const y = m[3].length === 2 ? ("20" + m[3]) : m[3];
+      return `${y}-${mo}-${d}`;
+    }
+    const bulanMap = {
+      jan: "01", januari: "01", feb: "02", februari: "02", mar: "03", maret: "03",
+      apr: "04", april: "04", mei: "05", may: "05", jun: "06", juni: "06",
+      jul: "07", juli: "07", agu: "08", agustus: "08", aug: "08",
+      sep: "09", september: "09", okt: "10", oktober: "10", oct: "10",
+      nov: "11", november: "11", des: "12", desember: "12", dec: "12"
+    };
+    const mId = s.match(/(\d{1,2})\s+([a-zA-Z]+)(?:\s+(\d{4}))?/);
+    if (mId) {
+      const mo = bulanMap[mId[2].toLowerCase()];
+      if (mo) {
+        const y = mId[3] || String(new Date().getFullYear());
+        return `${y}-${mo}-${mId[1].padStart(2, "0")}`;
+      }
+    }
+    return s;
+  }
+
+  function formatRencanaKemas(val) {
+    if (!val) return "-";
+    const s = String(val).trim();
+    if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return fmtDateId(s);
     return s;
   }
 
@@ -991,14 +1033,14 @@
         const grp = `${r.tanggal}|${r.mesin}`;
         if (grp !== lastGrp) {
           lastGrp = grp;
-          html += `<tr class="grp-row"><td colspan="6">${r.mesin.toUpperCase()} — ${fmtDateId(r.tanggal)}</td></tr>`;
+          html += `<tr class="grp-row"><td colspan="7">${r.mesin.toUpperCase()} — ${fmtDateId(r.tanggal)}</td></tr>`;
         }
         const st = statusMap[normalizeBatchKey(r.no_batch)] || "Belum dikerjakan";
         const pill = st === "Ended" ? "pill-ok" : st === "Belum selesai" ? "pill-warn" : "pill-info";
-        html += `<tr><td>${cariPor(r.no_batch) || "-"}</td><td>${r.nama_produk}</td><td>${r.no_batch}</td><td class="right">${Number(r.qty_actual || 0).toLocaleString("id-ID")}</td><td>${fmtDateId(r.rencana_kemas)}</td><td><span class="pill ${pill}">${st}</span></td></tr>`;
+        html += `<tr><td>${r.no_por || cariPor(r.no_batch) || "-"}</td><td>${r.nama_produk}</td><td>${r.no_batch}</td><td class="right">${Number(r.qty_actual || 0).toLocaleString("id-ID")}</td><td class="right">${Number(r.qty_karton || 0).toLocaleString("id-ID")}</td><td>${formatRencanaKemas(r.rencana_kemas)}</td><td><span class="pill ${pill}">${st}</span></td></tr>`;
       });
 
-    tbody.innerHTML = html || `<tr><td colspan="6" style="text-align:center;color:var(--muted);">Belum ada data JPR (Manual Kemas / Masema / Leepack).</td></tr>`;
+    tbody.innerHTML = html || `<tr><td colspan="7" style="text-align:center;color:var(--muted);">Belum ada data JPR (Manual Kemas / Masema / Leepack).</td></tr>`;
   }
 
   function renderInputSelectors() {
@@ -1435,11 +1477,14 @@
 
       const tgl = document.getElementById("jprFilterTgl").value || todayStr();
       let curMesinJpr = "";
+      let curRencanaKemas = "";
       const docs = [];
       for (const r of rows) {
-        const bn = normalizeBatchKey(pickField(r, ["No Batch", "Batch No", "Batch", "BN", "no_batch"]));
-        const prod = String(pickField(r, ["Nama Product", "Nama Produk", "nama_produk", "Product Description", "Product", "Produk", "Material"])).trim();
-        const qty = parseNumberSafe(pickField(r, ["Qty Actual", "Qty Actual (Kg)", "Qty", "Jumlah (Kg)", "Kg"]));
+        const vals = Array.isArray(r.__cells) ? r.__cells : [];
+        const prod = String(pickField(r, ["NAMA PRODUCT", "Nama Product", "Nama Produk", "nama_produk", "Product Description", "Product", "Produk"]) || vals[1] || "").replace(/\u00a0/g, " ").trim();
+        const bn = normalizeBatchKey(pickField(r, ["NO BATCH", "No Batch", "Batch No", "Batch", "BN", "no_batch"]) || vals[2] || "");
+        const qtyActual = parseNumberSafe(pickField(r, ["Qty Actual (Kg)", "Qty Actual", "Qty", "Jumlah (Kg)", "Kg"]) || vals[5] || 0);
+        const qtyKarton = parseNumberSafe(pickField(r, ["Qty Karton", "Qty Carton", "Karton", "Carton"]) || vals[6] || 0);
         const prodUp = prod.toUpperCase();
 
         if (/MANUAL\s*KEMAS/i.test(prodUp)) { curMesinJpr = "Manual Kemas"; continue; }
@@ -1447,19 +1492,35 @@
         if (/LEEPACK|FM\s*11/i.test(prodUp)) { curMesinJpr = "Leepack"; continue; }
         if (/TOLL\s*OUT|BULKY/i.test(prodUp)) { curMesinJpr = "SKIP"; continue; }
 
-        if (!curMesinJpr || curMesinJpr === "SKIP") continue;
-        if (!bn && !prod && !qty) continue;
+        const rawRk = pickField(r, [
+          "Rencana Kemas", "Rencana kemas", "Tgl Rencana Kemas", "Tanggal Rencana Kemas",
+          "Tgl Kemas", "Tanggal Kemas", "Schedule Kemas", "Jadwal Kemas"
+        ]) || vals[8] || "";
+        const rkIso = parseExcelDateToIso(rawRk);
 
+        if (!curMesinJpr || curMesinJpr === "SKIP") {
+          if (rkIso) curRencanaKemas = rkIso;
+          continue;
+        }
+        if (!bn && !prod && !qtyActual && !qtyKarton) {
+          if (rkIso) curRencanaKemas = rkIso;
+          continue;
+        }
+
+        const rkFinal = rkIso || curRencanaKemas || "";
         docs.push({
           id: uid("jpr"),
-          tanggal: tgl,
+          tanggal: /^\d{4}-\d{2}-\d{2}$/.test(rkFinal) ? rkFinal : tgl,
           mesin: curMesinJpr,
+          no_por: cariPor(bn) || "",
           nama_produk: prod || "(Tanpa nama produk)",
           no_batch: bn || "-",
-          qty_actual: qty,
-          rencana_kemas: String(pickField(r, ["Rencana Kemas", "Tgl Kemas", "Tanggal"])).trim()
+          qty_actual: qtyActual,
+          qty_karton: qtyKarton,
+          rencana_kemas: rkFinal
         });
       }
+      await clearCollectionChunked("jpr_baris", 400);
       await putDocsChunked("jpr_baris", docs, 400);
       toast(`${docs.length} baris JPR berhasil diimpor dari "${sheetName}"${truncated ? " (terpotong batas aman)" : ""}.`);
     } catch (err) {
