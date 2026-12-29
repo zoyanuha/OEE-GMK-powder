@@ -337,7 +337,7 @@
         </div>
         <table>
           <thead>
-            <tr><th>No POR</th><th>Produk</th><th>No Batch</th><th>Jumlah (Kg)</th><th>Waktu</th><th>Status</th></tr>
+            <tr><th>No BOR</th><th>Produk</th><th>No Batch</th><th>Jumlah (Kg)</th><th>Waktu</th><th>Status</th></tr>
           </thead>
           <tbody>
             <tr><td colspan="6" style="text-align:center;" class="muted">Belum ada data JPT.</td></tr>
@@ -382,7 +382,7 @@
     <section id="page-validasi-spv" class="page-panel">
       <div class="card">
         <div class="section-title">Validasi SPV</div>
-        <p class="muted">Validasi data Foreman, sinkronisasi POR, dan keputusan batch hold (not oke).</p>
+        <p class="muted">Validasi data Foreman, sinkronisasi BOR, dan keputusan batch hold (not oke).</p>
       </div>
     </section>
 
@@ -635,8 +635,11 @@
           .map(p => `<option value="${escapeHtml(p)}"></option>`)
           .join("");
 
-        const spvText = data.spvName ? ` · SPV: ${data.spvName}` : "";
-        elSourceLabel.textContent = `Sumber: file matrix cuci mesin (${data.fileName}${spvText})`;
+        const cleanSpv = String(data.spvName || "").trim();
+        const showSpv = cleanSpv && cleanSpv.toUpperCase() !== "SPV";
+        const spvText = showSpv ? ` · Oleh: ${cleanSpv}` : "";
+        const sheetText = data.sheetName ? ` · Sheet: ${data.sheetName}` : "";
+        elSourceLabel.textContent = `Sumber: file matrix cuci mesin (${data.fileName}${sheetText}${spvText})`;
         setSelectionLocked(false);
         elHasil.className = "result-box";
         elHasil.textContent = "Pilih kedua produk untuk melihat status";
