@@ -373,6 +373,10 @@
             <label for="jprFile">File Excel JPR</label>
             <input type="file" id="jprFile" accept=".xlsx,.xlsb,.xlsm" />
           </div>
+          <div style="min-width:160px;">
+            <label for="jprDate">Tanggal JPR</label>
+            <input type="date" id="jprDate" value="2026-12-29" />
+          </div>
           <div style="min-width:180px;">
             <label for="jprLineFilter">Filter Line / Group</label>
             <select id="jprLineFilter">
@@ -409,8 +413,39 @@
     <!-- Tab 3: Input Batch -->
     <section id="page-input-batch" class="page-panel">
       <div class="card">
-        <div class="section-title">Input Batch</div>
-        <p class="muted">Input batch oleh Foreman (tanpa peran input data operator).</p>
+        <div class="section-title">Input Batch (Foreman)</div>
+        <p class="muted">Simpan batch akan otomatis mengubah status JPT menjadi <strong>Belum selesai</strong>.</p>
+        <div id="batchNotif" class="notif-box" role="status"></div>
+        <div class="meta-grid">
+          <div>
+            <label for="batchNoInput">No Batch</label>
+            <input type="text" id="batchNoInput" list="jptBatchDatalist" placeholder="Pilih atau ketik No Batch..." autocomplete="off" />
+            <datalist id="jptBatchDatalist"></datalist>
+          </div>
+          <div>
+            <label for="batchBorInput">No BOR (Opsional)</label>
+            <input type="text" id="batchBorInput" placeholder="Contoh: 3002340" />
+          </div>
+          <div>
+            <label for="batchQtyInput">Qty Aktual (Kg)</label>
+            <input type="number" id="batchQtyInput" min="0" step="any" placeholder="0" />
+          </div>
+          <div>
+            <label for="batchNoteInput">Catatan</label>
+            <input type="text" id="batchNoteInput" placeholder="Opsional" />
+          </div>
+        </div>
+        <div class="row">
+          <button type="button" class="btn primary" id="btnSaveBatch">Simpan Input Batch</button>
+        </div>
+        <table>
+          <thead>
+            <tr><th>Waktu</th><th>Foreman</th><th>No Batch</th><th>No BOR</th><th>Qty (Kg)</th><th>Status JPT</th></tr>
+          </thead>
+          <tbody id="batchLogTbody">
+            <tr><td colspan="6" style="text-align:center;" class="muted">Belum ada batch diinput.</td></tr>
+          </tbody>
+        </table>
       </div>
     </section>
 
@@ -434,7 +469,26 @@
     <section id="page-validasi-spv" class="page-panel">
       <div class="card">
         <div class="section-title">Validasi SPV</div>
-        <p class="muted">Validasi data Foreman, sinkronisasi BOR, dan keputusan batch hold (not oke).</p>
+        <p class="muted">Validasi batch akan mengubah status JPT menjadi <strong>Ended</strong>; Hold (Not Oke) menandai <strong>Hold (Not Oke)</strong>.</p>
+        <div id="spvNotif" class="notif-box" role="status"></div>
+        <div class="meta-grid">
+          <div>
+            <label for="spvBatchInput">No Batch</label>
+            <input type="text" id="spvBatchInput" list="jptBatchDatalist" placeholder="Pilih atau ketik No Batch..." autocomplete="off" />
+          </div>
+          <div>
+            <label for="spvBorInput">No BOR (Opsional)</label>
+            <input type="text" id="spvBorInput" placeholder="Contoh: 3002340" />
+          </div>
+          <div>
+            <label for="spvReasonInput">Alasan Hold (jika Not Oke)</label>
+            <input type="text" id="spvReasonInput" placeholder="Reschedule / Return RM" />
+          </div>
+        </div>
+        <div class="row">
+          <button type="button" class="btn primary" id="btnValidateOk">Validasi Oke (Ended)</button>
+          <button type="button" class="btn danger" id="btnValidateHold">Hold (Not Oke)</button>
+        </div>
       </div>
     </section>
 
@@ -1251,10 +1305,160 @@
         });
       }
 
+      function syncJptBatchDatalist() {
+        const dl = document.getElementById("jptBatchDatalist");
+        if (!dl) return;
+        const seen = new Set();
+        const opts = [];
+        for (const r of jptRows) {
+          if (r.isGroup) continue;
+          const b = String(r.batch || "").trim();
+          if (!b || b === "-" || seen.has(b)) continue;
+          seen.add(b);
+          opts.push(`<option value="${esc(b)}">${esc(r.prod || "")}</option>`);
+        }
+        dl.innerHTML = opts.join("");
+      }
+
+      window.OEE_JPT_SYNC = {
+        updateStatusByBatchDetailed(batch, bor, newStatus) {
+          const bNorm = String(batch || "").trim().toLowerCase();
+          const borNorm = String(bor || "").trim().toLowerCase();
+          let matched = 0;
+          let lockedEnded = 0;
+          for (const r of jptRows) {
+            if (r.isGroup) continue;
+            const rb = String(r.batch || "").trim().toLowerCase();
+            const rbor = String(r.bor || "").trim().toLowerCase();
+            const hit = (bNorm && rb === bNorm) || (!bNorm && borNorm && rbor === borNorm);
+            if (hit) {
+              const curSt = String(r.status || "").trim().toLowerCase();
+              if (/^ended$/.test(curSt) && newStatus === "Belum selesai") {
+                lockedEnded++;
+                continue;
+              }
+              r.status = newStatus;
+              matched++;
+            }
+          }
+          if (matched > 0) {
+            try { localStorage.setItem(STORAGE_KEY_JPT, JSON.stringify(jptRows)); } catch {}
+            renderJpt();
+          }
+          return { matched, lockedEnded };
+        },
+        updateStatusByBatch(batch, bor, newStatus) {
+          return this.updateStatusByBatchDetailed(batch, bor, newStatus).matched;
+        },
+        refreshDatalist: syncJptBatchDatalist
+      };
+
+      const origRenderJpt = renderJpt;
+      renderJpt = function() {
+        origRenderJpt();
+        syncJptBatchDatalist();
+      };
+
       try {
         const saved = localStorage.getItem(STORAGE_KEY_JPT);
         if (saved) { jptRows = JSON.parse(saved) || []; renderJpt(); }
       } catch {}
+    })();
+
+    // Sinkronisasi Input Batch (Foreman) & Validasi SPV -> Status JPT
+    (() => {
+      const STORAGE_KEY_BATCH_LOG = "oee_batch_log_v1";
+      const elBatchNo = document.getElementById("batchNoInput");
+      const elBatchBor = document.getElementById("batchBorInput");
+      const elBatchQty = document.getElementById("batchQtyInput");
+      const elBatchNote = document.getElementById("batchNoteInput");
+      const btnSaveBatch = document.getElementById("btnSaveBatch");
+      const elBatchNotif = document.getElementById("batchNotif");
+      const elBatchTbody = document.getElementById("batchLogTbody");
+
+      const elSpvBatch = document.getElementById("spvBatchInput");
+      const elSpvBor = document.getElementById("spvBorInput");
+      const btnValidateOk = document.getElementById("btnValidateOk");
+      const btnValidateHold = document.getElementById("btnValidateHold");
+      const elSpvNotif = document.getElementById("spvNotif");
+      const elRole = document.getElementById("roleSelect");
+
+      let logs = [];
+      const esc = s => String(s ?? "").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
+
+      function setBox(el, type, msg) {
+        if (!el) return;
+        el.className = `notif-box ${type}`;
+        el.textContent = msg;
+      }
+
+      function renderLogs() {
+        if (!elBatchTbody) return;
+        if (!logs.length) {
+          elBatchTbody.innerHTML = '<tr><td colspan="6" style="text-align:center;" class="muted">Belum ada batch diinput.</td></tr>';
+          return;
+        }
+        elBatchTbody.innerHTML = logs.map(x =>
+          `<tr><td>${esc(x.time)}</td><td>${esc(x.foreman)}</td><td>${esc(x.batch)}</td><td>${esc(x.bor)}</td><td>${esc(x.qty)}</td><td>${esc(x.status)}</td></tr>`
+        ).join("");
+      }
+
+      try {
+        const saved = localStorage.getItem(STORAGE_KEY_BATCH_LOG);
+        if (saved) { logs = JSON.parse(saved) || []; renderLogs(); }
+      } catch {}
+
+      btnSaveBatch?.addEventListener("click", () => {
+        const batch = (elBatchNo?.value || "").trim();
+        const bor = (elBatchBor?.value || "").trim();
+        const qty = (elBatchQty?.value || "").trim() || "-";
+        if (!batch && !bor) {
+          setBox(elBatchNotif, "err", "Isi No Batch atau No BOR terlebih dahulu.");
+          return;
+        }
+        const syncRes = window.OEE_JPT_SYNC?.updateStatusByBatchDetailed
+          ? window.OEE_JPT_SYNC.updateStatusByBatchDetailed(batch, bor, "Belum selesai")
+          : { matched: window.OEE_JPT_SYNC?.updateStatusByBatch(batch, bor, "Belum selesai") || 0, lockedEnded: 0 };
+        const matched = syncRes.matched || 0;
+        const lockedEnded = syncRes.lockedEnded || 0;
+        const foreman = (document.getElementById("foremanSelect")?.value || "").trim() || "Foreman";
+        const now = new Date();
+        const time = `${String(now.getHours()).padStart(2,"0")}:${String(now.getMinutes()).padStart(2,"0")}`;
+        const statusLabel = matched > 0 ? "Belum selesai" : (lockedEnded > 0 ? "Ended (terkunci)" : "Belum selesai (tidak cocok di JPT)");
+        logs.unshift({ time, foreman, batch: batch || "-", bor: bor || "-", qty, status: statusLabel });
+        logs = logs.slice(0, 50);
+        try { localStorage.setItem(STORAGE_KEY_BATCH_LOG, JSON.stringify(logs)); } catch {}
+        renderLogs();
+        if (matched > 0) {
+          setBox(elBatchNotif, "ok", `Tersimpan. ${matched} baris JPT diubah menjadi Belum selesai.${lockedEnded ? ` (${lockedEnded} baris sudah Ended tidak diubah)` : ""}`);
+        } else if (lockedEnded > 0) {
+          setBox(elBatchNotif, "warn", `Status JPT tidak berubah: ${lockedEnded} baris sudah Ended (terkunci).`);
+        } else {
+          setBox(elBatchNotif, "warn", "Tersimpan, tapi No Batch/BOR tidak ditemukan di JPT aktif.");
+        }
+      });
+
+      function applySpvDecision(status) {
+        if (String(elRole?.value || "").toUpperCase() !== "SPV") {
+          setBox(elSpvNotif, "err", "Ubah Peran Sementara ke SPV untuk validasi.");
+          return;
+        }
+        const batch = (elSpvBatch?.value || "").trim();
+        const bor = (elSpvBor?.value || "").trim();
+        if (!batch && !bor) {
+          setBox(elSpvNotif, "err", "Isi No Batch atau No BOR untuk divalidasi.");
+          return;
+        }
+        const matched = window.OEE_JPT_SYNC?.updateStatusByBatch(batch, bor, status) || 0;
+        setBox(elSpvNotif, matched > 0 ? "ok" : "warn",
+          matched > 0
+            ? `Validasi tersimpan. ${matched} baris JPT diubah menjadi ${status}.`
+            : "No Batch/BOR tidak ditemukan di JPT aktif."
+        );
+      }
+
+      btnValidateOk?.addEventListener("click", () => applySpvDecision("Ended"));
+      btnValidateHold?.addEventListener("click", () => applySpvDecision("Hold (Not Oke)"));
     })();
 
 
@@ -1382,9 +1586,9 @@
           elTbody.innerHTML = '<tr><td colspan="9" style="text-align:center;" class="muted">Belum ada data JPR.</td></tr>';
           return;
         }
-        const tglShiftRaw = document.getElementById("tglShift")?.value || "";
-        const [sy, sm, sd] = tglShiftRaw.split("-");
-        const fallbackJprTgl = (sd && sm && sy) ? `${sd}-${sm}-${sy}` : "";
+        const jprDateRaw = document.getElementById("jprDate")?.value || "";
+        const [jy, jm, jd] = jprDateRaw.split("-");
+        const fallbackJprTgl = (jd && jm && jy) ? `${jd}-${jm}-${jy}` : "";
         elTbody.innerHTML = list.map(r => r.isGroup
           ? `<tr class="jpr-group-row"><td colspan="9">${esc((r.date || fallbackJprTgl) ? `${r.label} · ${r.date || fallbackJprTgl}` : r.label)}</td></tr>`
           : `<tr><td style="white-space:nowrap;">${esc(r.no)}</td><td style="white-space:nowrap;">${esc(r.bor)}</td><td>${esc(r.prod)}</td><td style="white-space:nowrap;">${esc(r.batch)}</td><td style="white-space:nowrap;">${esc(r.status)}</td><td style="white-space:nowrap;">${esc(r.loading)}</td><td style="white-space:nowrap;">${esc(r.qty)}</td><td style="white-space:nowrap;">${esc(r.line)}</td><td style="white-space:nowrap;">${esc(r.plan)}</td></tr>`
@@ -1409,7 +1613,7 @@
       });
 
       elLine?.addEventListener("change", renderJpr);
-      document.getElementById("tglShift")?.addEventListener("change", renderJpr);
+      document.getElementById("jprDate")?.addEventListener("change", renderJpr);
       elClear?.addEventListener("click", async () => {
         const ok = await askYesNo("Konfirmasi Hapus JPR", "Hapus semua data JPR?");
         if (!ok) return;
