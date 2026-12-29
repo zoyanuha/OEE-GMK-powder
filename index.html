@@ -1404,6 +1404,7 @@
       let curHariTgl = "";
       let curMesin = "";
       let curProdukGroup = "";
+      let skipSection = false;
       const docs = [];
 
       for (const r of rows) {
@@ -1440,15 +1441,24 @@
         }
 
         const mappedLine = normalizeLineName(colC) || normalizeLineName(c0) || normalizeLineName(c1);
+        const combinedText = [c0, c1, c2, c3, c6].filter(Boolean).join(" ").trim();
+        if (/cuci\s*mesin/i.test(combinedText) && !bnRaw) continue;
+        if (/jadwal\s*produksi/i.test(combinedText) && !bnRaw) { skipSection = false; continue; }
+
+        if (/(tidak|belum)\s*terjadwal|batal(\s*loading)?|cancel|gagal\s*jadwal|mundur\s*jadwal/i.test(combinedText) && !bnRaw) {
+          skipSection = true;
+          continue;
+        }
         if (mappedLine && !bnRaw && !qtyRaw) {
+          skipSection = false;
           curMesin = mappedLine;
           continue;
         }
         if (mappedLine) curMesin = mappedLine;
-
-        const combinedText = [c0, c1, c2, c3, c6].filter(Boolean).join(" ").trim();
-        if (/cuci\s*mesin/i.test(combinedText) && !bnRaw) continue;
-        if (/jadwal\s*produksi/i.test(combinedText) && !bnRaw) continue;
+        if (skipSection) continue;
+        if (/(batal\s*loading|tidak\s*terjadwal|gagal\s*jadwal|kendala\s*sti[ck]er?)/i.test(`${c6} ${colC}`)) {
+          continue;
+        }
 
         // Baris pemisah tanggal / grup produk
         if (!bnRaw && !qtyRaw) {
