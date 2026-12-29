@@ -960,20 +960,45 @@
   function renderJpr() {
     const fTgl = document.getElementById("jprFilterTgl").value;
     const fMesin = document.getElementById("jprFilterMesin").value;
-    const rows = state.jpr_baris.filter(r => (!fTgl || r.tanggal === fTgl) && (!fMesin || r.mesin === fMesin));
+
+    const allowed = ["Manual Kemas", "Masema", "Leepack"];
+    const rows = state.jpr_baris.filter(r =>
+      allowed.includes(r.mesin) &&
+      (!fTgl || r.tanggal === fTgl) &&
+      (!fMesin || r.mesin === fMesin)
+    );
+
     const statusMap = {};
-    state.batches.forEach(b => { statusMap[normalizeBatchKey(b.no_batch)] = b.selesai ? (b.hasil === "OK" ? "Ended" : "Not OK") : "Belum selesai"; });
+    state.batches.forEach(b => {
+      statusMap[normalizeBatchKey(b.no_batch)] = b.selesai
+        ? (b.hasil === "OK" ? "Ended" : "Not OK")
+        : "Belum selesai";
+    });
 
     const counts = { "Belum dikerjakan": 0, "Belum selesai": 0, "Ended": 0 };
-    rows.forEach(r => { const st = statusMap[normalizeBatchKey(r.no_batch)] || "Belum dikerjakan"; counts[st] = (counts[st] || 0) + 1; });
+    rows.forEach(r => {
+      const st = statusMap[normalizeBatchKey(r.no_batch)] || "Belum dikerjakan";
+      counts[st] = (counts[st] || 0) + 1;
+    });
     document.getElementById("jprKpi").innerHTML = Object.entries(counts)
       .map(([k, v]) => `<div class="kpi"><div class="lbl">${k}</div><div class="val">${v}</div></div>`).join("");
 
     const tbody = document.querySelector("#jprTable tbody");
-    tbody.innerHTML = rows.map(r => {
-      const st = statusMap[normalizeBatchKey(r.no_batch)] || "Belum dikerjakan";
-      return `<tr><td>${fmtDateId(r.tanggal)}</td><td>${cariPor(r.no_batch)||"-"}</td><td>${r.nama_produk}</td><td>${r.no_batch}</td><td class="right">${Number(r.qty_actual||0).toLocaleString("id-ID")}</td><td>${fmtDateId(r.rencana_kemas)}</td><td>${st}</td></tr>`;
-    }).join("") || `<tr><td colspan="7" style="text-align:center;color:var(--muted);">Belum ada data JPR.</td></tr>`;
+    let html = "", lastGrp = "";
+    rows
+      .sort((a, b) => `${a.mesin}|${a.tanggal}|${a.no_batch}`.localeCompare(`${b.mesin}|${b.tanggal}|${b.no_batch}`))
+      .forEach(r => {
+        const grp = `${r.tanggal}|${r.mesin}`;
+        if (grp !== lastGrp) {
+          lastGrp = grp;
+          html += `<tr class="grp-row"><td colspan="7">${r.mesin.toUpperCase()} — ${fmtDateId(r.tanggal)}</td></tr>`;
+        }
+        const st = statusMap[normalizeBatchKey(r.no_batch)] || "Belum dikerjakan";
+        const pill = st === "Ended" ? "pill-ok" : st === "Belum selesai" ? "pill-warn" : "pill-info";
+        html += `<tr><td>${fmtDateId(r.tanggal)}</td><td>${cariPor(r.no_batch) || "-"}</td><td>${r.nama_produk}</td><td>${r.no_batch}</td><td class="right">${Number(r.qty_actual || 0).toLocaleString("id-ID")}</td><td>${fmtDateId(r.rencana_kemas)}</td><td><span class="pill ${pill}">${st}</span></td></tr>`;
+      });
+
+    tbody.innerHTML = html || `<tr><td colspan="7" style="text-align:center;color:var(--muted);">Belum ada data JPR (Manual Kemas / Masema / Leepack).</td></tr>`;
   }
 
   function renderInputSelectors() {
@@ -1396,16 +1421,26 @@
       console.log("JPR sheet:", sheetName, "raw rows:", rows.length, "sample:", rows[0]);
 
       const tgl = document.getElementById("jprFilterTgl").value || todayStr();
+      let curMesinJpr = "";
       const docs = [];
       for (const r of rows) {
         const bn = normalizeBatchKey(pickField(r, ["No Batch", "Batch No", "Batch", "BN", "no_batch"]));
         const prod = String(pickField(r, ["Nama Product", "Nama Produk", "nama_produk", "Product Description", "Product", "Produk", "Material"])).trim();
         const qty = parseNumberSafe(pickField(r, ["Qty Actual", "Qty Actual (Kg)", "Qty", "Jumlah (Kg)", "Kg"]));
+        const prodUp = prod.toUpperCase();
+
+        if (/MANUAL\s*KEMAS/i.test(prodUp)) { curMesinJpr = "Manual Kemas"; continue; }
+        if (/MASEMA/i.test(prodUp)) { curMesinJpr = "Masema"; continue; }
+        if (/LEEPACK|FM\s*11/i.test(prodUp)) { curMesinJpr = "Leepack"; continue; }
+        if (/TOLL\s*OUT|BULKY/i.test(prodUp)) { curMesinJpr = "SKIP"; continue; }
+
+        if (!curMesinJpr || curMesinJpr === "SKIP") continue;
         if (!bn && !prod && !qty) continue;
+
         docs.push({
           id: uid("jpr"),
           tanggal: tgl,
-          mesin: String(pickField(r, ["Mesin", "Line", "Unit"]) || "Manual Kemas").trim(),
+          mesin: curMesinJpr,
           nama_produk: prod || "(Tanpa nama produk)",
           no_batch: bn || "-",
           qty_actual: qty,
