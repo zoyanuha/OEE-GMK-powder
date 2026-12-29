@@ -215,6 +215,32 @@
     .badge.O { background: #e2e8f0; color: #0f172a; }
     .matrix-locked { opacity: 0.55; cursor: not-allowed !important; }
     .ttl-tag { font-size: 11px; color: var(--muted); margin-left: 8px; }
+    .notif-box {
+      border-radius: 10px;
+      padding: 10px 14px;
+      font-size: 12px;
+      font-weight: 600;
+      margin-bottom: 12px;
+      border: 1px solid var(--border);
+      background: var(--input);
+      display: none;
+    }
+    .notif-box.ok { background: var(--lanjut-bg); border-color: var(--lanjut-border); color: var(--lanjut-text); display: block; }
+    .notif-box.err { background: var(--clean-bg); border-color: var(--clean-border); color: var(--clean-text); display: block; }
+    .notif-box.warn { background: var(--warn-bg); border-color: var(--warn-border); color: var(--warn-text); display: block; }
+    .confirm-backdrop {
+      position: fixed; inset: 0; background: rgba(2,6,23,0.62);
+      display: none; align-items: center; justify-content: center; z-index: 9999; padding: 16px;
+    }
+    .confirm-backdrop.open { display: flex; }
+    .confirm-card {
+      width: 100%; max-width: 440px; background: var(--card); color: var(--text);
+      border: 1px solid var(--border); border-radius: 12px; padding: 18px;
+      box-shadow: 0 20px 45px rgba(0,0,0,0.35);
+    }
+    .confirm-title { font-size: 15px; font-weight: 700; margin-bottom: 6px; }
+    .confirm-body { font-size: 13px; color: var(--muted); margin-bottom: 14px; line-height: 1.45; }
+    .confirm-actions { display: flex; justify-content: flex-end; gap: 8px; }
   </style>
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
 </head>
@@ -365,12 +391,12 @@
       <div class="card">
         <div class="section-title">Cek Status Cuci Mesin Powder (Matrix Cuci)</div>
         <p class="muted" id="oeeMatrixSourceLabel">Sumber: file matrix cuci mesin (belum ada file diupload)</p>
-        <div class="row" style="align-items:center; gap:10px; margin-bottom:12px;">
-          <label class="btn primary" for="oeeMatrixFileInput" style="margin:0; cursor:pointer;">&#128228; Upload File Excel Matrix</label>
+        <div class="row" style="align-items:center; gap:10px; margin-bottom:10px;">
+          <button type="button" class="btn primary" id="oeeMatrixUploadBtn">&#128228; Upload File Excel Matrix</button>
           <input type="file" id="oeeMatrixFileInput" accept=".xlsx,.xlsb,.xlsm,.xls,.csv" style="display:none;" />
           <button type="button" class="btn" id="oeeMatrixClearFile">Hapus File Matrix</button>
-          
         </div>
+        <div id="oeeMatrixNotif" class="notif-box" role="status"></div>
         <div id="oeeMatrixUploadStoryWrap" style="display:none; margin-bottom:12px;">
           <label>Riwayat Upload File Matrix</label>
           <div id="oeeMatrixUploadStoryList" class="history-list"></div>
@@ -404,6 +430,17 @@
     </section>
   </div>
 
+  <div class="confirm-backdrop" id="oeeMatrixConfirmModal" role="dialog" aria-modal="true">
+    <div class="confirm-card">
+      <div class="confirm-title" id="oeeMatrixConfirmTitle">Konfirmasi Matrix Cuci</div>
+      <div class="confirm-body" id="oeeMatrixConfirmBody">Lanjutkan aksi?</div>
+      <div class="confirm-actions">
+        <button type="button" class="btn" id="oeeMatrixConfirmNo">No (Batal)</button>
+        <button type="button" class="btn primary" id="oeeMatrixConfirmYes">Yes (Lanjutkan)</button>
+      </div>
+    </div>
+  </div>
+
   <script>
     // Navigasi tab OEE
     const tabBtns = Array.from(document.querySelectorAll("#oeeTabs .tab-btn"));
@@ -433,9 +470,12 @@
         R: "Matriks Cuci Revisi Produksi"
       };
 
+      const elRoleSelect = document.getElementById("roleSelect");
       const elSourceLabel = document.getElementById("oeeMatrixSourceLabel");
+      const btnUpload = document.getElementById("oeeMatrixUploadBtn");
       const elFileInput = document.getElementById("oeeMatrixFileInput");
       const btnClearFile = document.getElementById("oeeMatrixClearFile");
+      const elNotif = document.getElementById("oeeMatrixNotif");
       const elUploadStoryWrap = document.getElementById("oeeMatrixUploadStoryWrap");
       const elUploadStoryList = document.getElementById("oeeMatrixUploadStoryList");
 
@@ -448,9 +488,79 @@
       const btnSwap = document.getElementById("oeeMatrixSwap");
       const btnReset = document.getElementById("oeeMatrixReset");
 
-      let activeMatrix = null; // { fileName, uploadedAt, products: [], matrix: {} }
+      const modalEl = document.getElementById("oeeMatrixConfirmModal");
+      const modalTitleEl = document.getElementById("oeeMatrixConfirmTitle");
+      const modalBodyEl = document.getElementById("oeeMatrixConfirmBody");
+      const btnConfirmYes = document.getElementById("oeeMatrixConfirmYes");
+      const btnConfirmNo = document.getElementById("oeeMatrixConfirmNo");
+
+      let activeMatrix = null;
       let lowerProducts = [];
-      let history = []; // { id, dari, ke, code, label, expiresAt }
+      let history = [];
+      let pendingConfirmResolver = null;
+
+      function getLoggedInSpvName() {
+        // Siap dihubungkan ke sistem hak akses login nanti
+        const authUser = window.OEE_AUTH_USER;
+        if (authUser && authUser.name) return String(authUser.name).trim();
+        try {
+          const raw = localStorage.getItem("oee_auth_user");
+          if (raw) {
+            const u = JSON.parse(raw);
+            if (u && u.name) return String(u.name).trim();
+          }
+        } catch {}
+        return "SPV";
+      }
+
+      function setNotif(type, message) {
+        if (!message) {
+          elNotif.className = "notif-box";
+          elNotif.textContent = "";
+          return;
+        }
+        elNotif.className = `notif-box ${type}`;
+        elNotif.textContent = message;
+      }
+
+      function askYesNo(title, body) {
+        return new Promise(resolve => {
+          pendingConfirmResolver = resolve;
+          modalTitleEl.textContent = title;
+          modalBodyEl.textContent = body;
+          modalEl.classList.add("open");
+        });
+      }
+
+      function closeConfirm(answer) {
+        modalEl.classList.remove("open");
+        const resolver = pendingConfirmResolver;
+        pendingConfirmResolver = null;
+        if (resolver) resolver(Boolean(answer));
+      }
+
+      btnConfirmYes.addEventListener("click", () => closeConfirm(true));
+      btnConfirmNo.addEventListener("click", () => closeConfirm(false));
+      modalEl.addEventListener("click", e => {
+        if (e.target === modalEl) closeConfirm(false);
+      });
+
+      function isSpvRole() {
+        return String(elRoleSelect?.value || "").trim().toUpperCase() === "SPV";
+      }
+
+      function syncSpvPermissions() {
+        const spv = isSpvRole();
+        btnUpload.disabled = !spv;
+        btnClearFile.disabled = !spv;
+        btnUpload.classList.toggle("matrix-locked", !spv);
+        btnClearFile.classList.toggle("matrix-locked", !spv);
+        if (!spv) {
+          setNotif("warn", "Upload/hapus Matrix Cuci hanya untuk SPV.");
+        } else if (!activeMatrix) {
+          setNotif("", "");
+        }
+      }
 
       function loadUploadStory() {
         try {
@@ -477,19 +587,20 @@
           return;
         }
         elUploadStoryWrap.style.display = "block";
+        const spvInfo = latest.spvName ? ` · Oleh: ${escapeHtml(latest.spvName)}` : "";
         elUploadStoryList.innerHTML = `
           <div class="history-item">
-            <span><strong>${escapeHtml(latest.fileName)}</strong> · ${escapeHtml(latest.uploadedAtText)}</span>
+            <span><strong>${escapeHtml(latest.fileName)}</strong> · ${escapeHtml(latest.uploadedAtText)}${spvInfo}</span>
             <span class="badge L">AKTIF</span>
           </div>
         `;
       }
 
-      function recordUploadStory(fileName, countPairs) {
+      function recordUploadStory(fileName, spvName, countPairs) {
         const now = new Date();
         const pad = n => String(n).padStart(2, "0");
         const uploadedAtText = `${pad(now.getDate())}/${pad(now.getMonth() + 1)}/${now.getFullYear()} ${pad(now.getHours())}:${pad(now.getMinutes())}:${pad(now.getSeconds())}`;
-        const latestOnly = [{ fileName, uploadedAtText, countPairs, isActive: true }];
+        const latestOnly = [{ fileName, spvName, uploadedAtText, countPairs, isActive: true }];
         saveUploadStory(latestOnly);
         renderUploadStory();
       }
@@ -524,7 +635,8 @@
           .map(p => `<option value="${escapeHtml(p)}"></option>`)
           .join("");
 
-        elSourceLabel.textContent = `Sumber: file matrix cuci mesin (${data.fileName})`;
+        const spvText = data.spvName ? ` · SPV: ${data.spvName}` : "";
+        elSourceLabel.textContent = `Sumber: file matrix cuci mesin (${data.fileName}${spvText})`;
         setSelectionLocked(false);
         elHasil.className = "result-box";
         elHasil.textContent = "Pilih kedua produk untuk melihat status";
@@ -536,19 +648,28 @@
         }
       }
 
-      function clearActiveMatrix() {
+      async function clearActiveMatrix() {
+        if (!isSpvRole()) {
+          setNotif("err", "Hanya SPV yang dapat menghapus file matrix.");
+          return;
+        }
+        const spvName = getLoggedInSpvName();
+        const ok = await askYesNo(
+          "Konfirmasi Hapus Matrix",
+          "Hapus file matrix aktif dan kunci pemilihan produk?"
+        );
+        if (!ok) return;
         activeMatrix = null;
         lowerProducts = [];
         elList.innerHTML = "";
         history = [];
         renderHistory();
-        try {
-          localStorage.removeItem(STORAGE_KEY_ACTIVE_MATRIX);
-        } catch {}
+        try { localStorage.removeItem(STORAGE_KEY_ACTIVE_MATRIX); } catch {}
         try { localStorage.removeItem(STORAGE_KEY_UPLOAD_STORY); } catch {}
         renderUploadStory();
         elSourceLabel.textContent = "Sumber: file matrix cuci mesin (belum ada file diupload)";
         setSelectionLocked(true);
+        setNotif("ok", `File matrix dihapus (${spvName}).`);
       }
 
       function normalizeCode(val) {
@@ -560,17 +681,14 @@
         return s + "A";
       }
 
-      function parseMatrixWorkbook(workbook, fileName) {
-        // Cari sheet matrix (abaikan Adendum & Catatan jika ada)
+      function parseMatrixWorkbook(workbook, fileName, spvName) {
         const validSheets = workbook.SheetNames.filter(name => !/adendum|catatan/i.test(name));
         const sheetName = validSheets[0] || workbook.SheetNames[0];
         const sheet = workbook.Sheets[sheetName];
         const rows = XLSX.utils.sheet_to_json(sheet, { header: 1, defval: "" });
         if (!rows.length) throw new Error("Sheet matrix kosong.");
 
-        // Format 1: Grid Matrix (baris 0 = header produk tujuan, kolom 0 = produk asal)
         const headers = rows[0].slice(1).map(v => String(v).trim());
-        const productSet = new Set(headers.filter(Boolean));
         const matrixMap = {};
         const productsArr = [];
 
@@ -612,6 +730,7 @@
 
         return {
           fileName,
+          spvName,
           sheetName,
           uploadedAt: Date.now(),
           products: productsArr,
@@ -695,27 +814,46 @@
         }
       }
 
+      btnUpload.addEventListener("click", async () => {
+        if (!isSpvRole()) {
+          setNotif("err", "Hanya SPV yang dapat mengupload file matrix.");
+          return;
+        }
+        const ok = await askYesNo(
+          "Konfirmasi Upload Matrix",
+          activeMatrix ? "Ganti file matrix aktif dengan file baru?" : "Upload file Excel Matrix?"
+        );
+        if (!ok) return;
+        elFileInput.click();
+      });
+
       elFileInput.addEventListener("change", async e => {
         const file = e.target.files?.[0];
         if (!file) return;
+        const spvName = getLoggedInSpvName();
         try {
+          if (!isSpvRole()) throw new Error("Hanya SPV yang dapat mengupload file matrix.");
           if (typeof XLSX === "undefined") {
             throw new Error("Library pembaca Excel (SheetJS) belum termuat.");
           }
           const buf = await file.arrayBuffer();
           const wb = XLSX.read(buf, { type: "array" });
-          const parsed = parseMatrixWorkbook(wb, file.name);
+          const parsed = parseMatrixWorkbook(wb, file.name, spvName);
           applyActiveMatrix(parsed, true);
-          recordUploadStory(file.name, Object.keys(parsed.matrix).length);
+          recordUploadStory(file.name, spvName, Object.keys(parsed.matrix).length);
+          setNotif("ok", `File Matrix berhasil diupload (${spvName}).`);
         } catch (err) {
           elHasil.className = "result-box warn";
           elHasil.innerHTML = `<div>File Matrix tidak valid</div><div class="result-sub">${escapeHtml(err.message || err)}</div>`;
+          setNotif("err", err.message || "Gagal upload file matrix.");
         } finally {
           elFileInput.value = "";
         }
       });
 
       btnClearFile.addEventListener("click", clearActiveMatrix);
+      elRoleSelect.addEventListener("change", syncSpvPermissions);
+
       elDari.addEventListener("input", cekMatrix);
       elKe.addEventListener("input", cekMatrix);
       btnSwap.addEventListener("click", () => {
@@ -731,10 +869,8 @@
         elDari.focus();
       });
 
-      // Tick tiap detik untuk menghapus riwayat cek yang sudah lewat 1 menit
       setInterval(renderHistory, 1000);
 
-      // Inisialisasi awal: wajib ada file matrix aktif agar produk bisa dipilih
       renderUploadStory();
       try {
         const saved = localStorage.getItem(STORAGE_KEY_ACTIVE_MATRIX);
@@ -742,11 +878,13 @@
           const parsed = JSON.parse(saved);
           if (parsed && Array.isArray(parsed.products) && parsed.matrix) {
             applyActiveMatrix(parsed, false);
+            syncSpvPermissions();
             return;
           }
         }
       } catch {}
       setSelectionLocked(true);
+      syncSpvPermissions();
     })();
   </script>
 </body>
