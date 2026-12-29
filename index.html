@@ -1038,12 +1038,13 @@
     const tbody = document.querySelector("#jprTable tbody");
     let html = "", lastGrp = "";
     rows
-      .sort((a, b) => `${a.mesin}|${a.tanggal}|${a.no_batch}`.localeCompare(`${b.mesin}|${b.tanggal}|${b.no_batch}`))
+      .sort((a, b) => `${a.mesin}|${a.rencana_kemas || ""}|${a.no_batch}`.localeCompare(`${b.mesin}|${b.rencana_kemas || ""}|${b.no_batch}`))
       .forEach(r => {
-        const grp = `${r.tanggal}|${r.mesin}`;
+        const grp = `${r.mesin}`;
         if (grp !== lastGrp) {
           lastGrp = grp;
-          html += `<tr class="grp-row"><td colspan="7">${r.mesin.toUpperCase()} — ${fmtDateId(r.tanggal)}</td></tr>`;
+          const tglLabel = r.tanggal_upload ? ` — Upload ${fmtDateId(r.tanggal_upload)}` : "";
+          html += `<tr class="grp-row"><td colspan="7">${r.mesin.toUpperCase()}${tglLabel}</td></tr>`;
         }
         const st = statusMap[normalizeBatchKey(r.no_batch)] || "Belum dikerjakan";
         const pill = st === "Ended" ? "pill-ok" : st === "Belum selesai" ? "pill-warn" : "pill-info";
