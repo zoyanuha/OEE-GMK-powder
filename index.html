@@ -683,64 +683,67 @@
 
       function parseMatrixWorkbook(workbook, fileName, spvName) {
         const validSheets = workbook.SheetNames.filter(name => !/adendum|catatan/i.test(name));
-        const sheetName = validSheets[0] || workbook.SheetNames[0];
+        const sheetName = validSheets.includes("Matriks Cuci Produksi")
+          ? "Matriks Cuci Produksi"
+          : (validSheets[0] || workbook.SheetNames[0]);
         const sheet = workbook.Sheets[sheetName];
         const rows = XLSX.utils.sheet_to_json(sheet, { header: 1, defval: "" });
         if (!rows.length) throw new Error("Sheet matrix kosong.");
 
-        // Deteksi baris header grid matrix (cari baris yang memiliki minimal 2 nilai L/C/LA/CA/LP/CP/LR/CR di bawahnya)
         const isCodeCell = v => {
           const s = String(v ?? "").trim().toUpperCase();
-          return /^(L|C|LA|CA|LP|CP|LR|CR)$/.test(s) || /^LANJUT|^CLEAN/.test(s);
+          return /^(L|C|LA|CA|LP|CP|LR|CR|Y|N)$/.test(s) || /^LANJUT|^CLEAN/.test(s);
         };
 
-        let headerRowIdx = 0;
-        let bestScore = -1;
-        for (let r = 0; r < Math.min(rows.length, 15); r++) {
+        // Cari baris awal data matrix (baris yang memiliki kode L/C)
+        let firstDataRow = -1;
+        let firstDataCol = -1;
+        for (let r = 0; r < rows.length; r++) {
           const row = rows[r] || [];
-          const nonEmpty = row.slice(1).filter(v => String(v ?? "").trim() !== "").length;
-          if (nonEmpty < 2) continue;
-          let codeHits = 0;
-          for (let rr = r + 1; rr < Math.min(rows.length, r + 25); rr++) {
-            const sub = rows[rr] || [];
-            for (let cc = 1; cc < Math.min(sub.length, row.length); cc++) {
-              if (isCodeCell(sub[cc])) codeHits++;
+          for (let c = 1; c < row.length; c++) {
+            if (isCodeCell(row[c])) {
+              firstDataRow = r;
+              firstDataCol = c;
+              break;
             }
           }
-          const score = codeHits * 10 + nonEmpty;
-          if (score > bestScore && codeHits > 0) {
-            bestScore = score;
-            headerRowIdx = r;
-          }
+          if (firstDataRow !== -1) break;
+        }
+        if (firstDataRow === -1) {
+          throw new Error("Tidak ditemukan kombinasi matrix yang valid pada file Excel.");
         }
 
-        // Deteksi kolom label produk asal (biasanya kolom 0, atau kolom pertama yang punya kecocokan dengan header)
-        const headerRow = rows[headerRowIdx] || [];
-        const rawHeaders = headerRow.map(v => String(v ?? "").trim());
-        let labelColIdx = 0;
-        for (let c = 0; c < Math.min(headerRow.length, 5); c++) {
-          const cell = String(headerRow[c] ?? "").trim().toLowerCase();
-          if (/produk|varian|item|sku|nama/.test(cell)) {
-            labelColIdx = c;
-            break;
+        // Cari batas kolom label produk sebelumnya (biasanya kolom 0..firstDataCol-1)
+        const labelCols = [];
+        for (let c = 0; c < firstDataCol; c++) labelCols.push(c);
+
+        // Bangun header kolom produk tujuan dengan menggabungkan baris header di atas firstDataRow
+        const headerStartRow = Math.max(0, firstDataRow - 3);
+        const colHeaders = [];
+        for (let c = firstDataCol; c < (rows[firstDataRow] || []).length; c++) {
+          const parts = [];
+          for (let r = headerStartRow; r < firstDataRow; r++) {
+            const val = String((rows[r] || [])[c] ?? "").trim();
+            if (!val) continue;
+            if (/produk yang akan diloading/i.test(val)) continue;
+            if (parts[parts.length - 1] !== val) parts.push(val);
           }
+          // Jika bagian pertama sama dengan bagian kedua (misal Spongecake -> Vanilla), gabung rapi
+          const label = parts.length >= 2 ? `${parts[0]} - ${parts.slice(1).join(" ")}` : (parts[0] || "");
+          colHeaders.push({ col: c, label });
         }
 
-        const headers = rawHeaders.map((h, idx) => (idx === labelColIdx ? "" : h));
-        const matrixMap = {};
-        const productsArr = [];
-
-        // Filter label kategori/header non-produk yang sering ikut terbaca di grid matrix
         const isMetaLabel = name => {
           const s = String(name ?? "").trim();
           if (!s) return true;
-          if (/^(produk sebelumnya|produk setelahnya|detail varian|sub grup|jenis produk|keterangan|catatan|total|rata-rata)$/i.test(s)) return true;
-          if (/^(BAKERY|DESSERT|BEVERAGES|BAKERY INGREDIENTS|DECORATIONS, TOPPINGS, SWEET SAUCES)$/.test(s)) return true;
+          if (/^(produk sebelumnya|produk setelahnya|produk yang akan diloading|detail varian|sub grup|jenis produk|keterangan|catatan|total|rata-rata|doc)$/i.test(s)) return true;
+          if (/gandum mas kencana/i.test(s)) return true;
           return false;
         };
 
+        const productsArr = [];
         const ensureProduct = name => {
-          const clean = String(name ?? "").trim();
+          const clean = String(name ?? "").replace(/\s+/g, " ").trim();
           if (!clean || isMetaLabel(clean)) return -1;
           let idx = productsArr.findIndex(p => p.toLowerCase() === clean.toLowerCase());
           if (idx === -1) {
@@ -750,20 +753,43 @@
           return idx;
         };
 
-        const headerIndices = headers.map((h, idx) => (idx !== labelColIdx && h && !isMetaLabel(h) ? ensureProduct(h) : -1));
+        const colToProductIdx = new Map();
+        colHeaders.forEach(({ col, label }) => {
+          const idx = ensureProduct(label);
+          if (idx >= 0) colToProductIdx.set(col, idx);
+        });
 
+        // Lacak nilai merged/grouped pada kolom label produk sebelumnya
+        const lastLabelCols = Array(labelCols.length).fill("");
+        const matrixMap = {};
         let pairCount = 0;
-        for (let r = headerRowIdx + 1; r < rows.length; r++) {
+
+        for (let r = firstDataRow; r < rows.length; r++) {
           const row = rows[r] || [];
-          const fromName = String(row[labelColIdx] ?? "").trim();
-          if (!fromName || isMetaLabel(fromName)) continue;
-          const i = ensureProduct(fromName);
+          const hasAnyCode = row.slice(firstDataCol).some(v => isCodeCell(v));
+          if (!hasAnyCode) continue;
+
+          for (let k = 0; k < labelCols.length; k++) {
+            const c = labelCols[k];
+            const val = String(row[c] ?? "").replace(/\s+/g, " ").trim();
+            if (val) {
+              lastLabelCols[k] = val;
+              // Jika kolom utama berubah, reset sub-kolom di kanannya bila kosong di baris ini
+              for (let m = k + 1; m < labelCols.length; m++) {
+                if (!String(row[labelCols[m]] ?? "").trim()) lastLabelCols[m] = "";
+              }
+            }
+          }
+
+          const activeParts = lastLabelCols.filter(Boolean);
+          const fromLabel = activeParts.length >= 2
+            ? `${activeParts[0]} - ${activeParts.slice(1).join(" ")}`
+            : (activeParts[0] || "");
+          const i = ensureProduct(fromLabel);
           if (i < 0) continue;
-          for (let c = 0; c < row.length; c++) {
-            if (c === labelColIdx) continue;
-            const j = headerIndices[c];
-            if (j < 0) continue;
-            const rawVal = String(row[c] ?? "").trim();
+
+          for (const [col, j] of colToProductIdx.entries()) {
+            const rawVal = String(row[col] ?? "").trim();
             if (!rawVal) continue;
             const norm = normalizeCode(rawVal);
             if (norm) {
