@@ -299,7 +299,7 @@
     <div class="kpi-grid" id="jprKpi"></div>
     <div class="card">
       <div class="table-wrap"><table id="jprTable"><thead><tr>
-        <th>Hari / Tanggal</th><th>No POR</th><th>Mesin / Produk</th><th>No Batch</th><th class="right">Qty (Kg)</th><th>Rencana Kemas</th><th>Status</th>
+        <th>No POR</th><th>Mesin / Produk</th><th>No Batch</th><th class="right">Qty (Kg)</th><th>Rencana Kemas</th><th>Status</th>
       </tr></thead><tbody></tbody></table></div>
     </div>
   </section>
@@ -991,14 +991,14 @@
         const grp = `${r.tanggal}|${r.mesin}`;
         if (grp !== lastGrp) {
           lastGrp = grp;
-          html += `<tr class="grp-row"><td colspan="7">${r.mesin.toUpperCase()} — ${fmtDateId(r.tanggal)}</td></tr>`;
+          html += `<tr class="grp-row"><td colspan="6">${r.mesin.toUpperCase()} — ${fmtDateId(r.tanggal)}</td></tr>`;
         }
         const st = statusMap[normalizeBatchKey(r.no_batch)] || "Belum dikerjakan";
         const pill = st === "Ended" ? "pill-ok" : st === "Belum selesai" ? "pill-warn" : "pill-info";
-        html += `<tr><td>${fmtDateId(r.tanggal)}</td><td>${cariPor(r.no_batch) || "-"}</td><td>${r.nama_produk}</td><td>${r.no_batch}</td><td class="right">${Number(r.qty_actual || 0).toLocaleString("id-ID")}</td><td>${fmtDateId(r.rencana_kemas)}</td><td><span class="pill ${pill}">${st}</span></td></tr>`;
+        html += `<tr><td>${cariPor(r.no_batch) || "-"}</td><td>${r.nama_produk}</td><td>${r.no_batch}</td><td class="right">${Number(r.qty_actual || 0).toLocaleString("id-ID")}</td><td>${fmtDateId(r.rencana_kemas)}</td><td><span class="pill ${pill}">${st}</span></td></tr>`;
       });
 
-    tbody.innerHTML = html || `<tr><td colspan="7" style="text-align:center;color:var(--muted);">Belum ada data JPR (Manual Kemas / Masema / Leepack).</td></tr>`;
+    tbody.innerHTML = html || `<tr><td colspan="6" style="text-align:center;color:var(--muted);">Belum ada data JPR (Manual Kemas / Masema / Leepack).</td></tr>`;
   }
 
   function renderInputSelectors() {
