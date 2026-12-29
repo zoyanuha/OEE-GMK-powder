@@ -250,6 +250,17 @@
     #page-jpt th:nth-child(6), #page-jpt td:nth-child(6) { width: 125px; white-space: nowrap; }
     #page-jpr table { table-layout: fixed; }
     #page-jpr th, #page-jpr td { word-wrap: break-word; overflow-wrap: anywhere; vertical-align: middle; }
+    #page-jpt tr.jpt-group-row td, #page-jpr tr.jpr-group-row td {
+      text-align: center;
+      font-weight: 700;
+      background: #e0f2fe;
+      color: #0f172a;
+      letter-spacing: 0.2px;
+    }
+    body.dark #page-jpt tr.jpt-group-row td, body.dark #page-jpr tr.jpr-group-row td {
+      background: #1e293b;
+      color: #e2e8f0;
+    }
   </style>
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
 </head>
@@ -1157,8 +1168,11 @@
           elTbody.innerHTML = '<tr><td colspan="6" style="text-align:center;" class="muted">Belum ada data JPT.</td></tr>';
           return;
         }
+        const jptDateRaw = document.getElementById("jptDate")?.value || "";
+        const [jy, jm, jd] = jptDateRaw.split("-");
+        const jptTglLabel = (jd && jm && jy) ? `${jd}-${jm}-${jy}` : "";
         elTbody.innerHTML = list.map(r => r.isGroup
-          ? `<tr style="background:#fef08a;color:#0f172a;font-weight:700;"><td colspan="6">${esc(r.label)}</td></tr>`
+          ? `<tr class="jpt-group-row"><td colspan="6">${esc(jptTglLabel ? `${r.label} · ${jptTglLabel}` : r.label)}</td></tr>`
           : `<tr><td>${esc(r.bor)}</td><td>${esc(r.prod)}</td><td>${esc(r.batch)}</td><td>${esc(r.qty)}</td><td>${esc(r.time)}</td><td>${esc(r.status)}</td></tr>`
         ).join("");
       }
@@ -1181,6 +1195,7 @@
       });
 
       elMachine?.addEventListener("change", renderJpt);
+      document.getElementById("jptDate")?.addEventListener("change", renderJpt);
       if (clearBtn) {
         clearBtn.removeAttribute("onclick");
         clearBtn.addEventListener("click", async () => {
@@ -1309,9 +1324,12 @@
           elTbody.innerHTML = '<tr><td colspan="9" style="text-align:center;" class="muted">Belum ada data JPR.</td></tr>';
           return;
         }
+        const tglShiftRaw = document.getElementById("tglShift")?.value || "";
+        const [sy, sm, sd] = tglShiftRaw.split("-");
+        const jprTglLabel = (sd && sm && sy) ? `${sd}-${sm}-${sy}` : "";
         elTbody.innerHTML = list.map(r => r.isGroup
-          ? `<tr style="background:#dcfce7;color:#166534;font-weight:700;"><td colspan="9">${esc(r.label)}</td></tr>`
-          : `<tr><td>${esc(r.no)}</td><td>${esc(r.bor)}</td><td>${esc(r.prod)}</td><td>${esc(r.batch)}</td><td>${esc(r.status)}</td><td>${esc(r.loading)}</td><td>${esc(r.qty)}</td><td>${esc(r.line)}</td><td>${esc(r.plan)}</td></tr>`
+          ? `<tr class="jpr-group-row"><td colspan="9">${esc(jprTglLabel ? `${r.label} · ${jprTglLabel}` : r.label)}</td></tr>`
+          : `<tr><td style="white-space:nowrap;">${esc(r.no)}</td><td style="white-space:nowrap;">${esc(r.bor)}</td><td>${esc(r.prod)}</td><td style="white-space:nowrap;">${esc(r.batch)}</td><td style="white-space:nowrap;">${esc(r.status)}</td><td style="white-space:nowrap;">${esc(r.loading)}</td><td style="white-space:nowrap;">${esc(r.qty)}</td><td style="white-space:nowrap;">${esc(r.line)}</td><td style="white-space:nowrap;">${esc(r.plan)}</td></tr>`
         ).join("");
       }
 
@@ -1333,6 +1351,7 @@
       });
 
       elLine?.addEventListener("change", renderJpr);
+      document.getElementById("tglShift")?.addEventListener("change", renderJpr);
       elClear?.addEventListener("click", async () => {
         const ok = await askYesNo("Konfirmasi Hapus JPR", "Hapus semua data JPR?");
         if (!ok) return;
