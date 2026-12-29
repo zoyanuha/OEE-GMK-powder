@@ -556,13 +556,6 @@
     const s = String(val).replace(/\u00a0/g, " ").trim();
     if (!s || s === "-") return "";
     if (/^\d{4}-\d{2}-\d{2}/.test(s)) return s.slice(0, 10);
-    const m = s.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{2,4})$/);
-    if (m) {
-      const d = m[1].padStart(2, "0");
-      const mo = m[2].padStart(2, "0");
-      const y = m[3].length === 2 ? ("20" + m[3]) : m[3];
-      return `${y}-${mo}-${d}`;
-    }
     const bulanMap = {
       jan: "01", januari: "01", feb: "02", februari: "02", mar: "03", maret: "03",
       apr: "04", april: "04", mei: "05", may: "05", jun: "06", juni: "06",
@@ -570,6 +563,22 @@
       sep: "09", september: "09", okt: "10", oktober: "10", oct: "10",
       nov: "11", november: "11", des: "12", desember: "12", dec: "12"
     };
+    const mMon = s.match(/^(\d{1,2})[\s\-\/]+([a-zA-Z]+)(?:[\s\-\/]+(\d{2,4}))?$/);
+    if (mMon) {
+      const mo = bulanMap[mMon[2].toLowerCase()];
+      if (mo) {
+        let y = mMon[3] || String(new Date().getFullYear());
+        if (y.length === 2) y = "20" + y;
+        return `${y}-${mo}-${mMon[1].padStart(2, "0")}`;
+      }
+    }
+    const m = s.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{2,4})$/);
+    if (m) {
+      const d = m[1].padStart(2, "0");
+      const mo = m[2].padStart(2, "0");
+      const y = m[3].length === 2 ? ("20" + m[3]) : m[3];
+      return `${y}-${mo}-${d}`;
+    }
     const mId = s.match(/(\d{1,2})\s+([a-zA-Z]+)(?:\s+(\d{4}))?/);
     if (mId) {
       const mo = bulanMap[mId[2].toLowerCase()];
@@ -1484,8 +1493,8 @@
         const vals = Array.isArray(r.__cells) ? r.__cells : [];
         const prod = String(pickField(r, ["NAMA PRODUCT", "Nama Product", "Nama Produk", "nama_produk", "Product Description", "Product", "Produk"]) || vals[1] || "").replace(/\u00a0/g, " ").trim();
         const bn = normalizeBatchKey(pickField(r, ["NO BATCH", "No Batch", "Batch No", "Batch", "BN", "no_batch"]) || vals[2] || "");
-        const qtyActual = parseNumberSafe(pickField(r, ["Qty Actual (Kg)", "Qty Actual", "Qty", "Jumlah (Kg)", "Kg"]) || vals[5] || 0);
-        const qtyKarton = parseNumberSafe(pickField(r, ["Qty Karton", "Qty Carton", "Karton", "Carton"]) || vals[6] || 0);
+        const qtyActual = parseNumberSafe(pickField(r, ["Qty Actual (Kg)", "Qty Actual", "Qty", "Jumlah (Kg)", "Kg"]) || vals[6] || 0);
+        const qtyKarton = parseNumberSafe(pickField(r, ["Qty Karton", "Qty Carton", "Karton", "Carton"]) || vals[7] || 0);
         const prodUp = prod.toUpperCase();
 
         if (/MANUAL\s*KEMAS/i.test(prodUp)) { curMesinJpr = "Manual Kemas"; continue; }
@@ -1498,7 +1507,7 @@
           "Tgl Kemas", "Tanggal Kemas", "Schedule Kemas", "Jadwal Kemas"
         ]);
         if (rawRk === "" || rawRk === null || rawRk === undefined) {
-          const cand = vals[8];
+          const cand = vals[9];
           const sCand = String(cand ?? "").trim();
           const isLineName = /^(manual|fm\s*\d+|leepack|masema|kartoning|cartoning)$/i.test(sCand);
           rawRk = isLineName ? "" : (cand ?? "");
