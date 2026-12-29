@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Aplikasi OEE — GMK Powder</title>
+  <title>Aplikasi OEE — GMK Powder (v27)</title>
   <style>
     :root {
       --bg: #f1f5f9;
@@ -488,6 +488,7 @@
         <div class="row">
           <button type="button" class="btn primary" id="btnValidateOk">Validasi Oke (Ended)</button>
           <button type="button" class="btn danger" id="btnValidateHold">Hold (Not Oke)</button>
+          <button type="button" class="btn" id="btnValidateReopen">Reopen (Belum selesai)</button>
         </div>
       </div>
     </section>
@@ -1333,7 +1334,7 @@
             const hit = (bNorm && rb === bNorm) || (!bNorm && borNorm && rbor === borNorm);
             if (hit) {
               const curSt = String(r.status || "").trim().toLowerCase();
-              if (/^ended$/.test(curSt) && newStatus === "Belum selesai") {
+              if (/ended|selesai|done/.test(curSt) && newStatus === "Belum selesai") {
                 lockedEnded++;
                 continue;
               }
@@ -1346,6 +1347,26 @@
             renderJpt();
           }
           return { matched, lockedEnded };
+        },
+        forceUpdateStatusByBatch(batch, bor, newStatus) {
+          const bNorm = String(batch || "").trim().toLowerCase();
+          const borNorm = String(bor || "").trim().toLowerCase();
+          let matched = 0;
+          for (const r of jptRows) {
+            if (r.isGroup) continue;
+            const rb = String(r.batch || "").trim().toLowerCase();
+            const rbor = String(r.bor || "").trim().toLowerCase();
+            const hit = (bNorm && rb === bNorm) || (!bNorm && borNorm && rbor === borNorm);
+            if (hit) {
+              r.status = newStatus;
+              matched++;
+            }
+          }
+          if (matched > 0) {
+            try { localStorage.setItem(STORAGE_KEY_JPT, JSON.stringify(jptRows)); } catch {}
+            renderJpt();
+          }
+          return matched;
         },
         updateStatusByBatch(batch, bor, newStatus) {
           return this.updateStatusByBatchDetailed(batch, bor, newStatus).matched;
@@ -1457,8 +1478,29 @@
         );
       }
 
+      const btnValidateReopen = document.getElementById("btnValidateReopen");
       btnValidateOk?.addEventListener("click", () => applySpvDecision("Ended"));
       btnValidateHold?.addEventListener("click", () => applySpvDecision("Hold (Not Oke)"));
+      btnValidateReopen?.addEventListener("click", () => {
+        if (String(elRole?.value || "").toUpperCase() !== "SPV") {
+          setBox(elSpvNotif, "err", "Ubah Peran Sementara ke SPV untuk reopen.");
+          return;
+        }
+        const batch = (elSpvBatch?.value || "").trim();
+        const bor = (elSpvBor?.value || "").trim();
+        if (!batch && !bor) {
+          setBox(elSpvNotif, "err", "Isi No Batch atau No BOR untuk reopen.");
+          return;
+        }
+        const matched = window.OEE_JPT_SYNC?.forceUpdateStatusByBatch
+          ? window.OEE_JPT_SYNC.forceUpdateStatusByBatch(batch, bor, "Belum selesai")
+          : 0;
+        setBox(elSpvNotif, matched > 0 ? "ok" : "warn",
+          matched > 0
+            ? `Reopen tersimpan. ${matched} baris JPT dikembalikan ke Belum selesai.`
+            : "No Batch/BOR tidak ditemukan di JPT aktif."
+        );
+      });
     })();
 
 
