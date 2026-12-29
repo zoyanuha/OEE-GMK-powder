@@ -241,6 +241,15 @@
     .confirm-title { font-size: 15px; font-weight: 700; margin-bottom: 6px; }
     .confirm-body { font-size: 13px; color: var(--muted); margin-bottom: 14px; line-height: 1.45; }
     .confirm-actions { display: flex; justify-content: flex-end; gap: 8px; }
+    #page-jpt table { table-layout: fixed; }
+    #page-jpt th, #page-jpt td { word-wrap: break-word; overflow-wrap: anywhere; vertical-align: middle; }
+    #page-jpt th:nth-child(1), #page-jpt td:nth-child(1) { width: 95px; white-space: nowrap; }
+    #page-jpt th:nth-child(3), #page-jpt td:nth-child(3) { width: 135px; white-space: nowrap; }
+    #page-jpt th:nth-child(4), #page-jpt td:nth-child(4) { width: 105px; white-space: nowrap; }
+    #page-jpt th:nth-child(5), #page-jpt td:nth-child(5) { width: 95px; white-space: nowrap; }
+    #page-jpt th:nth-child(6), #page-jpt td:nth-child(6) { width: 125px; white-space: nowrap; }
+    #page-jpr table { table-layout: fixed; }
+    #page-jpr th, #page-jpr td { word-wrap: break-word; overflow-wrap: anywhere; vertical-align: middle; }
   </style>
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
 </head>
@@ -349,8 +358,43 @@
     <!-- Tab 2: JPR -->
     <section id="page-jpr" class="page-panel">
       <div class="card">
-        <div class="section-title">JPR</div>
-        <p class="muted">Hubungkan ke modul JPR / Firestore OEE Anda.</p>
+        <div class="section-title">Data WIP Manual &amp; Mesin (JPR)</div>
+        <p class="muted">Upload file Excel JPR (.xlsx / .xlsb / .xlsm) dengan kolom No BOR.</p>
+        <div class="row">
+          <div style="flex:1; min-width:220px;">
+            <label for="jprFile">File Excel JPR</label>
+            <input type="file" id="jprFile" accept=".xlsx,.xlsb,.xlsm" />
+          </div>
+          <div style="min-width:180px;">
+            <label for="jprLineFilter">Filter Line / Group</label>
+            <select id="jprLineFilter">
+              <option>Semua line</option>
+              <option>MANUAL KEMAS</option>
+              <option>LEEPACK</option>
+              <option>MASEMA</option>
+            </select>
+          </div>
+          <button type="button" class="btn danger" id="jprClearBtn">Hapus Data JPR</button>
+        </div>
+        <div id="jprNotif" class="notif-box" role="status"></div>
+        <table>
+          <thead>
+            <tr>
+              <th style="width:55px;">No</th>
+              <th style="width:105px;">No BOR</th>
+              <th>Nama Product</th>
+              <th style="width:120px;">No Batch</th>
+              <th style="width:110px;">Status</th>
+              <th style="width:95px;">Loading</th>
+              <th style="width:95px;">Qty (Kg)</th>
+              <th style="width:85px;">Line</th>
+              <th style="width:105px;">Rencana Kemas</th>
+            </tr>
+          </thead>
+          <tbody id="jprTbody">
+            <tr><td colspan="9" style="text-align:center;" class="muted">Belum ada data JPR.</td></tr>
+          </tbody>
+        </table>
       </div>
     </section>
 
@@ -1100,7 +1144,7 @@
         const fm = elMachine?.value || "Semua mesin";
         const list = fm === "Semua mesin" ? jptRows : jptRows.filter(r => r.machine === fm);
         let todo = 0, prog = 0, ended = 0;
-        jptRows.filter(r => !r.isGroup).forEach(r => {
+        jptRows.filter(r => !r.isGroup && !/^cuci\s*mesin$/i.test(r.prod || "")).forEach(r => {
           const s = String(r.status || "").toLowerCase();
           if (/ended|selesai|done/.test(s)) ended++;
           else if (/progress|jalan|proses|belum selesai/.test(s)) prog++;
@@ -1151,6 +1195,156 @@
       try {
         const saved = localStorage.getItem(STORAGE_KEY_JPT);
         if (saved) { jptRows = JSON.parse(saved) || []; renderJpt(); }
+      } catch {}
+    })();
+
+
+    // JPR Parser (No BOR + Group Manual Kemas / Leepack / Masema + Yes/No)
+    (() => {
+      const STORAGE_KEY_JPR = "oee_jpr_rows_v1";
+      const elFile = document.getElementById("jprFile");
+      const elLine = document.getElementById("jprLineFilter");
+      const elClear = document.getElementById("jprClearBtn");
+      const elTbody = document.getElementById("jprTbody");
+      const elNotif = document.getElementById("jprNotif");
+      if (!elFile || !elTbody) return;
+
+      let jprRows = [];
+      const esc = s => String(s ?? "").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
+
+      function setNotif(type, msg) {
+        if (!elNotif) return;
+        if (!msg) { elNotif.className = "notif-box"; elNotif.textContent = ""; return; }
+        elNotif.className = `notif-box ${type}`;
+        elNotif.textContent = msg;
+      }
+
+      function askYesNo(title, body) {
+        const modal = document.getElementById("oeeMatrixConfirmModal");
+        const tEl = document.getElementById("oeeMatrixConfirmTitle");
+        const bEl = document.getElementById("oeeMatrixConfirmBody");
+        if (!modal || !tEl || !bEl) return Promise.resolve(window.confirm(body));
+        return new Promise(resolve => {
+          tEl.textContent = title;
+          bEl.textContent = body;
+          window.__oeeConfirmHandler = resolve;
+          modal.classList.add("open");
+        });
+      }
+
+      function fmtDate(val) {
+        if (val === null || val === undefined || val === "") return "-";
+        if (typeof val === "number" && Number.isFinite(val) && val > 20000 && typeof XLSX !== "undefined") {
+          const d = XLSX.SSF.parse_date_code(val);
+          if (d) {
+            const months = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+            return `${d.d}-${months[(d.m || 1) - 1]}-${String(d.y).slice(-2)}`;
+          }
+        }
+        return String(val).trim() || "-";
+      }
+
+      function parseJpr(wb) {
+        const ws = wb.Sheets[wb.SheetNames[0]];
+        const rows = XLSX.utils.sheet_to_json(ws, { header: 1, defval: "", raw: true });
+        let hdr = -1;
+        let map = { no:-1, bor:-1, prod:-1, batch:-1, status:-1, loading:-1, qty:-1, line:-1, plan:-1 };
+        for (let r = 0; r < Math.min(rows.length, 15); r++) {
+          const norm = (rows[r] || []).map(c => String(c || "").trim().toLowerCase());
+          const p = norm.findIndex(h => /nama\s*product|product|produk/.test(h));
+          const b = norm.findIndex(h => /no\s*batch|batch/.test(h));
+          if (p !== -1 && b !== -1) {
+            hdr = r;
+            map = {
+              no: norm.findIndex(h => /^no$/.test(h)),
+              bor: norm.findIndex(h => /^no\s*bor$|^no\s*por$|^bor$/.test(h)),
+              prod: p,
+              batch: b,
+              status: norm.findIndex(h => /status/.test(h)),
+              loading: norm.findIndex(h => /loading/.test(h)),
+              qty: norm.findIndex(h => /qty\s*actual|qty|jumlah/.test(h)),
+              line: norm.findIndex(h => /^line$/.test(h)),
+              plan: norm.findIndex(h => /rencana\s*kemas|rencana/.test(h))
+            };
+            break;
+          }
+        }
+        if (hdr === -1) throw new Error("Header kolom JPR (Nama Product & No Batch) tidak ditemukan.");
+
+        let curGroup = "MANUAL KEMAS";
+        const out = [];
+        for (let r = hdr + 1; r < rows.length; r++) {
+          const row = rows[r] || [];
+          const prod = map.prod >= 0 ? String(row[map.prod] ?? "").trim() : "";
+          const batch = map.batch >= 0 ? String(row[map.batch] ?? "").trim() : "";
+          const noVal = map.no >= 0 ? String(row[map.no] ?? "").trim() : "";
+
+          if (!prod && !batch && !noVal) continue;
+          if (/manual\s*kemas|leepack|masema/i.test(prod) && !batch) {
+            curGroup = prod.toUpperCase();
+            out.push({ isGroup: true, label: curGroup, group: curGroup });
+            continue;
+          }
+          out.push({
+            isGroup: false,
+            group: curGroup,
+            no: noVal || "-",
+            bor: map.bor >= 0 ? (String(row[map.bor] ?? "").trim() || "-") : "-",
+            prod: prod || "-",
+            batch: batch || "-",
+            status: map.status >= 0 ? (String(row[map.status] ?? "").trim() || "-") : "-",
+            loading: map.loading >= 0 ? fmtDate(row[map.loading]) : "-",
+            qty: map.qty >= 0 ? (String(row[map.qty] ?? "").trim() || "-") : "-",
+            line: map.line >= 0 ? (String(row[map.line] ?? "").trim() || "-") : "-",
+            plan: map.plan >= 0 ? fmtDate(row[map.plan]) : "-"
+          });
+        }
+        return out;
+      }
+
+      function renderJpr() {
+        const fg = elLine?.value || "Semua line";
+        const list = fg === "Semua line" ? jprRows : jprRows.filter(r => r.group === fg);
+        if (!list.length) {
+          elTbody.innerHTML = '<tr><td colspan="9" style="text-align:center;" class="muted">Belum ada data JPR.</td></tr>';
+          return;
+        }
+        elTbody.innerHTML = list.map(r => r.isGroup
+          ? `<tr style="background:#dcfce7;color:#166534;font-weight:700;"><td colspan="9">${esc(r.label)}</td></tr>`
+          : `<tr><td>${esc(r.no)}</td><td>${esc(r.bor)}</td><td>${esc(r.prod)}</td><td>${esc(r.batch)}</td><td>${esc(r.status)}</td><td>${esc(r.loading)}</td><td>${esc(r.qty)}</td><td>${esc(r.line)}</td><td>${esc(r.plan)}</td></tr>`
+        ).join("");
+      }
+
+      elFile.addEventListener("change", async e => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+        try {
+          const ok = await askYesNo("Konfirmasi Upload JPR", `Muat data JPR dari "${file.name}"?`);
+          if (!ok) return;
+          jprRows = parseJpr(XLSX.read(await file.arrayBuffer(), { type: "array" }));
+          try { localStorage.setItem(STORAGE_KEY_JPR, JSON.stringify(jprRows)); } catch {}
+          renderJpr();
+          setNotif("ok", `Berhasil memuat ${jprRows.filter(x => !x.isGroup).length} baris JPR.`);
+        } catch (err) {
+          setNotif("err", err.message || "Gagal membaca JPR.");
+        } finally {
+          e.target.value = "";
+        }
+      });
+
+      elLine?.addEventListener("change", renderJpr);
+      elClear?.addEventListener("click", async () => {
+        const ok = await askYesNo("Konfirmasi Hapus JPR", "Hapus semua data JPR?");
+        if (!ok) return;
+        jprRows = [];
+        try { localStorage.removeItem(STORAGE_KEY_JPR); } catch {}
+        renderJpr();
+        setNotif("warn", "Data JPR dihapus.");
+      });
+
+      try {
+        const saved = localStorage.getItem(STORAGE_KEY_JPR);
+        if (saved) { jprRows = JSON.parse(saved) || []; renderJpr(); }
       } catch {}
     })();
 
