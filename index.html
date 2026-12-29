@@ -369,7 +369,7 @@
           <label class="btn primary" for="oeeMatrixFileInput" style="margin:0; cursor:pointer;">&#128228; Upload File Excel Matrix</label>
           <input type="file" id="oeeMatrixFileInput" accept=".xlsx,.xlsb,.xlsm,.xls,.csv" style="display:none;" />
           <button type="button" class="btn" id="oeeMatrixClearFile">Hapus File Matrix</button>
-          <span class="muted" id="oeeMatrixFileStatus" style="margin:0;">Status: Wajib upload file Excel Matrix sebelum memilih produk.</span>
+          
         </div>
         <div id="oeeMatrixUploadStoryWrap" style="display:none; margin-bottom:12px;">
           <label>Riwayat Upload File Matrix</label>
@@ -436,7 +436,6 @@
       const elSourceLabel = document.getElementById("oeeMatrixSourceLabel");
       const elFileInput = document.getElementById("oeeMatrixFileInput");
       const btnClearFile = document.getElementById("oeeMatrixClearFile");
-      const elFileStatus = document.getElementById("oeeMatrixFileStatus");
       const elUploadStoryWrap = document.getElementById("oeeMatrixUploadStoryWrap");
       const elUploadStoryList = document.getElementById("oeeMatrixUploadStoryList");
 
@@ -479,7 +478,7 @@
         elUploadStoryWrap.style.display = "block";
         elUploadStoryList.innerHTML = story.map(item => `
           <div class="history-item">
-            <span><strong>${escapeHtml(item.fileName)}</strong> · ${escapeHtml(item.uploadedAtText)} (${item.countPairs} pair)</span>
+            <span><strong>${escapeHtml(item.fileName)}</strong> · ${escapeHtml(item.uploadedAtText)}</span>
             <span class="badge ${item.isActive ? "L" : "O"}">${item.isActive ? "AKTIF" : "REVISI"}</span>
           </div>
         `).join("");
@@ -526,7 +525,6 @@
           .join("");
 
         elSourceLabel.textContent = `Sumber: file matrix cuci mesin (${data.fileName})`;
-        elFileStatus.textContent = `Aktif: ${data.fileName} · ${products.length} produk · ${Object.keys(data.matrix || {}).length} kombinasi`;
         setSelectionLocked(false);
         elHasil.className = "result-box";
         elHasil.textContent = "Pilih kedua produk untuk melihat status";
@@ -551,7 +549,6 @@
         saveUploadStory(story);
         renderUploadStory();
         elSourceLabel.textContent = "Sumber: file matrix cuci mesin (belum ada file diupload)";
-        elFileStatus.textContent = "Status: Wajib upload file Excel Matrix sebelum memilih produk.";
         setSelectionLocked(true);
       }
 
@@ -712,7 +709,6 @@
           applyActiveMatrix(parsed, true);
           recordUploadStory(file.name, Object.keys(parsed.matrix).length);
         } catch (err) {
-          elFileStatus.textContent = `Gagal baca file: ${err.message || err}`;
           elHasil.className = "result-box warn";
           elHasil.innerHTML = `<div>File Matrix tidak valid</div><div class="result-sub">${escapeHtml(err.message || err)}</div>`;
         } finally {
