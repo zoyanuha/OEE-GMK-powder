@@ -464,33 +464,33 @@
 
       function saveUploadStory(items) {
         try {
-          localStorage.setItem(STORAGE_KEY_UPLOAD_STORY, JSON.stringify(items.slice(0, 15)));
+          localStorage.setItem(STORAGE_KEY_UPLOAD_STORY, JSON.stringify(items.slice(0, 1)));
         } catch {}
       }
 
       function renderUploadStory() {
         const story = loadUploadStory();
-        if (!story.length) {
+        const latest = story.find(x => x && x.isActive) || story[0];
+        if (!latest) {
           elUploadStoryWrap.style.display = "none";
           elUploadStoryList.innerHTML = "";
           return;
         }
         elUploadStoryWrap.style.display = "block";
-        elUploadStoryList.innerHTML = story.map(item => `
+        elUploadStoryList.innerHTML = `
           <div class="history-item">
-            <span><strong>${escapeHtml(item.fileName)}</strong> · ${escapeHtml(item.uploadedAtText)}</span>
-            <span class="badge ${item.isActive ? "L" : "O"}">${item.isActive ? "AKTIF" : "REVISI"}</span>
+            <span><strong>${escapeHtml(latest.fileName)}</strong> · ${escapeHtml(latest.uploadedAtText)}</span>
+            <span class="badge L">AKTIF</span>
           </div>
-        `).join("");
+        `;
       }
 
       function recordUploadStory(fileName, countPairs) {
         const now = new Date();
         const pad = n => String(n).padStart(2, "0");
         const uploadedAtText = `${pad(now.getDate())}/${pad(now.getMonth() + 1)}/${now.getFullYear()} ${pad(now.getHours())}:${pad(now.getMinutes())}:${pad(now.getSeconds())}`;
-        const prev = loadUploadStory().map(x => ({ ...x, isActive: false }));
-        prev.unshift({ fileName, uploadedAtText, countPairs, isActive: true });
-        saveUploadStory(prev);
+        const latestOnly = [{ fileName, uploadedAtText, countPairs, isActive: true }];
+        saveUploadStory(latestOnly);
         renderUploadStory();
       }
 
@@ -545,8 +545,7 @@
         try {
           localStorage.removeItem(STORAGE_KEY_ACTIVE_MATRIX);
         } catch {}
-        const story = loadUploadStory().map(x => ({ ...x, isActive: false }));
-        saveUploadStory(story);
+        try { localStorage.removeItem(STORAGE_KEY_UPLOAD_STORY); } catch {}
         renderUploadStory();
         elSourceLabel.textContent = "Sumber: file matrix cuci mesin (belum ada file diupload)";
         setSelectionLocked(true);
