@@ -67,8 +67,8 @@
       /* Header & Group Row Highlight */
       --header-grad: linear-gradient(120deg, #0f2942, #0284c7);
       --th-bg: #e2e8f0;
-      --grp-bg: #fef3c7;
-      --grp-text: #78350f;
+      --grp-bg: #fde68a;
+      --grp-text: #451a03;
       --grp-border: #d97706;
     }
     [data-theme="light"] .badge {
@@ -76,6 +76,20 @@
       color: #ffffff;
       border-color: rgba(255, 255, 255, 0.35);
     }
+    [data-theme="light"] .notice {
+      background: #fef3c7;
+      border-color: #d97706;
+      color: #78350f;
+    }
+    [data-theme="light"] .notice strong {
+      color: #451a03;
+    }
+    [data-theme="light"] .notice.ok {
+      background: #dcfce7;
+      border-color: #16a34a;
+      color: #14532d;
+    }
+
     * { box-sizing: border-box; }
     body {
       margin: 0;
