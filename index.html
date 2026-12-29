@@ -1013,14 +1013,14 @@
         for (let r = 0; r < Math.min(rows.length, 15); r++) {
           const row = rows[r] || [];
           const norm = row.map(c => String(c || "").trim().toLowerCase());
-          const borIdx = norm.findIndex(h => /no\s*bor|no\s*por|bor/.test(h));
-          const prodIdx = norm.findIndex(h => /product|produk|nama/.test(h));
-          if (borIdx !== -1 || prodIdx !== -1) {
+          const borIdx = norm.findIndex(h => /^no\s*bor$|^no\s*por$|^bor$/.test(h));
+          const prodIdx = norm.findIndex(h => /product\s*description|nama\s*product|produk/.test(h));
+          if (borIdx !== -1 && prodIdx !== -1) {
             headerRowIdx = r;
             colMap = {
               bor: borIdx,
               prod: prodIdx,
-              batch: norm.findIndex(h => /batch|bn/.test(h)),
+              batch: norm.findIndex(h => /no\s*batch|batch|bn/.test(h)),
               qty: norm.findIndex(h => /jumlah|qty|kg/.test(h)),
               time: norm.findIndex(h => /waktu|jam|time/.test(h)),
               status: norm.findIndex(h => /status/.test(h))
@@ -1029,17 +1029,13 @@
           }
         }
         if (headerRowIdx === -1) {
-          throw new Error("Header kolom JPT (No BOR / Product Description) tidak ditemukan.");
+          throw new Error("Header kolom JPT (No BOR & Product Description) tidak ditemukan.");
         }
 
         let currentMachine = "";
         const parsed = [];
         for (let r = headerRowIdx + 1; r < rows.length; r++) {
           const row = rows[r] || [];
-          const joined = row.map(x => String(x || "").trim()).join(" ");
-          if (!joined.trim()) continue;
-
-          const detected = detectMachine(joined);
           const bor = colMap.bor >= 0 ? String(row[colMap.bor] ?? "").trim() : "";
           const prod = colMap.prod >= 0 ? String(row[colMap.prod] ?? "").trim() : "";
           const batch = colMap.batch >= 0 ? String(row[colMap.batch] ?? "").trim() : "";
@@ -1047,15 +1043,33 @@
           const time = colMap.time >= 0 ? String(row[colMap.time] ?? "").trim() : "";
           const status = colMap.status >= 0 ? String(row[colMap.status] ?? "").trim() : "";
 
-          if (!bor && !batch && !qty && detected) {
-            currentMachine = detected;
+          if (!bor && !prod && !batch && !qty && !time) continue;
+
+          // Deteksi baris penanda mesin (misal N1, N2, N3, Nautamix 1)
+          const soloText = (prod || bor || "").toLowerCase();
+          if (!batch && !qty && /^n[1-9]\b|nautamix\s*[1-9]/.test(soloText)) {
+            currentMachine = detectMachine(soloText) || prod;
             continue;
           }
-          if (!prod && !bor && !batch) continue;
-          if (/^cuci mesin$/i.test(prod)) {
-            parsed.push({ bor: "-", prod: "Cuci Mesin", batch: "-", qty: "-", time, status: "Cleaning", machine: currentMachine });
+
+          // Lewati baris header/judul berulang
+          if (/^hari\s*\/\s*tanggal$|^no\s*bor$|^product\s*description$|^jadwal\s*produksi/i.test(prod)) {
             continue;
           }
+
+          if (/^cuci\s*mesin$/i.test(prod)) {
+            parsed.push({
+              bor: bor || "-",
+              prod: "Cuci Mesin",
+              batch: batch || "-",
+              qty: qty || "-",
+              time: time || "-",
+              status: status || "Cleaning",
+              machine: currentMachine
+            });
+            continue;
+          }
+
           parsed.push({
             bor: bor || "-",
             prod: prod || "-",
