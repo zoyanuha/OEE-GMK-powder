@@ -253,13 +253,10 @@
     #page-jpt tr.jpt-group-row td, #page-jpr tr.jpr-group-row td {
       text-align: center;
       font-weight: 700;
-      background: #e0f2fe;
-      color: #0f172a;
+      background: var(--warn-bg);
+      border-color: var(--warn-border);
+      color: var(--warn-text);
       letter-spacing: 0.2px;
-    }
-    body.dark #page-jpt tr.jpt-group-row td, body.dark #page-jpr tr.jpr-group-row td {
-      background: #1e293b;
-      color: #e2e8f0;
     }
   </style>
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
@@ -1120,7 +1117,19 @@
         }
         if (hdr === -1) throw new Error("Header No BOR & Product Description tidak ditemukan.");
         let curM = "";
+        let curDate = "";
         const out = [];
+        const normDateStr = v => {
+          if (v === null || v === undefined || v === "") return "";
+          if (typeof v === "number" && Number.isFinite(v) && v > 20000 && typeof XLSX !== "undefined") {
+            const d = XLSX.SSF.parse_date_code(v);
+            if (d) return `${String(d.d).padStart(2,"0")}-${String(d.m).padStart(2,"0")}-${d.y}`;
+          }
+          const s = String(v).trim();
+          const m1 = s.match(/(\d{1,2})[\/-](\d{1,2})[\/-](\d{4})/);
+          if (m1) return `${m1[1].padStart(2,"0")}-${m1[2].padStart(2,"0")}-${m1[3]}`;
+          return "";
+        };
         for (let r = hdr + 1; r < rows.length; r++) {
           const row = rows[r] || [];
           const bor = map.bor >= 0 ? String(row[map.bor] ?? "").trim() : "";
@@ -1129,12 +1138,14 @@
           const qty = map.qty >= 0 ? String(row[map.qty] ?? "").trim() : "";
           const time = map.time >= 0 ? fmtTime(row[map.time]) : "-";
           const status = map.status >= 0 ? String(row[map.status] ?? "").trim() : "";
+          const rowDate = row.map(normDateStr).find(Boolean) || "";
+          if (rowDate) curDate = rowDate;
           if (!bor && !prod && !batch && !qty && time === "-") continue;
           if (/^hari\s*\/\s*tanggal$|^no\s*bor$|^product\s*description$|^jadwal\s*produksi/i.test(prod)) continue;
           const m = detectMachine(prod || bor);
           if (!batch && !qty && m) {
             curM = m;
-            out.push({ isGroup: true, label: m, machine: curM });
+            out.push({ isGroup: true, label: m, date: curDate, machine: curM });
             continue;
           }
           out.push({
@@ -1170,9 +1181,9 @@
         }
         const jptDateRaw = document.getElementById("jptDate")?.value || "";
         const [jy, jm, jd] = jptDateRaw.split("-");
-        const jptTglLabel = (jd && jm && jy) ? `${jd}-${jm}-${jy}` : "";
+        const fallbackTgl = (jd && jm && jy) ? `${jd}-${jm}-${jy}` : "";
         elTbody.innerHTML = list.map(r => r.isGroup
-          ? `<tr class="jpt-group-row"><td colspan="6">${esc(jptTglLabel ? `${r.label} · ${jptTglLabel}` : r.label)}</td></tr>`
+          ? `<tr class="jpt-group-row"><td colspan="6">${esc((r.date || fallbackTgl) ? `${r.label} · ${r.date || fallbackTgl}` : r.label)}</td></tr>`
           : `<tr><td>${esc(r.bor)}</td><td>${esc(r.prod)}</td><td>${esc(r.batch)}</td><td>${esc(r.qty)}</td><td>${esc(r.time)}</td><td>${esc(r.status)}</td></tr>`
         ).join("");
       }
@@ -1287,17 +1298,31 @@
         if (hdr === -1) throw new Error("Header kolom JPR (Nama Product & No Batch) tidak ditemukan.");
 
         let curGroup = "MANUAL KEMAS";
+        let curJprDate = "";
         const out = [];
+        const normJprDate = v => {
+          if (v === null || v === undefined || v === "") return "";
+          if (typeof v === "number" && Number.isFinite(v) && v > 20000 && typeof XLSX !== "undefined") {
+            const d = XLSX.SSF.parse_date_code(v);
+            if (d) return `${String(d.d).padStart(2,"0")}-${String(d.m).padStart(2,"0")}-${d.y}`;
+          }
+          const s = String(v).trim();
+          const m1 = s.match(/(\d{1,2})[\/-](\d{1,2})[\/-](\d{4})/);
+          if (m1) return `${m1[1].padStart(2,"0")}-${m1[2].padStart(2,"0")}-${m1[3]}`;
+          return "";
+        };
         for (let r = hdr + 1; r < rows.length; r++) {
           const row = rows[r] || [];
           const prod = map.prod >= 0 ? String(row[map.prod] ?? "").trim() : "";
           const batch = map.batch >= 0 ? String(row[map.batch] ?? "").trim() : "";
           const noVal = map.no >= 0 ? String(row[map.no] ?? "").trim() : "";
+          const rowDate = row.map(normJprDate).find(Boolean) || "";
+          if (rowDate) curJprDate = rowDate;
 
           if (!prod && !batch && !noVal) continue;
           if (/manual\s*kemas|leepack|masema/i.test(prod) && !batch) {
             curGroup = prod.toUpperCase();
-            out.push({ isGroup: true, label: curGroup, group: curGroup });
+            out.push({ isGroup: true, label: curGroup, date: curJprDate, group: curGroup });
             continue;
           }
           out.push({
@@ -1326,9 +1351,9 @@
         }
         const tglShiftRaw = document.getElementById("tglShift")?.value || "";
         const [sy, sm, sd] = tglShiftRaw.split("-");
-        const jprTglLabel = (sd && sm && sy) ? `${sd}-${sm}-${sy}` : "";
+        const fallbackJprTgl = (sd && sm && sy) ? `${sd}-${sm}-${sy}` : "";
         elTbody.innerHTML = list.map(r => r.isGroup
-          ? `<tr class="jpr-group-row"><td colspan="9">${esc(jprTglLabel ? `${r.label} · ${jprTglLabel}` : r.label)}</td></tr>`
+          ? `<tr class="jpr-group-row"><td colspan="9">${esc((r.date || fallbackJprTgl) ? `${r.label} · ${r.date || fallbackJprTgl}` : r.label)}</td></tr>`
           : `<tr><td style="white-space:nowrap;">${esc(r.no)}</td><td style="white-space:nowrap;">${esc(r.bor)}</td><td>${esc(r.prod)}</td><td style="white-space:nowrap;">${esc(r.batch)}</td><td style="white-space:nowrap;">${esc(r.status)}</td><td style="white-space:nowrap;">${esc(r.loading)}</td><td style="white-space:nowrap;">${esc(r.qty)}</td><td style="white-space:nowrap;">${esc(r.line)}</td><td style="white-space:nowrap;">${esc(r.plan)}</td></tr>`
         ).join("");
       }
