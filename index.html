@@ -966,6 +966,22 @@
     renderSpv();
   }
 
+  function hariTanggalToKey(r) {
+    const iso = parseExcelDateToIso(r.tanggal || "");
+    const raw = String(r.hari_tanggal || "");
+    const bulanMap = {
+      januari: "01", februari: "02", maret: "03", april: "04", mei: "05", juni: "06",
+      juli: "07", agustus: "08", september: "09", oktober: "10", november: "11", desember: "12"
+    };
+    const m = raw.match(/(\d{1,2})\s+([a-zA-Z]+)\s+(\d{4})/);
+    if (m) {
+      const mo = bulanMap[m[2].toLowerCase()];
+      if (mo) return `${m[3]}${mo}${m[1].padStart(2, "0")}`;
+    }
+    if (/^\d{4}-\d{2}-\d{2}$/.test(iso)) return iso.replace(/-/g, "");
+    return "99999999";
+  }
+
   function renderJpt() {
     const fTgl = document.getElementById("jptFilterTgl").value;
     const fMesin = document.getElementById("jptFilterMesin").value;
@@ -987,7 +1003,21 @@
 
     const tbody = document.querySelector("#jptTable tbody");
     let html = "", lastGrp = "";
-    rows.sort((a, b) => `${a.mesin}|${a.hari_tanggal || a.tanggal}|${a.no_batch}`.localeCompare(`${b.mesin}|${b.hari_tanggal || b.tanggal}|${b.no_batch}`)).forEach(r => {
+    const mesinOrder = {
+      "Nautamix 1": 1, "Nautamix 2": 2, "Nautamix 3": 3, "Nautamix 4": 4,
+      "SM 4": 5, "Metdec 1": 6, "Metdec 2": 7, "Metdec 3": 8,
+      "FM 11 (Leepack)": 9, "FM 12": 10, "FM 13": 11, "FM 14": 12,
+      "Cartoning": 13, "Manual": 14
+    };
+    rows.sort((a, b) => {
+      const ka = hariTanggalToKey(a);
+      const kb = hariTanggalToKey(b);
+      if (ka !== kb) return ka.localeCompare(kb);
+      const ma = mesinOrder[a.mesin] ?? 99;
+      const mb = mesinOrder[b.mesin] ?? 99;
+      if (ma !== mb) return ma - mb;
+      return `${a.waktu || ""}|${a.no_batch || ""}`.localeCompare(`${b.waktu || ""}|${b.no_batch || ""}`);
+    }).forEach(r => {
       const grp = `${r.hari_tanggal || r.tanggal}|${r.mesin}`;
       if (grp !== lastGrp) {
         lastGrp = grp;
