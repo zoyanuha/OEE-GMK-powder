@@ -584,6 +584,7 @@
   function formatRencanaKemas(val) {
     if (!val) return "-";
     const s = String(val).trim();
+    if (/^(manual|fm\s*\d+|leepack|masema|kartoning|cartoning)$/i.test(s)) return "-";
     if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return fmtDateId(s);
     return s;
   }
@@ -1492,10 +1493,16 @@
         if (/LEEPACK|FM\s*11/i.test(prodUp)) { curMesinJpr = "Leepack"; continue; }
         if (/TOLL\s*OUT|BULKY/i.test(prodUp)) { curMesinJpr = "SKIP"; continue; }
 
-        const rawRk = pickField(r, [
+        let rawRk = pickField(r, [
           "Rencana Kemas", "Rencana kemas", "Tgl Rencana Kemas", "Tanggal Rencana Kemas",
           "Tgl Kemas", "Tanggal Kemas", "Schedule Kemas", "Jadwal Kemas"
-        ]) || vals[8] || "";
+        ]);
+        if (rawRk === "" || rawRk === null || rawRk === undefined) {
+          const cand = vals[8];
+          const sCand = String(cand ?? "").trim();
+          const isLineName = /^(manual|fm\s*\d+|leepack|masema|kartoning|cartoning)$/i.test(sCand);
+          rawRk = isLineName ? "" : (cand ?? "");
+        }
         const rkIso = parseExcelDateToIso(rawRk);
 
         if (!curMesinJpr || curMesinJpr === "SKIP") {
