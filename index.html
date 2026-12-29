@@ -1016,7 +1016,7 @@
     const allowed = ["Manual Kemas", "Masema", "Leepack"];
     const rows = state.jpr_baris.filter(r =>
       allowed.includes(r.mesin) &&
-      (!fTgl || r.tanggal === fTgl) &&
+      (!fTgl || r.rencana_kemas === fTgl || r.tanggal === fTgl || r.tanggal_upload === fTgl) &&
       (!fMesin || r.mesin === fMesin)
     );
 
@@ -1178,7 +1178,7 @@
 
   // Setup static UI controls
   const today = todayStr();
-  ["sesiTanggal", "jptFilterTgl", "jprFilterTgl", "expTgl", "spvHoldTgl"].forEach(id => {
+  ["sesiTanggal", "jptFilterTgl", "expTgl", "spvHoldTgl"].forEach(id => {
     document.getElementById(id).value = today;
   });
   ["inMesin", "stdMesin"].forEach(id => {
@@ -1471,7 +1471,8 @@
     }
   });
 
-  document.getElementById("jprFile").addEventListener("change", async e => {
+  const jprInputEl = document.getElementById("jprFile");
+  if (!jprInputEl.dataset.bound) { jprInputEl.dataset.bound = "1"; jprInputEl.addEventListener("change", async e => {
     const file = e.target.files[0];
     if (!file) return;
     e.target.disabled = true;
@@ -1485,11 +1486,12 @@
       );
       console.log("JPR sheet:", sheetName, "raw rows:", rows.length, "sample:", rows[0]);
 
-      const tgl = document.getElementById("jprFilterTgl").value || todayStr();
+      const tglUpload = document.getElementById("jprFilterTgl").value || todayStr();
       let curMesinJpr = "";
       let curRencanaKemas = "";
       const docs = [];
-      for (const r of rows) {
+      for (let i = 0; i < rows.length; i++) {
+        const r = rows[i];
         const vals = Array.isArray(r.__cells) ? r.__cells : [];
         const prod = String(pickField(r, ["NAMA PRODUCT", "Nama Product", "Nama Produk", "nama_produk", "Product Description", "Product", "Produk"]) || vals[1] || "").replace(/\u00a0/g, " ").trim();
         const bn = normalizeBatchKey(pickField(r, ["NO BATCH", "No Batch", "Batch No", "Batch", "BN", "no_batch"]) || vals[2] || "");
@@ -1525,8 +1527,9 @@
 
         const rkFinal = rkIso || curRencanaKemas || "";
         docs.push({
-          id: uid("jpr"),
-          tanggal: /^\d{4}-\d{2}-\d{2}$/.test(rkFinal) ? rkFinal : tgl,
+          id: `jpr_${i}_${bn || "row"}`.replace(/[^a-zA-Z0-9_-]/g, "_"),
+          tanggal_upload: tglUpload,
+          tanggal: rkFinal || tglUpload,
           mesin: curMesinJpr,
           no_por: cariPor(bn) || "",
           nama_produk: prod || "(Tanpa nama produk)",
@@ -1546,7 +1549,7 @@
       e.target.value = "";
       e.target.disabled = false;
     }
-  });
+  }); }
 
     // Export Excel Format Template OEE SPV (20 kolom)
   document.getElementById("btnExportXlsx").addEventListener("click", () => {
