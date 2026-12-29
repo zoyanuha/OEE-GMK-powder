@@ -1333,12 +1333,22 @@
         const c5 = vals[5] ?? "";
         const c6 = String(vals[6] ?? "").replace(/\u00a0/g, " ").trim();
 
-        const hariRaw = c0 || String(pickField(r, ["Hari/Tanggal", "Hari / Tanggal", "Tanggal"])).trim();
-        const porRaw = c1 || String(pickField(r, ["No Por", "No POR", "POR"])).trim();
-        const colC = c2 || String(pickField(r, ["Product Description", "Produk", "Nama Produk"])).trim();
-        const bnRaw = normalizeBatchKey(c3 || pickField(r, ["No Batch", "BN", "Batch"]));
-        const qtyRaw = parseNumberSafe(c4 !== "" ? c4 : pickField(r, ["Jumlah (Kg)", "Jumlah Kg", "Qty"]));
-        const waktuRaw = formatWaktuExcel(c5 !== "" ? c5 : pickField(r, ["Waktu", "Jam"]));
+        // Deteksi kolom dengan pickField terlebih dahulu (anti-geser walaupun kolom Hari/Tanggal dihapus)
+        const pHari = String(pickField(r, ["Hari/Tanggal", "Hari / Tanggal", "Tanggal"])).trim();
+        const pPor = String(pickField(r, ["No Por", "No POR", "POR"])).trim();
+        const pProd = String(pickField(r, ["Product Description", "Product", "Produk", "Nama Produk"])).trim();
+        const pBn = normalizeBatchKey(pickField(r, ["No Batch", "BN", "Batch"]));
+        const pQty = pickField(r, ["Jumlah (Kg)", "Jumlah Kg", "Qty"]);
+        const pWaktu = pickField(r, ["Waktu", "Jam"]);
+
+        // Fallback posisi: jika c0 kosong/bukan tanggal & c2 seperti nomor batch (mulai angka panjang) -> format geser (A=POR, B=Produk, C=Batch)
+        const shifted = !pHari && (/^\d{6,}/.test(c2) || (c1 && /[a-zA-Z]{3,}/.test(c1) && /^\d/.test(c2)));
+        const hariRaw = pHari || (shifted ? "" : c0);
+        const porRaw = pPor || (shifted ? c0 : c1);
+        const colC = pProd || (shifted ? c1 : c2);
+        const bnRaw = pBn || normalizeBatchKey(shifted ? c2 : c3);
+        const qtyRaw = parseNumberSafe(pQty !== "" ? pQty : (shifted ? c3 : c4));
+        const waktuRaw = formatWaktuExcel(pWaktu !== "" ? pWaktu : (shifted ? c4 : c5));
 
         if (hariRaw && !/^(senin|selasa|rabu|kamis|jumat|sabtu|minggu),/i.test(hariRaw) === false) {
           curHariTgl = hariRaw;
@@ -1374,8 +1384,11 @@
           curProdukGroup = prodFinal;
         }
 
-        let porClean = porRaw;
-        if (porClean && normalizeBatchKey(porClean) === bnRaw && !/^POR/i.test(porClean)) {
+        let porClean = String(porRaw || "").trim();
+        if (porClean && (normalizeBatchKey(porClean) === bnRaw && !/^POR/i.test(porClean))) {
+          porClean = "";
+        }
+        if (porClean && porClean === prodFinal) {
           porClean = "";
         }
 
