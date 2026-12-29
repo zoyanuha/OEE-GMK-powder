@@ -322,7 +322,7 @@
           </div>
         </div>
         <div class="row">
-          <button type="button" class="btn danger" onclick="alert('Hubungkan ke fungsi hapus JPT Anda.')">Hapus Semua Data JPT</button>
+          <button type="button" class="btn danger" id="jptClearBtn">Hapus Semua Data JPT</button>
           <button type="button" class="btn" onclick="window.print()">Print JPT</button>
           <span class="muted" style="margin:0;">Rev #1 · Total: 68 baris · Ref: 29/12/2026</span>
         </div>
@@ -331,15 +331,16 @@
           <button type="button" class="btn" onclick="document.getElementById('jptReminder').style.display='none'">Mengerti</button>
         </div>
         <div class="kpi-grid">
-          <div class="kpi"><div class="k-label">Belum dikerjakan</div><div class="k-val">0</div></div>
-          <div class="kpi"><div class="k-label">Belum selesai</div><div class="k-val">0</div></div>
-          <div class="kpi"><div class="k-label">Ended</div><div class="k-val">0</div></div>
+          <div class="kpi"><div class="k-label">Belum dikerjakan</div><div class="k-val" id="jptKpiTodo">0</div></div>
+          <div class="kpi"><div class="k-label">Belum selesai</div><div class="k-val" id="jptKpiProgress">0</div></div>
+          <div class="kpi"><div class="k-label">Ended</div><div class="k-val" id="jptKpiEnded">0</div></div>
         </div>
+        <div id="jptNotif" class="notif-box" role="status"></div>
         <table>
           <thead>
             <tr><th>No BOR</th><th>Produk</th><th>No Batch</th><th>Jumlah (Kg)</th><th>Waktu</th><th>Status</th></tr>
           </thead>
-          <tbody>
+          <tbody id="jptTbody">
             <tr><td colspan="6" style="text-align:center;" class="muted">Belum ada data JPT.</td></tr>
           </tbody>
         </table>
@@ -964,6 +965,181 @@
       setSelectionLocked(true);
       syncSpvPermissions();
     })();
+
+    // Modul JPT Excel Parser (No BOR)
+    (() => {
+      const STORAGE_KEY_JPT = "oee_jpt_rows_v1";
+      const elFile = document.getElementById("jptFile");
+      const elMachine = document.getElementById("jptMachine");
+      const elClear = document.getElementById("jptClearBtn");
+      const elTbody = document.getElementById("jptTbody");
+      const elNotif = document.getElementById("jptNotif");
+      const elTodo = document.getElementById("jptKpiTodo");
+      const elProg = document.getElementById("jptKpiProgress");
+      const elEnded = document.getElementById("jptKpiEnded");
+
+      let jptRows = [];
+
+      function esc(s) {
+        return String(s ?? "")
+          .replace(/&/g, "&amp;")
+          .replace(/</g, "&lt;")
+          .replace(/>/g, "&gt;")
+          .replace(/"/g, "&quot;");
+      }
+
+      function setJptNotif(type, msg) {
+        if (!msg) { elNotif.className = "notif-box"; elNotif.textContent = ""; return; }
+        elNotif.className = `notif-box ${type}`;
+        elNotif.textContent = msg;
+      }
+
+      function detectMachine(text) {
+        const t = String(text || "").toLowerCase();
+        if (/\bn1\b|nautamix\s*1/.test(t)) return "Nautamix 1";
+        if (/\bn2\b|nautamix\s*2/.test(t)) return "Nautamix 2";
+        if (/\bn3\b|nautamix\s*3/.test(t)) return "Nautamix 3";
+        return "";
+      }
+
+      function parseJptWorkbook(workbook) {
+        const sheetName = workbook.SheetNames[0];
+        const sheet = workbook.Sheets[sheetName];
+        const rows = XLSX.utils.sheet_to_json(sheet, { header: 1, defval: "" });
+        if (!rows.length) throw new Error("Sheet JPT kosong.");
+
+        let headerRowIdx = -1;
+        let colMap = { bor: -1, prod: -1, batch: -1, qty: -1, time: -1, status: -1 };
+        for (let r = 0; r < Math.min(rows.length, 15); r++) {
+          const row = rows[r] || [];
+          const norm = row.map(c => String(c || "").trim().toLowerCase());
+          const borIdx = norm.findIndex(h => /no\s*bor|no\s*por|bor/.test(h));
+          const prodIdx = norm.findIndex(h => /product|produk|nama/.test(h));
+          if (borIdx !== -1 || prodIdx !== -1) {
+            headerRowIdx = r;
+            colMap = {
+              bor: borIdx,
+              prod: prodIdx,
+              batch: norm.findIndex(h => /batch|bn/.test(h)),
+              qty: norm.findIndex(h => /jumlah|qty|kg/.test(h)),
+              time: norm.findIndex(h => /waktu|jam|time/.test(h)),
+              status: norm.findIndex(h => /status/.test(h))
+            };
+            break;
+          }
+        }
+        if (headerRowIdx === -1) {
+          throw new Error("Header kolom JPT (No BOR / Product Description) tidak ditemukan.");
+        }
+
+        let currentMachine = "";
+        const parsed = [];
+        for (let r = headerRowIdx + 1; r < rows.length; r++) {
+          const row = rows[r] || [];
+          const joined = row.map(x => String(x || "").trim()).join(" ");
+          if (!joined.trim()) continue;
+
+          const detected = detectMachine(joined);
+          const bor = colMap.bor >= 0 ? String(row[colMap.bor] ?? "").trim() : "";
+          const prod = colMap.prod >= 0 ? String(row[colMap.prod] ?? "").trim() : "";
+          const batch = colMap.batch >= 0 ? String(row[colMap.batch] ?? "").trim() : "";
+          const qty = colMap.qty >= 0 ? String(row[colMap.qty] ?? "").trim() : "";
+          const time = colMap.time >= 0 ? String(row[colMap.time] ?? "").trim() : "";
+          const status = colMap.status >= 0 ? String(row[colMap.status] ?? "").trim() : "";
+
+          if (!bor && !batch && !qty && detected) {
+            currentMachine = detected;
+            continue;
+          }
+          if (!prod && !bor && !batch) continue;
+          if (/^cuci mesin$/i.test(prod)) {
+            parsed.push({ bor: "-", prod: "Cuci Mesin", batch: "-", qty: "-", time, status: "Cleaning", machine: currentMachine });
+            continue;
+          }
+          parsed.push({
+            bor: bor || "-",
+            prod: prod || "-",
+            batch: batch || "-",
+            qty: qty || "-",
+            time: time || "-",
+            status: status || "Belum dikerjakan",
+            machine: currentMachine || detectMachine(prod)
+          });
+        }
+        return parsed;
+      }
+
+      function renderJpt() {
+        const filterM = elMachine.value;
+        const rows = filterM === "Semua mesin"
+          ? jptRows
+          : jptRows.filter(r => !r.machine || r.machine === filterM);
+
+        let todo = 0, prog = 0, ended = 0;
+        jptRows.forEach(r => {
+          const s = String(r.status || "").toLowerCase();
+          if (/ended|selesai|done/.test(s)) ended++;
+          else if (/progress|jalan|proses|belum selesai/.test(s)) prog++;
+          else todo++;
+        });
+        elTodo.textContent = String(todo);
+        elProg.textContent = String(prog);
+        elEnded.textContent = String(ended);
+
+        if (!rows.length) {
+          elTbody.innerHTML = '<tr><td colspan="6" style="text-align:center;" class="muted">Belum ada data JPT.</td></tr>';
+          return;
+        }
+        elTbody.innerHTML = rows.map(r => `
+          <tr>
+            <td>${esc(r.bor)}</td>
+            <td>${esc(r.prod)}</td>
+            <td>${esc(r.batch)}</td>
+            <td>${esc(r.qty)}</td>
+            <td>${esc(r.time)}</td>
+            <td>${esc(r.status)}</td>
+          </tr>
+        `).join("");
+      }
+
+      elFile.addEventListener("change", async e => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+        try {
+          if (typeof XLSX === "undefined") throw new Error("SheetJS belum termuat.");
+          const buf = await file.arrayBuffer();
+          const wb = XLSX.read(buf, { type: "array" });
+          jptRows = parseJptWorkbook(wb);
+          try { localStorage.setItem(STORAGE_KEY_JPT, JSON.stringify(jptRows)); } catch {}
+          renderJpt();
+          setJptNotif("ok", `Berhasil memuat ${jptRows.length} baris dari ${file.name}.`);
+        } catch (err) {
+          setJptNotif("err", err.message || "Gagal membaca file JPT.");
+        } finally {
+          elFile.value = "";
+        }
+      });
+
+      elMachine.addEventListener("change", renderJpt);
+      elClear.addEventListener("click", () => {
+        jptRows = [];
+        try { localStorage.removeItem(STORAGE_KEY_JPT); } catch {}
+        renderJpt();
+        setJptNotif("warn", "Semua data JPT dihapus.");
+      });
+
+      try {
+        const saved = localStorage.getItem(STORAGE_KEY_JPT);
+        if (saved) {
+          const parsed = JSON.parse(saved);
+          if (Array.isArray(parsed) && parsed.length) {
+            jptRows = parsed;
+            renderJpt();
+          }
+        }
+      } catch {}
+    })();
+
   </script>
 </body>
 </html>
