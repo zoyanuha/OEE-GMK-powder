@@ -40,6 +40,8 @@
       --grp-border: #f59e0b;
     }
     [data-theme="light"] {
+    [data-theme="light"] .header { color: #ffffff; }
+    [data-theme="light"] .badge { background: rgba(15, 23, 42, 0.72); color: #f8fafc; }
       /* 60% Neutrals - Slate Enterprise ERP */
       --bg: #f8fafc;
       --surface: #ffffff;
@@ -1562,6 +1564,11 @@
         return "";
       }
 
+      const prevJptRevs = state.jpt_baris
+        .filter(x => x.tanggal_upload === todayStr())
+        .map(x => Number(x.revisi || 0));
+      const nextJptRev = (prevJptRevs.length ? Math.max(...prevJptRevs) : 0) + 1;
+
       let curHariTgl = "";
       let curMesin = "";
       let curProdukGroup = "";
@@ -1666,11 +1673,7 @@
         });
       }
 
-      const prevJptRevs = state.jpt_baris
-        .filter(x => x.tanggal_upload === todayStr())
-        .map(x => Number(x.revisi || 0));
-      const nextJptRev = (prevJptRevs.length ? Math.max(...prevJptRevs) : 0) + 1;
-      docs.forEach(d => { d.revisi = nextJptRev; });
+
       await clearCollectionChunked("jpt_baris", 400);
       await putDocsChunked("jpt_baris", docs, 400);
       toast(`${docs.length} baris JPT berhasil diimpor dari "${sheetName}" (A..G)${truncated ? " (terpotong batas aman)" : ""}.`);
