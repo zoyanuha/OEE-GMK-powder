@@ -322,7 +322,7 @@
           </div>
         </div>
         <div class="row">
-          <button type="button" class="btn danger" id="jptClearBtn">Hapus Semua Data JPT</button>
+          <button type="button" class="btn danger" onclick="alert('Hubungkan ke fungsi hapus JPT Anda.')">Hapus Semua Data JPT</button>
           <button type="button" class="btn" onclick="window.print()">Print JPT</button>
           <span class="muted" style="margin:0;">Rev #1 · Total: 68 baris · Ref: 29/12/2026</span>
         </div>
@@ -335,7 +335,6 @@
           <div class="kpi"><div class="k-label">Belum selesai</div><div class="k-val" id="jptKpiProgress">0</div></div>
           <div class="kpi"><div class="k-label">Ended</div><div class="k-val" id="jptKpiEnded">0</div></div>
         </div>
-        <div id="jptNotif" class="notif-box" role="status"></div>
         <table>
           <thead>
             <tr><th>No BOR</th><th>Produk</th><th>No Batch</th><th>Jumlah (Kg)</th><th>Waktu</th><th>Status</th></tr>
@@ -540,10 +539,37 @@
         if (resolver) resolver(Boolean(answer));
       }
 
-      btnConfirmYes.addEventListener("click", () => closeConfirm(true));
-      btnConfirmNo.addEventListener("click", () => closeConfirm(false));
+      btnConfirmYes.addEventListener("click", () => {
+        if (typeof window.__oeeConfirmHandler === "function") {
+          const fn = window.__oeeConfirmHandler;
+          window.__oeeConfirmHandler = null;
+          modalEl.classList.remove("open");
+          fn(true);
+          return;
+        }
+        closeConfirm(true);
+      });
+      btnConfirmNo.addEventListener("click", () => {
+        if (typeof window.__oeeConfirmHandler === "function") {
+          const fn = window.__oeeConfirmHandler;
+          window.__oeeConfirmHandler = null;
+          modalEl.classList.remove("open");
+          fn(false);
+          return;
+        }
+        closeConfirm(false);
+      });
       modalEl.addEventListener("click", e => {
-        if (e.target === modalEl) closeConfirm(false);
+        if (e.target === modalEl) {
+          if (typeof window.__oeeConfirmHandler === "function") {
+            const fn = window.__oeeConfirmHandler;
+            window.__oeeConfirmHandler = null;
+            modalEl.classList.remove("open");
+            fn(false);
+            return;
+          }
+          closeConfirm(false);
+        }
       });
 
       function isSpvRole() {
@@ -966,60 +992,69 @@
       syncSpvPermissions();
     })();
 
-    // Modul JPT Excel Parser (No BOR)
+    // JPT Parser (mempertahankan 6 kolom asli + grup mesin + format waktu + Yes/No)
     (() => {
-      const STORAGE_KEY_JPT = "oee_jpt_rows_v1";
+      const STORAGE_KEY_JPT = "oee_jpt_rows_v3";
       const elFile = document.getElementById("jptFile");
       const elMachine = document.getElementById("jptMachine");
-      const elClear = document.getElementById("jptClearBtn");
       const elTbody = document.getElementById("jptTbody");
-      const elNotif = document.getElementById("jptNotif");
       const elTodo = document.getElementById("jptKpiTodo");
       const elProg = document.getElementById("jptKpiProgress");
       const elEnded = document.getElementById("jptKpiEnded");
+      const clearBtn = Array.from(document.querySelectorAll("#page-jpt .btn.danger"))[0];
+      if (!elFile || !elTbody) return;
 
       let jptRows = [];
 
-      function esc(s) {
-        return String(s ?? "")
-          .replace(/&/g, "&amp;")
-          .replace(/</g, "&lt;")
-          .replace(/>/g, "&gt;")
-          .replace(/"/g, "&quot;");
+      const esc = s => String(s ?? "").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
+
+      function askYesNo(title, body) {
+        const modal = document.getElementById("oeeMatrixConfirmModal");
+        const tEl = document.getElementById("oeeMatrixConfirmTitle");
+        const bEl = document.getElementById("oeeMatrixConfirmBody");
+        if (!modal || !tEl || !bEl) return Promise.resolve(window.confirm(body));
+        return new Promise(resolve => {
+          tEl.textContent = title;
+          bEl.textContent = body;
+          window.__oeeConfirmHandler = resolve;
+          modal.classList.add("open");
+        });
       }
 
-      function setJptNotif(type, msg) {
-        if (!msg) { elNotif.className = "notif-box"; elNotif.textContent = ""; return; }
-        elNotif.className = `notif-box ${type}`;
-        elNotif.textContent = msg;
+      function fmtTime(val) {
+        if (val === null || val === undefined || val === "") return "-";
+        if (typeof val === "number" && Number.isFinite(val)) {
+          const frac = ((val % 1) + 1) % 1;
+          const total = Math.round(frac * 1440) % 1440;
+          const h24 = Math.floor(total / 60);
+          const m = total % 60;
+          const ap = h24 >= 12 ? "PM" : "AM";
+          const h12 = h24 % 12 === 0 ? 12 : h24 % 12;
+          return `${h12}:${String(m).padStart(2,"0")} ${ap}`;
+        }
+        const s = String(val).trim();
+        if (/^0\.\d+$/.test(s)) return fmtTime(Number(s));
+        return s || "-";
       }
 
       function detectMachine(text) {
-        const t = String(text || "").toLowerCase();
-        if (/\bn1\b|nautamix\s*1/.test(t)) return "Nautamix 1";
-        if (/\bn2\b|nautamix\s*2/.test(t)) return "Nautamix 2";
-        if (/\bn3\b|nautamix\s*3/.test(t)) return "Nautamix 3";
-        return "";
+        const t = String(text || "").trim().toLowerCase();
+        const m = t.match(/^n\s*([1-9])\b|nautamix\s*([1-9])/);
+        return m ? `Nautamix ${m[1] || m[2]}` : "";
       }
 
-      function parseJptWorkbook(workbook) {
-        const sheetName = workbook.SheetNames[0];
-        const sheet = workbook.Sheets[sheetName];
-        const rows = XLSX.utils.sheet_to_json(sheet, { header: 1, defval: "" });
-        if (!rows.length) throw new Error("Sheet JPT kosong.");
-
-        let headerRowIdx = -1;
-        let colMap = { bor: -1, prod: -1, batch: -1, qty: -1, time: -1, status: -1 };
+      function parseJpt(wb) {
+        const ws = wb.Sheets[wb.SheetNames[0]];
+        const rows = XLSX.utils.sheet_to_json(ws, { header: 1, defval: "", raw: true });
+        let hdr = -1, map = { bor:-1, prod:-1, batch:-1, qty:-1, time:-1, status:-1 };
         for (let r = 0; r < Math.min(rows.length, 15); r++) {
-          const row = rows[r] || [];
-          const norm = row.map(c => String(c || "").trim().toLowerCase());
-          const borIdx = norm.findIndex(h => /^no\s*bor$|^no\s*por$|^bor$/.test(h));
-          const prodIdx = norm.findIndex(h => /product\s*description|nama\s*product|produk/.test(h));
-          if (borIdx !== -1 && prodIdx !== -1) {
-            headerRowIdx = r;
-            colMap = {
-              bor: borIdx,
-              prod: prodIdx,
+          const norm = (rows[r] || []).map(c => String(c || "").trim().toLowerCase());
+          const b = norm.findIndex(h => /^no\s*bor$|^no\s*por$|^bor$/.test(h));
+          const p = norm.findIndex(h => /product\s*description|nama\s*product|produk/.test(h));
+          if (b !== -1 && p !== -1) {
+            hdr = r;
+            map = {
+              bor: b, prod: p,
               batch: norm.findIndex(h => /no\s*batch|batch|bn/.test(h)),
               qty: norm.findIndex(h => /jumlah|qty|kg/.test(h)),
               time: norm.findIndex(h => /waktu|jam|time/.test(h)),
@@ -1028,129 +1063,94 @@
             break;
           }
         }
-        if (headerRowIdx === -1) {
-          throw new Error("Header kolom JPT (No BOR & Product Description) tidak ditemukan.");
-        }
-
-        let currentMachine = "";
-        const parsed = [];
-        for (let r = headerRowIdx + 1; r < rows.length; r++) {
+        if (hdr === -1) throw new Error("Header No BOR & Product Description tidak ditemukan.");
+        let curM = "";
+        const out = [];
+        for (let r = hdr + 1; r < rows.length; r++) {
           const row = rows[r] || [];
-          const bor = colMap.bor >= 0 ? String(row[colMap.bor] ?? "").trim() : "";
-          const prod = colMap.prod >= 0 ? String(row[colMap.prod] ?? "").trim() : "";
-          const batch = colMap.batch >= 0 ? String(row[colMap.batch] ?? "").trim() : "";
-          const qty = colMap.qty >= 0 ? String(row[colMap.qty] ?? "").trim() : "";
-          const time = colMap.time >= 0 ? String(row[colMap.time] ?? "").trim() : "";
-          const status = colMap.status >= 0 ? String(row[colMap.status] ?? "").trim() : "";
-
-          if (!bor && !prod && !batch && !qty && !time) continue;
-
-          // Deteksi baris penanda mesin (misal N1, N2, N3, Nautamix 1)
-          const soloText = (prod || bor || "").toLowerCase();
-          if (!batch && !qty && /^n[1-9]\b|nautamix\s*[1-9]/.test(soloText)) {
-            currentMachine = detectMachine(soloText) || prod;
+          const bor = map.bor >= 0 ? String(row[map.bor] ?? "").trim() : "";
+          const prod = map.prod >= 0 ? String(row[map.prod] ?? "").trim() : "";
+          const batch = map.batch >= 0 ? String(row[map.batch] ?? "").trim() : "";
+          const qty = map.qty >= 0 ? String(row[map.qty] ?? "").trim() : "";
+          const time = map.time >= 0 ? fmtTime(row[map.time]) : "-";
+          const status = map.status >= 0 ? String(row[map.status] ?? "").trim() : "";
+          if (!bor && !prod && !batch && !qty && time === "-") continue;
+          if (/^hari\s*\/\s*tanggal$|^no\s*bor$|^product\s*description$|^jadwal\s*produksi/i.test(prod)) continue;
+          const m = detectMachine(prod || bor);
+          if (!batch && !qty && m) {
+            curM = m;
+            out.push({ isGroup: true, label: m, machine: curM });
             continue;
           }
-
-          // Lewati baris header/judul berulang
-          if (/^hari\s*\/\s*tanggal$|^no\s*bor$|^product\s*description$|^jadwal\s*produksi/i.test(prod)) {
-            continue;
-          }
-
-          if (/^cuci\s*mesin$/i.test(prod)) {
-            parsed.push({
-              bor: bor || "-",
-              prod: "Cuci Mesin",
-              batch: batch || "-",
-              qty: qty || "-",
-              time: time || "-",
-              status: status || "Cleaning",
-              machine: currentMachine
-            });
-            continue;
-          }
-
-          parsed.push({
+          out.push({
+            isGroup: false,
             bor: bor || "-",
             prod: prod || "-",
             batch: batch || "-",
             qty: qty || "-",
-            time: time || "-",
-            status: status || "Belum dikerjakan",
-            machine: currentMachine || detectMachine(prod)
+            time: /^cuci\s*mesin$/i.test(prod) && time === "-" ? "" : time,
+            status: status || (/^cuci\s*mesin$/i.test(prod) ? "Cleaning" : "Belum dikerjakan"),
+            machine: curM
           });
         }
-        return parsed;
+        return out;
       }
 
       function renderJpt() {
-        const filterM = elMachine.value;
-        const rows = filterM === "Semua mesin"
-          ? jptRows
-          : jptRows.filter(r => !r.machine || r.machine === filterM);
-
+        const fm = elMachine?.value || "Semua mesin";
+        const list = fm === "Semua mesin" ? jptRows : jptRows.filter(r => r.machine === fm);
         let todo = 0, prog = 0, ended = 0;
-        jptRows.forEach(r => {
+        jptRows.filter(r => !r.isGroup).forEach(r => {
           const s = String(r.status || "").toLowerCase();
           if (/ended|selesai|done/.test(s)) ended++;
           else if (/progress|jalan|proses|belum selesai/.test(s)) prog++;
           else todo++;
         });
-        elTodo.textContent = String(todo);
-        elProg.textContent = String(prog);
-        elEnded.textContent = String(ended);
-
-        if (!rows.length) {
+        if (elTodo) elTodo.textContent = String(todo);
+        if (elProg) elProg.textContent = String(prog);
+        if (elEnded) elEnded.textContent = String(ended);
+        if (!list.length) {
           elTbody.innerHTML = '<tr><td colspan="6" style="text-align:center;" class="muted">Belum ada data JPT.</td></tr>';
           return;
         }
-        elTbody.innerHTML = rows.map(r => `
-          <tr>
-            <td>${esc(r.bor)}</td>
-            <td>${esc(r.prod)}</td>
-            <td>${esc(r.batch)}</td>
-            <td>${esc(r.qty)}</td>
-            <td>${esc(r.time)}</td>
-            <td>${esc(r.status)}</td>
-          </tr>
-        `).join("");
+        elTbody.innerHTML = list.map(r => r.isGroup
+          ? `<tr style="background:#fef08a;color:#0f172a;font-weight:700;"><td colspan="6">${esc(r.label)}</td></tr>`
+          : `<tr><td>${esc(r.bor)}</td><td>${esc(r.prod)}</td><td>${esc(r.batch)}</td><td>${esc(r.qty)}</td><td>${esc(r.time)}</td><td>${esc(r.status)}</td></tr>`
+        ).join("");
       }
 
       elFile.addEventListener("change", async e => {
         const file = e.target.files?.[0];
         if (!file) return;
         try {
-          if (typeof XLSX === "undefined") throw new Error("SheetJS belum termuat.");
-          const buf = await file.arrayBuffer();
-          const wb = XLSX.read(buf, { type: "array" });
-          jptRows = parseJptWorkbook(wb);
+          const ok = await askYesNo("Konfirmasi Upload JPT", `Muat jadwal JPT dari "${file.name}"?`);
+          if (!ok) return;
+          const wb = XLSX.read(await file.arrayBuffer(), { type: "array" });
+          jptRows = parseJpt(wb);
           try { localStorage.setItem(STORAGE_KEY_JPT, JSON.stringify(jptRows)); } catch {}
           renderJpt();
-          setJptNotif("ok", `Berhasil memuat ${jptRows.length} baris dari ${file.name}.`);
         } catch (err) {
-          setJptNotif("err", err.message || "Gagal membaca file JPT.");
+          alert(err.message || "Gagal membaca JPT.");
         } finally {
-          elFile.value = "";
+          e.target.value = "";
         }
       });
 
-      elMachine.addEventListener("change", renderJpt);
-      elClear.addEventListener("click", () => {
-        jptRows = [];
-        try { localStorage.removeItem(STORAGE_KEY_JPT); } catch {}
-        renderJpt();
-        setJptNotif("warn", "Semua data JPT dihapus.");
-      });
+      elMachine?.addEventListener("change", renderJpt);
+      if (clearBtn) {
+        clearBtn.removeAttribute("onclick");
+        clearBtn.addEventListener("click", async () => {
+          const ok = await askYesNo("Konfirmasi Hapus JPT", "Hapus semua data JPT?");
+          if (!ok) return;
+          jptRows = [];
+          try { localStorage.removeItem(STORAGE_KEY_JPT); } catch {}
+          renderJpt();
+        });
+      }
 
       try {
         const saved = localStorage.getItem(STORAGE_KEY_JPT);
-        if (saved) {
-          const parsed = JSON.parse(saved);
-          if (Array.isArray(parsed) && parsed.length) {
-            jptRows = parsed;
-            renderJpt();
-          }
-        }
+        if (saved) { jptRows = JSON.parse(saved) || []; renderJpt(); }
       } catch {}
     })();
 
