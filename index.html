@@ -1046,7 +1046,7 @@
 
     // JPT Parser (mempertahankan 6 kolom asli + grup mesin + format waktu + Yes/No)
     (() => {
-      const STORAGE_KEY_JPT = "oee_jpt_rows_v4";
+      const STORAGE_KEY_JPT = "oee_jpt_rows_v5";
       const elFile = document.getElementById("jptFile");
       const elMachine = document.getElementById("jptMachine");
       const elTbody = document.getElementById("jptTbody");
@@ -1099,7 +1099,7 @@
         const ws = wb.Sheets[wb.SheetNames[0]];
         const rows = XLSX.utils.sheet_to_json(ws, { header: 1, defval: "", raw: true });
         let hdr = -1, map = { bor:-1, prod:-1, batch:-1, qty:-1, time:-1, status:-1 };
-        for (let r = 0; r < Math.min(rows.length, 15); r++) {
+        for (let r = 0; r < Math.min(rows.length, 20); r++) {
           const norm = (rows[r] || []).map(c => String(c || "").trim().toLowerCase());
           const b = norm.findIndex(h => /^no\s*bor$|^no\s*por$|^bor$/.test(h));
           const p = norm.findIndex(h => /product\s*description|nama\s*product|produk/.test(h));
@@ -1116,9 +1116,7 @@
           }
         }
         if (hdr === -1) throw new Error("Header No BOR & Product Description tidak ditemukan.");
-        let curM = "";
-        let curDate = "";
-        const out = [];
+
         const normDateStr = v => {
           if (v === null || v === undefined || v === "") return "";
           if (typeof v === "number" && Number.isFinite(v) && v > 25000 && v < 60000 && typeof XLSX !== "undefined") {
@@ -1130,8 +1128,33 @@
           if (m1) return `${m1[1].padStart(2,"0")}-${m1[2].padStart(2,"0")}-${m1[3]}`;
           const m2 = s.match(/\b(\d{4})[\/-](\d{1,2})[\/-](\d{1,2})\b/);
           if (m2) return `${m2[3].padStart(2,"0")}-${m2[2].padStart(2,"0")}-${m2[1]}`;
+          const months = { jan:"01",feb:"02",mar:"03",apr:"04",mei:"05",may:"05",jun:"06",jul:"07",agu:"08",aug:"08",sep:"09",okt:"10",oct:"10",nov:"11",des:"12",dec:"12" };
+          const m3 = s.match(/\b(\d{1,2})[\s-]+([a-zA-Z]{3,})[\s-]+(\d{4})\b/);
+          if (m3 && months[m3[2].slice(0,3).toLowerCase()]) {
+            return `${m3[1].padStart(2,"0")}-${months[m3[2].slice(0,3).toLowerCase()]}-${m3[3]}`;
+          }
           return "";
         };
+
+        // Peta tanggal dari merged cells di kolom kiri (kolom 0..3)
+        const mergeDateByRow = new Map();
+        const merges = Array.isArray(ws["!merges"]) ? ws["!merges"] : [];
+        for (const mg of merges) {
+          if (mg.s.c <= 3) {
+            const addr = XLSX.utils.encode_cell({ r: mg.s.r, c: mg.s.c });
+            const cell = ws[addr];
+            const dt = normDateStr(cell ? cell.v : "");
+            if (dt) {
+              for (let rr = mg.s.r; rr <= mg.e.r; rr++) {
+                if (!mergeDateByRow.has(rr)) mergeDateByRow.set(rr, dt);
+              }
+            }
+          }
+        }
+
+        let curM = "";
+        let curDate = "";
+        const out = [];
         for (let r = hdr + 1; r < rows.length; r++) {
           const row = rows[r] || [];
           const bor = map.bor >= 0 ? String(row[map.bor] ?? "").trim() : "";
@@ -1140,15 +1163,22 @@
           const qty = map.qty >= 0 ? String(row[map.qty] ?? "").trim() : "";
           const time = map.time >= 0 ? fmtTime(row[map.time]) : "-";
           const status = map.status >= 0 ? String(row[map.status] ?? "").trim() : "";
-          const rowDate = row.map(normDateStr).find(Boolean) || "";
-          if (rowDate) curDate = rowDate;
+
+          const mergedDt = mergeDateByRow.get(r) || "";
+          const leftDt = row.slice(0, Math.max(2, map.bor > 0 ? map.bor : 2)).map(normDateStr).find(Boolean) || "";
+          const anyDt = mergedDt || leftDt || "";
+          if (anyDt) curDate = anyDt;
+
           if (!bor && !prod && !batch && !qty && time === "-") continue;
           if (/^hari\s*\/\s*tanggal$|^no\s*bor$|^product\s*description$|^jadwal\s*produksi/i.test(prod)) continue;
-          if (/tidak\s*terjadwal|munduran|batal\s*loading|batal|cancel|reschedule|ditunda|hold|pending|off\s*schedule/i.test(prod + " " + status + " " + bor)) continue;
+          const rowBlob = row.map(c => String(c ?? "").trim()).join(" ");
+          if (/tidak\s*terjadwal|munduran|batal\s*loading|batal|cancel|reschedule|ditunda|hold|pending|off\s*schedule|kendala/i.test(rowBlob)) continue;
+
           const m = detectMachine(prod || bor);
           if (!batch && !qty && m) {
             curM = m;
-            out.push({ isGroup: true, label: m, date: curDate, machine: curM });
+            const grpDate = mergedDt || leftDt || curDate || "";
+            out.push({ isGroup: true, label: m, date: grpDate, machine: curM });
             continue;
           }
           out.push({
