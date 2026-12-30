@@ -312,7 +312,17 @@
       font-weight: 700 !important;
       line-height: 1.5;
     }
-  </style>
+  
+    /* Matrix Cleaning: simplified operator workflow */
+    .matrix-simple-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+    .matrix-simple-grid select { min-height: 46px; font-size: 16px; font-weight: 600; }
+    .matrix-simple-actions { display:flex; gap:10px; flex-wrap:wrap; margin-top:12px; }
+    .matrix-result-simple { min-height:110px; padding:22px 20px; display:flex; align-items:center; font-size:20px; line-height:1.5; font-weight:800; border-width:2px; }
+    .matrix-result-simple.ok { font-size:20px; font-weight:800; }
+    .matrix-result-simple.matrix-undetermined { font-size:18px; font-weight:800; }
+    @media(max-width:700px) { .matrix-simple-grid { grid-template-columns:1fr; } .matrix-result-simple {font-size:18px;} }
+
+</style>
 </head>
 <body>
 <div class="container">
@@ -582,17 +592,17 @@
   <!-- TAB: MATRIX CLEANING -->
   <section id="tab-matrix" class="tab-panel hidden">
     <div class="card">
-      <h2>🧼 Matrix Cleaning — Keputusan Pergantian Produk</h2>
-      <p class="muted">Pilih produk sebelumnya dan produk berikutnya. Keputusan mengikuti simbol pada master Excel: C = wajib cleaning, L = lanjut tanpa cleaning.</p>
-      <div class="grid-3">
-        <div><label>Produk sebelumnya</label><select id="matrixPrevious"><option value="">-- Pilih produk sebelumnya --</option></select></div>
-        <div><label>Produk berikutnya</label><select id="matrixNext"><option value="">-- Pilih produk berikutnya --</option></select></div>
-        <div style="display:flex;align-items:end;gap:8px">
-          <button type="button" class="btn" id="matrixReset">Reset Pilihan Produk</button>
-          <button type="button" class="btn primary" id="matrixCheck">Cek Matrix</button>
-        </div>
+      <h2>🧼 Cek Cleaning Produk</h2>
+      <p class="muted"><b>Cara pakai:</b> pilih produk sebelumnya, lalu pilih produk berikutnya. Hasil akan muncul otomatis.</p>
+      <div class="grid-2 matrix-simple-grid">
+        <div><label><b>1. Produk sebelumnya</b></label><select id="matrixPrevious"><option value="">Pilih produk sebelumnya</option></select></div>
+        <div><label><b>2. Produk berikutnya</b></label><select id="matrixNext"><option value="">Pilih produk berikutnya</option></select></div>
       </div>
-      <div id="matrixDecision" class="notice" style="margin-top:14px">Pilih kedua produk lalu tekan Cek Matrix.</div>
+      <div class="matrix-simple-actions">
+        <button type="button" class="btn" id="matrixReset">Reset Pilihan</button>
+        <button type="button" class="btn primary" id="matrixCheck">Cek Hasil</button>
+      </div>
+      <div id="matrixDecision" class="notice matrix-result-simple" style="margin-top:14px">Silakan pilih dua produk untuk melihat keputusan cleaning.</div>
       <div class="muted" id="matrixHistory" style="margin-top:10px" aria-live="polite"></div>
     </div>
     <div class="card">
@@ -2114,27 +2124,38 @@
   document.getElementById("matrixReset")?.addEventListener("click", () => {
     document.getElementById("matrixPrevious").value="";
     document.getElementById("matrixNext").value="";
-    document.getElementById("matrixDecision").textContent="Pilihan produk telah direset.";
-    document.getElementById("matrixDecision").className="notice";
+    document.getElementById("matrixDecision").textContent="Silakan pilih dua produk untuk melihat keputusan cleaning.";
+    document.getElementById("matrixDecision").className="notice matrix-result-simple";
     matrixToast("Pilihan produk direset.");
   });
-  document.getElementById("matrixCheck")?.addEventListener("click", () => {
+  function runMatrixCheck() {
     const p=document.getElementById("matrixPrevious").value, n=document.getElementById("matrixNext").value;
     const out=document.getElementById("matrixDecision");
-    if(!p||!n) { out.textContent="Pilih produk sebelumnya dan produk berikutnya terlebih dahulu."; out.className="notice"; return; }
+    if(!p || !n) {
+      out.textContent = "Pilih produk sebelumnya dan produk berikutnya. Hasil akan muncul otomatis.";
+      out.className = "notice matrix-result-simple";
+      return;
+    }
     const v=matrixFind(p,n);
-    if(v==="C") { out.textContent=`WAJIB CLEANING — ${p} → ${n} (sesuai simbol C pada master matrix).`; out.className="notice"; }
-    else if(v==="L") { out.textContent=`LANJUT TANPA CLEANING — ${p} → ${n} (sesuai simbol L pada master matrix).`; out.className="notice ok"; }
-    else {
+    if(v==="C") {
+      out.textContent=`WAJIB CLEANING — ${p} → ${n}. Kode C pada master Excel.`;
+      out.className="notice matrix-result-simple";
+    } else if(v==="L") {
+      out.textContent=`LANJUT TANPA CLEANING — ${p} → ${n}. Kode L pada master Excel.`;
+      out.className="notice ok matrix-result-simple";
+    } else {
       const knownPrevious = Object.keys(matrixData || {}).some(k => matrixNorm(k) === matrixNorm(p));
       const knownNext = matrixProducts().some(k => matrixNorm(k) === matrixNorm(n));
       out.textContent = knownPrevious && knownNext
-        ? `TIDAK ADA KODE C/L — ${p} → ${n}. Sel kombinasi ini kosong pada master Excel, sehingga keputusan cleaning belum ditetapkan. Mohon konfirmasi ke Quality/Produksi.`
-        : `PRODUK TIDAK DITEMUKAN — "${!knownPrevious ? p : n}" tidak terdaftar pada master matrix. Periksa nama produk atau upload revisi master.`;
-      out.className="notice matrix-undetermined";
+        ? `BELUM ADA KEPUTUSAN DI MASTER — ${p} → ${n}. Sel pasangan ini kosong di Excel. Jangan anggap otomatis boleh lanjut; konfirmasi ke Quality/Produksi.`
+        : `NAMA PRODUK TIDAK COCOK — ${!knownPrevious ? p : n}. Periksa pilihan produk atau revisi master Excel.`;
+      out.className = "notice matrix-undetermined matrix-result-simple";
     }
-    matrixToast(`Hasil cek: ${p} → ${n}: ${v==="C"?"Wajib cleaning":v==="L"?"Lanjut tanpa cleaning":"Data tidak ditemukan"}.`);
-  });
+    matrixToast(`Hasil cek: ${p} → ${n}: ${v==="C"?"Wajib cleaning":v==="L"?"Lanjut tanpa cleaning":"Belum ada keputusan di master"}.`);
+  }
+  document.getElementById("matrixCheck")?.addEventListener("click", runMatrixCheck);
+  document.getElementById("matrixPrevious")?.addEventListener("change", runMatrixCheck);
+  document.getElementById("matrixNext")?.addEventListener("change", runMatrixCheck);
   document.getElementById("matrixUpload")?.addEventListener("click", async () => {
     const file=document.getElementById("matrixFile").files[0];
     if(!file) { toast("Pilih file Excel matrix terlebih dahulu."); return; }
