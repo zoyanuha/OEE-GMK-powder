@@ -333,7 +333,7 @@
   </div>
 
   <div id="configNotice" class="notice">
-    <strong>Firebase Config masih placeholder.</strong> Buka file <code>index.html</code> dan isi objek <code>firebaseConfig</code> di bagian atas script agar data tersinkron real-time ke koleksi <code>OEE_GMK_powder_*</code>. Selama masih placeholder, aplikasi otomatis berjalan di mode lokal (<code>localStorage</code>).
+    <strong>Menghubungkan ke Firebase…</strong> Jika koneksi Firestore gagal, periksa konfigurasi Firebase dan Firestore Rules. Mode lokal hanya digunakan sebagai fallback dan tidak menyinkronkan data antar komputer.
   </div>
 
   <div class="tabs" id="tabBar">
@@ -343,6 +343,8 @@
     <button class="tab-btn" data-tab="downtime">⏱️ Input Downtime</button>
     <button class="tab-btn" data-tab="oee">📊 Hasil OEE</button>
     <button class="tab-btn" data-tab="spv">✅ Validasi SPV</button>
+    <button class="tab-btn" data-tab="matrix">🧼 Matrix Cleaning</button>
+
   </div>
 
   <!-- TAB: JPT -->
@@ -549,6 +551,34 @@
       </tr></thead><tbody></tbody></table></div>
     </div>
   </section>
+
+  <!-- TAB: MATRIX CLEANING -->
+  <section id="tab-matrix" class="tab-panel hidden">
+    <div class="card">
+      <h2>🧼 Matrix Cleaning — Keputusan Pergantian Produk</h2>
+      <p class="muted">Pilih produk sebelumnya dan produk berikutnya. Keputusan mengikuti simbol pada master Excel: C = wajib cleaning, L = lanjut tanpa cleaning.</p>
+      <div class="grid-3">
+        <div><label>Produk sebelumnya</label><select id="matrixPrevious"><option value="">-- Pilih produk sebelumnya --</option></select></div>
+        <div><label>Produk berikutnya</label><select id="matrixNext"><option value="">-- Pilih produk berikutnya --</option></select></div>
+        <div style="display:flex;align-items:end;gap:8px">
+          <button type="button" class="btn" id="matrixReset">Reset Pilihan Produk</button>
+          <button type="button" class="btn primary" id="matrixCheck">Cek Matrix</button>
+        </div>
+      </div>
+      <div id="matrixDecision" class="notice" style="margin-top:14px">Pilih kedua produk lalu tekan Cek Matrix.</div>
+      <div class="muted" id="matrixHistory" style="margin-top:10px" aria-live="polite"></div>
+    </div>
+    <div class="card">
+      <h2>Master Data Matrix Cleaning</h2>
+      <div class="grid-3">
+        <div><label>Upload revisi master matrix (.xlsx / .xls)</label><input type="file" id="matrixFile" accept=".xlsx,.xls,.xlsm" /></div>
+        <div><label>Waktu upload terakhir</label><div id="matrixUploadedAt" class="notice">Menggunakan master data bawaan.</div></div>
+        <div style="display:flex;align-items:end;gap:8px"><button type="button" class="btn primary" id="matrixUpload">Upload Matrix</button><button type="button" class="btn danger" id="matrixDelete">Hapus Data Matrix</button></div>
+      </div>
+      <p class="muted">Upload akan mengganti master matrix aktif. Hapus data akan mengembalikan aplikasi ke master matrix bawaan dari file acuan awal.</p>
+    </div>
+  </section>
+
 </div>
 
 <div id="confirmModal" class="confirm-backdrop" role="dialog" aria-modal="true" aria-labelledby="confirmTitle">
@@ -586,7 +616,8 @@
     jpt_baris: `${DB_PREFIX}_jpt_baris`,
     jpr_baris: `${DB_PREFIX}_jpr_baris`,
     standar: `${DB_PREFIX}_standar`,
-    por_referensi: `${DB_PREFIX}_por_referensi`
+    por_referensi: `${DB_PREFIX}_por_referensi`,
+    matrix_cleaning: `${DB_PREFIX}_matrix_cleaning`
   };
 
   const MESIN = [
@@ -618,7 +649,8 @@
     jpt_baris: [],
     jpr_baris: [],
     standar: [],
-    por_referensi: []
+    por_referensi: [],
+    matrix_cleaning: []
   };
 
 
@@ -1119,6 +1151,19 @@
       Object.keys(COL).forEach(key => {
         fs.onSnapshot(fs.collection(db, COL[key]), snap => {
           state[key] = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+          if (key === "matrix_cleaning") {
+            const master = state.matrix_cleaning.find(x => x.id === "master");
+            if (master && master.data && Object.keys(master.data).length) {
+              matrixData = master.data;
+              matrixUploadedAt = master.uploadedAt || "";
+              matrixFileName = master.fileName || "";
+            } else {
+              matrixData = MATRIX_DEFAULT;
+              matrixUploadedAt = "";
+              matrixFileName = "";
+            }
+            matrixPopulate();
+          }
           scheduleRender();
         }, err => {
           console.error(err);
@@ -1127,7 +1172,11 @@
         });
       });
     } catch (err) {
-      console.error("Fallback local:", err);
+      console.error("Koneksi Firebase gagal; menggunakan mode lokal:", err);
+      document.getElementById("dbDot").className = "dot err";
+      document.getElementById("dbStatus").textContent = "Firebase gagal — Mode lokal";
+      document.getElementById("configNotice").classList.remove("hidden");
+      document.getElementById("configNotice").textContent = "Koneksi Firebase gagal. Data yang disimpan sekarang hanya berada di browser ini dan tidak tersinkron antar komputer. Periksa koneksi internet dan Firestore Rules.";
       loadLocal();
       renderAll();
     }
@@ -1963,6 +2012,146 @@
   guardActionButton("btnSimpanDt", "Simpan data downtime batch ini?", "Konfirmasi Simpan Downtime");
   guardActionButton("btnSimpanStd", "Simpan standar output mesin & produk ini?", "Konfirmasi Simpan Standar");
   guardActionButton("btnExportXlsx", "Unduh file Excel template OEE SPV (.xlsx)?", "Konfirmasi Ekspor Excel");
+
+
+  // ===== Matrix Cleaning: master bawaan dari sheet "Matriks Cuci Revisi Produksi" =====
+  const MATRIX_DEFAULT = {"Muffin Vanilla":{},"Brownies Brownies Kukus":{"Spongecake Chocolate":"C","Chiffon Chocolate":"C","Muffin Chocolate":"C","Premix Mixing Colatta Dark Compound":"C","Premix Mixing Colatta Dark Glaze":"C"},"Brownies Brownies (Pouch)":{"Spongecake Chocolate":"C","Chiffon Chocolate":"C","Muffin Chocolate":"C","Premix Mixing Colatta Dark Compound":"C","Premix Mixing Colatta Dark Glaze":"C"},"Blackforest":{"Spongecake Chocolate":"C","Muffin Chocolate":"C","Premix Mixing Colatta Dark Compound":"C","Premix Mixing Colatta Dark Glaze":"C"},"Cake Mix Vanilla":{},"Cake Mix Chocolate":{},"Pancake Mix":{"Pizza Mix":"C","Spongecake Vanilla":"C","Spongecake Chocolate":"C","Muffin Vanilla":"C"},"Pancake Tanpa oil":{"Pizza Mix":"C","Spongecake Vanilla":"C","Spongecake Chocolate":"C"},"Pancake Chocolate":{"Premix Mixing Colatta Dark Compound":"C","Premix Mixing Colatta Dark Glaze":"C"},"Pancake Cheese":{},"Pancake Hagendaz":{},"Waffle Cone Cold Stone (Sari Ice Cream)":{},"Ice Cream Hard/Soft Neutral":{"Donut Group":"C","Spongecake Vanilla":"C","Spongecake Chocolate":"C","Chiffon Chocolate":"C","Chiffon Cheese":"C","Chiffon Pandan":"C","Soft Cake Mix":"C","Muffin Vanilla":"C","Muffin Chocolate":"C","Cake Mix Vanilla":"C","Cake Mix Chocolate":"C","Pancake Mix":"C","Pancake Tanpa oil":"C","Pancake Chocolate":"C","Pancake Cheese":"C","Pancake Hagendaz":"C","Waffle Cone Cold Stone (Sari Ice Cream)":"C","Vla Sauce Regular":"C","Cream Caramel Flan":"C","Easy Glaze":"C","Bavaroise":"C","Whiptopp":"C","Mousse Chocolate":"C","Mousse Vanilla":"C","Mousse Strawberry":"C","Mousse Mango":"C","Mousse Tiramisu":"C","Instant Custard":"C","Krema":"C","Cocoa drink":"C","Colatta Drinking Chocolate":"C","Premix Mixing SP White":"C"},"Ice Cream Hard/Soft Vanilla":{"Donut Group":"C","Spongecake Vanilla":"C","Spongecake Chocolate":"C","Chiffon Chocolate":"C","Chiffon Cheese":"C","Chiffon Pandan":"C","Soft Cake Mix":"C","Muffin Vanilla":"C","Muffin Chocolate":"C","Cake Mix Vanilla":"C","Cake Mix Chocolate":"C","Pancake Mix":"C","Pancake Tanpa oil":"C","Pancake Chocolate":"C","Pancake Cheese":"C","Pancake Hagendaz":"C","Waffle Cone Cold Stone (Sari Ice Cream)":"C","Vla Sauce Regular":"C","Cream Caramel Flan":"C","Easy Glaze":"C","Bavaroise":"C","Whiptopp":"C","Mousse Chocolate":"C","Mousse Vanilla":"C","Mousse Strawberry":"C","Mousse Mango":"C","Mousse Tiramisu":"C","Instant Custard":"C","Krema":"C","Cocoa drink":"C","Colatta Drinking Chocolate":"C"},"Ice Cream Hard/Soft Cappuccino":{"Spongecake Chocolate":"C","Chiffon Chocolate":"C","Muffin Chocolate":"C","Cake Mix Chocolate":"C","Pancake Chocolate":"C","Flan Tiramisu":"C","Flan Chocolate":"C","Mousse Chocolate":"C","Mousse Tiramisu":"C","Colatta Drinking Chocolate":"C","Premix Mixing Colatta Dark Compound":"C","Premix Mixing Colatta Dark Glaze":"C"},"Ice Cream Hard/Soft Strawberry":{"Ice Cream Hard/Soft Cappuccino":"C","Ice Cream Hard/Soft Chocolate":"C","Pudding Chocolate":"C","Flan Tiramisu":"C","Flan Chocolate":"C","Bendico ND":"C","Bendico CP":"C","Bendico XD":"C","Bendico XXD":"C","Mousse Chocolate":"C","Mousse Strawberry":"C","Mousse Mango":"C","Mousse Tiramisu":"C"},"Ice Cream Hard/Soft Chocolate":{"Spongecake Chocolate":"C","Chiffon Chocolate":"C","Muffin Chocolate":"C","Cake Mix Chocolate":"C","Pancake Chocolate":"C","Pudding Chocolate":"C","Flan Tiramisu":"C","Flan Chocolate":"C","Bendico ND":"C","Bendico CP":"C","Bendico XD":"C","Bendico XXD":"C","Mousse Chocolate":"C","Mousse Tiramisu":"C","Colatta Drinking Chocolate":"C","Premix Mixing Colatta Dark Compound":"C","Premix Mixing Colatta Dark Glaze":"C"},"Pudding Neutral":{},"Pudding Cocopandan":{},"Pudding Strawberry":{},"Pudding Mango":{},"Pudding Chocolate":{},"Pudding White Chocolate":{},"Vla Sauce Regular":{"Soft Cake Mix":"C","Pancake Mix":"C","Pancake Tanpa oil":"C","Pancake Chocolate":"C","Pancake Cheese":"C","Pancake Hagendaz":"C","Waffle Cone Cold Stone (Sari Ice Cream)":"C","Cream Caramel Flan":"C","Easy Glaze":"C","Mousse Chocolate":"C","Mousse Vanilla":"C","Mousse Strawberry":"C","Mousse Mango":"C","Mousse Tiramisu":"C","Instant Custard":"C","Krema":"C","Cocoa drink":"C","Colatta Drinking Chocolate":"C","Premix Mixing SP White":"C"},"Flan Tiramisu":{},"Flan Caramel":{},"Flan Chocolate":{},"Jelly Neutral/Instant Jelly/Jelly Kopkar":{},"Cream Caramel Flan":{"Donut Group":"C","Spongecake Vanilla":"C","Spongecake Chocolate":"C","Chiffon Chocolate":"C","Chiffon Cheese":"C","Chiffon Pandan":"C","Soft Cake Mix":"C","Muffin Vanilla":"C","Muffin Chocolate":"C","Brownies Brownies Kukus":"C","Brownies Brownies (Pouch)":"C","Black forest":"C","Cake Mix Vanilla":"C","Cake Mix Chocolate":"C","Pancake Mix":"C","Pancake Tanpa oil":"C","Pancake Chocolate":"C","Pancake Cheese":"C","Pancake Hagendaz":"C","Waffle Cone Cold Stone (Sari Ice Cream)":"C","Ice Cream Hard/Soft Neutral":"C","Ice Cream Hard/Soft Vanilla":"C","Ice Cream Hard/Soft Cappuccino":"C","Ice Cream Hard/Soft Strawberry":"C","Ice Cream Hard/Soft Chocolate":"C","Pudding Neutral":"C","Pudding Cocopandan":"C","Pudding Strawberry":"C","Pudding Mango":"C","Pudding Chocolate":"C","Pudding White Chocolate":"C","Flan Tiramisu":"C","Flan Caramel":"C","Flan Chocolate":"C","Easy Glaze":"C","Mousse Chocolate":"C","Mousse Strawberry":"C","Mousse Mango":"C","Mousse Tiramisu":"C","Cocoa drink":"C","Colatta Drinking Chocolate":"C","Premix Mixing Colatta Dark Compound":"C","Premix Mixing Colatta Dark Glaze":"C"},"Easy Glaze":{"Donut Group":"C","Spongecake Vanilla":"C","Spongecake Chocolate":"C","Chiffon Chocolate":"C","Chiffon Cheese":"C","Chiffon Pandan":"C","Soft Cake Mix":"C","Muffin Vanilla":"C","Muffin Chocolate":"C","Cake Mix Vanilla":"C","Cake Mix Chocolate":"C","Pancake Mix":"C","Pancake Tanpa oil":"C","Pancake Chocolate":"C","Pancake Cheese":"C","Pancake Hagendaz":"C","Waffle Cone Cold Stone (Sari Ice Cream)":"C","Ice Cream Hard/Soft Vanilla":"C","Ice Cream Hard/Soft Cappuccino":"C","Ice Cream Hard/Soft Strawberry":"C","Ice Cream Hard/Soft Chocolate":"C","Pudding Neutral":"C","Pudding Cocopandan":"C","Pudding Strawberry":"C","Pudding Mango":"C","Pudding White Chocolate":"C","Vla Sauce Regular":"C","Flan Tiramisu":"C","Flan Caramel":"C","Flan Chocolate":"C","Jelly Neutral/ Instant Jelly/Jelly Kopkar":"C","Cream Caramel Flan":"C","Mousse Chocolate":"C","Mousse Vanilla":"C","Mousse Strawberry":"C","Mousse Mango":"C","Mousse Tiramisu":"C","Cocoa drink":"C","Colatta Drinking Chocolate":"C"},"Bendico ND":{"Ice Cream Hard/Soft Cappuccino":"C","Flan Tiramisu":"C","Flan Chocolate":"C","Mousse Chocolate":"C","Mousse Tiramisu":"C","Premix Mixing Colatta Dark Compound":"C","Premix Mixing Colatta Dark Glaze":"C"},"Bendico CP":{"Flan Chocolate":"C","Mousse Chocolate":"C","Premix Mixing Colatta Dark Compound":"C","Premix Mixing Colatta Dark Glaze":"C"},"Bendico XD":{"Flan Chocolate":"C","Mousse Chocolate":"C","Premix Mixing Colatta Dark Compound":"C","Premix Mixing Colatta Dark Glaze":"C"},"Bendico XXD":{"Flan Chocolate":"C","Mousse Chocolate":"C","Cocoa drink":"C","Colatta Drinking Chocolate":"C","Premix Mixing Colatta Dark Compound":"C","Premix Mixing Colatta Dark Glaze":"C"},"Self Raising":{},"Maizena":{"Premix Mixing SP White":"C"},"Fiesta/Icing Sugar":{"Maizena":"C","Emulplex":"C","Cocoa drink":"C","Colatta Drinking Chocolate":"C","Premix Mixing SP White":"C"},"Velvet":{"Maizena":"C","Emulplex":"C","Cocoa drink":"C","Colatta Drinking Chocolate":"C","Premix Mixing SP White":"C"},"Sugar 6X Krispy Kreme":{"Jelly Neutral/ Instant Jelly/Jelly Kopkar":"C","Cream Caramel Flan":"C","Easy Glaze":"C","Maizena":"C","Emulplex":"C","Cocoa drink":"C","Colatta Drinking Chocolate":"C","Premix Mixing SP White":"C"},"Palm sugar":{},"Donut Dusting":{"Spongecake Vanilla":"L","Spongecake Chocolate":"L","Chiffon Chocolate":"L","Chiffon Cheese":"L","Chiffon Pandan":"L","Soft Cake Mix":"L","Muffin Vanilla":"L","Muffin Chocolate":"L","Premix Mixing SP White":"C"},"Blanchia":{"Premix Mixing SP White":"C"},"Emulplex":{},"Bavaroise":{"Pudding Cocopandan":"C","Pudding Strawberry":"C","Pudding Mango":"C","Pudding Chocolate":"C","Pudding White Chocolate":"C","Flan Tiramisu":"C","Flan Caramel":"C","Flan Chocolate":"C","Cream Caramel Flan":"C","Easy Glaze":"C","Cocoa drink":"C","Colatta Drinking Chocolate":"C","Premix Mixing SP White":"C"},"Whiptopp":{"Donut Group":"C","Spongecake Vanilla":"C","Spongecake Chocolate":"C","Chiffon Chocolate":"C","Chiffon Cheese":"C","Chiffon Pandan":"C","Soft Cake Mix":"C","Muffin Vanilla":"C","Muffin Chocolate":"C","Cake Mix Vanilla":"C","Cake Mix Chocolate":"C","Pancake Mix":"C","Pancake Tanpa oil":"C","Pancake Chocolate":"C","Pancake Cheese":"C","Pancake Hagendaz":"C","Waffle Cone Cold Stone (Sari Ice Cream)":"C","Vla Sauce Regular":"C","Flan Tiramisu":"C","Flan Caramel":"C","Flan Chocolate":"C","Cream Caramel Flan":"C","Easy Glaze":"C","Mousse Chocolate":"C","Mousse Vanilla":"C","Mousse Strawberry":"C","Mousse Mango":"C","Mousse Tiramisu":"C","Instant Custard":"C","Krema":"C","Cocoa drink":"C","Colatta Drinking Chocolate":"C","Premix Mixing SP White":"C"},"Mousse Chocolate":{},"Mousse Vanilla":{"Spongecake Chocolate":"C","Chiffon Chocolate":"C","Chiffon Cheese":"C","Chiffon Pandan":"C","Soft Cake Mix":"C","Pancake Mix":"C","Pancake Tanpa oil":"C","Pancake Chocolate":"C","Pancake Cheese":"C","Pancake Hagendaz":"C","Waffle Cone Cold Stone (Sari Ice Cream)":"C","Ice Cream Hard/Soft Cappuccino":"C","Ice Cream Hard/Soft Strawberry":"C","Pudding Cocopandan":"C","Pudding Strawberry":"C","Pudding Mango":"C","Pudding White Chocolate":"C","Flan Tiramisu":"C","Flan Caramel":"C","Cream Caramel Flan":"C","Easy Glaze":"C","Bavaroise":"C","Whiptopp":"C","Instant Custard":"C","Krema":"C","Cocoa drink":"C","Colatta Drinking Chocolate":"C","Premix Mixing SP White":"C"},"Mousse Strawberry":{"Ice Cream Hard/Soft Cappuccino":"C","Pudding Mango":"C","Pudding Chocolate":"C","Flan Tiramisu":"C","Flan Chocolate":"C"},"Mousse Mango":{},"Mousse Tiramisu":{},"Instant Custard":{"Donut Group":"C","Spongecake Vanilla":"C","Spongecake Chocolate":"C","Chiffon Chocolate":"C","Chiffon Cheese":"C","Chiffon Pandan":"C","Soft Cake Mix":"C","Muffin Vanilla":"C","Muffin Chocolate":"C","Brownies Brownies Kukus":"C","Brownies Brownies (Pouch)":"C","Black forest":"C","Pancake Mix":"C","Pancake Tanpa oil":"C","Pancake Chocolate":"C","Pancake Cheese":"C","Pancake Hagendaz":"C","Waffle Cone Cold Stone (Sari Ice Cream)":"C","Ice Cream Hard/Soft Vanilla":"C","Ice Cream Hard/Soft Cappuccino":"C","Ice Cream Hard/Soft Strawberry":"C","Ice Cream Hard/Soft Chocolate":"C","Pudding Neutral":"C","Pudding Cocopandan":"C","Pudding Strawberry":"C","Pudding Mango":"C","Pudding Chocolate":"C","Pudding White Chocolate":"C","Vla Sauce Regular":"C","Flan Tiramisu":"C","Flan Caramel":"C","Flan Chocolate":"C","Cream Caramel Flan":"C","Easy Glaze":"C","Whiptopp":"C","Mousse Chocolate":"C","Mousse Vanilla":"C","Mousse Strawberry":"C","Mousse Mango":"C","Mousse Tiramisu":"C","Instant Custard":"L","Krema":"C","Cocoa drink":"C","Colatta Drinking Chocolate":"C","Premix Mixing Colatta Dark Compound":"C","Premix Mixing Colatta Dark Glaze":"C","Premix Mixing SP White":"C"},"Krema":{"Donut Group":"C","Spongecake Vanilla":"C","Spongecake Chocolate":"C","Chiffon Chocolate":"C","Chiffon Cheese":"C","Chiffon Pandan":"C","Soft Cake Mix":"C","Muffin Vanilla":"C","Muffin Chocolate":"C","Brownies Brownies Kukus":"C","Brownies Brownies (Pouch)":"C","Black forest":"C","Pancake Mix":"C","Pancake Tanpa oil":"C","Pancake Chocolate":"C","Pancake Cheese":"C","Pancake Hagendaz":"C","Waffle Cone Cold Stone (Sari Ice Cream)":"C","Ice Cream Hard/Soft Vanilla":"C","Ice Cream Hard/Soft Cappuccino":"C","Ice Cream Hard/Soft Strawberry":"C","Ice Cream Hard/Soft Chocolate":"C","Pudding Neutral":"C","Pudding Cocopandan":"C","Pudding Strawberry":"C","Pudding Mango":"C","Pudding Chocolate":"C","Pudding White Chocolate":"C","Vla Sauce Regular":"C","Flan Tiramisu":"C","Flan Caramel":"C","Flan Chocolate":"C","Cream Caramel Flan":"C","Easy Glaze":"C"},"Cocoa drink":{"Whiptopp":"C","Mousse Chocolate":"C","Mousse Vanilla":"C","Mousse Strawberry":"C","Mousse Mango":"C","Mousse Tiramisu":"C","Instant Custard":"C","Krema":"C","Colatta Drinking Chocolate":"C","Premix Mixing Colatta Dark Compound":"C","Premix Mixing Colatta Dark Glaze":"C","Premix Mixing SP White":"C"},"Colatta Drinking Chocolate":{},"Premix Mixing Colatta Dark Compound":{"Ice Cream Hard/Soft Cappuccino":"C","Flan Tiramisu":"C","Flan Chocolate":"C","Mousse Chocolate":"C","Mousse Tiramisu":"C"},"Premix Mixing Colatta Dark Glaze":{"Ice Cream Hard/Soft Cappuccino":"C","Flan Tiramisu":"C","Flan Chocolate":"C","Mousse Chocolate":"C","Mousse Tiramisu":"C"},"Premix Mixing SP White":{"Self Raising":"C","Maizena":"C","Emulplex":"C","Cocoa drink":"C","Colatta Drinking Chocolate":"C"},"Revisi":{},"Spongecake Vanilla":{},"Spongecake Chocolate":{},"Chiffon Chocolate":{},"Chiffon Cheese":{},"Chiffon Pandan":{},"Soft Cake Mix":{},"Muffin Chocolate":{},"Brownies Kukus":{},"Brownies (Pouch)":{},"Black forest":{},"Waffle Cone Cold Stone":{},"Ice Cream Neutral":{},"Ice cream vanilla":{},"Ice cream cappucino":{},"Ice cream strawberry":{},"Ice cream chocolate":{},"Vla Sauce Reguler":{}};
+  const MATRIX_STORAGE_KEY = `${DB_PREFIX}_matrix_cleaning_v1`;
+  let matrixData = MATRIX_DEFAULT;
+  let matrixUploadedAt = "";
+  let matrixFileName = "";
+  function matrixNorm(v) { return String(v || "").replace(/\s+/g, " ").trim().toLowerCase(); }
+  function matrixLabel(v) { return String(v || "").replace(/\s+/g, " ").trim(); }
+  function matrixToast(message) {
+    const el = document.getElementById("matrixHistory");
+    if (!el) return;
+    el.textContent = `${new Date().toLocaleString("id-ID")} — ${message}`;
+    el.style.display = "block";
+    clearTimeout(window.__matrixToastTimer);
+    window.__matrixToastTimer = setTimeout(() => { el.textContent = ""; }, 60000);
+  }
+  function matrixProducts() {
+    const set = new Map();
+    Object.keys(matrixData || {}).forEach(k => set.set(matrixNorm(k), k));
+    Object.values(matrixData || {}).forEach(row => Object.keys(row || {}).forEach(k => set.set(matrixNorm(k), k)));
+    return [...set.values()].sort((a,b) => a.localeCompare(b, "id"));
+  }
+  function matrixPopulate() {
+    const prev = document.getElementById("matrixPrevious");
+    const next = document.getElementById("matrixNext");
+    if (!prev || !next) return;
+    const products = matrixProducts();
+    [prev,next].forEach(sel => {
+      const old = sel.value;
+      sel.innerHTML = '<option value="">-- Pilih produk --</option>';
+      products.forEach(p => { const o=document.createElement("option"); o.value=p; o.textContent=p; sel.appendChild(o); });
+      if (products.includes(old)) sel.value=old;
+    });
+    document.getElementById("matrixUploadedAt").textContent = matrixUploadedAt
+      ? `Upload terakhir: ${new Date(matrixUploadedAt).toLocaleString("id-ID")}${matrixFileName ? ` · File: ${matrixFileName}` : ""}${useFirebase ? " · Sinkron Firestore" : " · Mode lokal"}`
+      : `Menggunakan master data bawaan.${useFirebase ? " · Firestore aktif" : " · Mode lokal"}`;
+  }
+  function matrixParseSheet(ws) {
+    const range = XLSX.utils.decode_range(ws['!ref'] || "A1:A1");
+    const get = (r,c) => {
+      const addr = XLSX.utils.encode_cell({r,c});
+      let cell = ws[addr];
+      if (cell && cell.v != null) return matrixLabel(cell.v);
+      for (const m of (ws['!merges'] || [])) {
+        if (r>=m.s.r && r<=m.e.r && c>=m.s.c && c<=m.e.c) {
+          const root=ws[XLSX.utils.encode_cell(m.s)];
+          return root && root.v != null ? matrixLabel(root.v) : "";
+        }
+      }
+      return "";
+    };
+    const join=(...a)=>{ const z=[]; a.map(matrixLabel).filter(Boolean).forEach(x=>{if(!z.includes(x))z.push(x)}); return z.join(" "); };
+    const headers=[];
+    for(let c=2;c<=range.e.c;c++) { const h=join(get(2,c),get(3,c)); if(h) headers.push([c,h]); }
+    const result={};
+    for(let r=4;r<=range.e.r;r++) {
+      const p=join(get(r,0),get(r,1)); if(!p) continue;
+      if(!result[p]) result[p]={};
+      headers.forEach(([c,h])=>{ const v=matrixLabel(get(r,c)).toUpperCase(); if(v==="C"||v==="L") result[p][h]=v; });
+    }
+    if(!Object.keys(result).length) throw new Error("Format matrix tidak terbaca. Pastikan file berisi sheet matriks dengan judul produk di baris atas dan produk sebelumnya di kolom kiri.");
+    return result;
+  }
+  function matrixFind(previous, next) {
+    const pn=matrixNorm(previous), nn=matrixNorm(next);
+    const p=Object.keys(matrixData).find(k=>matrixNorm(k)===pn);
+    if(!p) return null;
+    const n=Object.keys(matrixData[p]||{}).find(k=>matrixNorm(k)===nn);
+    return n ? matrixData[p][n] : null;
+  }
+  document.getElementById("matrixReset")?.addEventListener("click", () => {
+    document.getElementById("matrixPrevious").value="";
+    document.getElementById("matrixNext").value="";
+    document.getElementById("matrixDecision").textContent="Pilihan produk telah direset.";
+    document.getElementById("matrixDecision").className="notice";
+    matrixToast("Pilihan produk direset.");
+  });
+  document.getElementById("matrixCheck")?.addEventListener("click", () => {
+    const p=document.getElementById("matrixPrevious").value, n=document.getElementById("matrixNext").value;
+    const out=document.getElementById("matrixDecision");
+    if(!p||!n) { out.textContent="Pilih produk sebelumnya dan produk berikutnya terlebih dahulu."; out.className="notice"; return; }
+    const v=matrixFind(p,n);
+    if(v==="C") { out.textContent=`WAJIB CLEANING — ${p} → ${n} (sesuai simbol C pada master matrix).`; out.className="notice"; }
+    else if(v==="L") { out.textContent=`LANJUT TANPA CLEANING — ${p} → ${n} (sesuai simbol L pada master matrix).`; out.className="notice ok"; }
+    else { out.textContent=`Data kombinasi "${p}" → "${n}" tidak ditemukan pada master matrix. Mohon cek nama produk atau revisi master data.`; out.className="notice"; }
+    matrixToast(`Hasil cek: ${p} → ${n}: ${v==="C"?"Wajib cleaning":v==="L"?"Lanjut tanpa cleaning":"Data tidak ditemukan"}.`);
+  });
+  document.getElementById("matrixUpload")?.addEventListener("click", async () => {
+    const file=document.getElementById("matrixFile").files[0];
+    if(!file) { toast("Pilih file Excel matrix terlebih dahulu."); return; }
+    const yes=await confirmYesNo(`Upload dan mengganti master Matrix Cleaning dengan file "${file.name}"?`, "Konfirmasi Upload Matrix");
+    if(!yes) { matrixToast("Upload dibatalkan."); return; }
+    try {
+      const data=await file.arrayBuffer();
+      const book=XLSX.read(data,{type:"array"});
+      const preferred=book.SheetNames.find(n=>matrixNorm(n).includes("matriks cuci revisi produksi"))
+        || book.SheetNames.find(n=>matrixNorm(n).includes("matriks cuci produksi"))
+        || book.SheetNames.find(n=>matrixNorm(n).includes("matriks cuci"));
+      if(!preferred) throw new Error("Sheet matriks cuci tidak ditemukan di file Excel.");
+      const parsed=matrixParseSheet(book.Sheets[preferred]);
+      const nextUploadedAt=new Date().toISOString();
+      const masterDoc={id:"master",data:parsed,uploadedAt:nextUploadedAt,fileName:file.name,updatedAtClient:nextUploadedAt};
+      if (useFirebase && db && fs) {
+        await fs.setDoc(fs.doc(db,COL.matrix_cleaning,"master"), {...masterDoc,uploadedAtServer:fs.serverTimestamp()});
+      } else {
+        localStorage.setItem(MATRIX_STORAGE_KEY, JSON.stringify({data:parsed,uploadedAt:nextUploadedAt,fileName:file.name}));
+      }
+      matrixData=parsed; matrixUploadedAt=nextUploadedAt; matrixFileName=file.name;
+      matrixPopulate(); document.getElementById("matrixFile").value="";
+      matrixToast(`Master matrix berhasil diupload: ${file.name}.`);
+      toast("Master Matrix Cleaning berhasil diperbarui.");
+    } catch(err) { toast("Upload gagal: "+err.message); }
+  });
+  document.getElementById("matrixDelete")?.addEventListener("click", async () => {
+    const yes=await confirmYesNo("Hapus master matrix yang diupload dan kembalikan ke data acuan bawaan?", "Konfirmasi Hapus Matrix");
+    if(!yes) { matrixToast("Hapus data dibatalkan."); return; }
+    try {
+      if (useFirebase && db && fs) {
+        await fs.deleteDoc(fs.doc(db,COL.matrix_cleaning,"master"));
+      } else {
+        localStorage.removeItem(MATRIX_STORAGE_KEY);
+      }
+      matrixData=MATRIX_DEFAULT; matrixUploadedAt=""; matrixFileName="";
+      matrixPopulate();
+    } catch(err) {
+      toast("Gagal menghapus Matrix dari Firestore: "+err.message);
+      matrixToast("Penghapusan gagal; master matrix tetap dipertahankan.");
+      return;
+    }
+    document.getElementById("matrixDecision").textContent="Master matrix bawaan telah dipulihkan.";
+    matrixToast("Master matrix upload dihapus; data acuan bawaan aktif kembali.");
+    toast("Data matrix upload berhasil dihapus.");
+  });
+  try {
+    const saved=JSON.parse(localStorage.getItem(MATRIX_STORAGE_KEY)||"null");
+    if(saved && saved.data && Object.keys(saved.data).length) { matrixData=saved.data; matrixUploadedAt=saved.uploadedAt||""; matrixFileName=saved.fileName||""; }
+  } catch(e) { console.warn("Matrix cache tidak dapat dibaca",e); }
+  matrixPopulate();
 
   initFirebase();
 </script>
