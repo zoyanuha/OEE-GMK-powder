@@ -313,12 +313,19 @@
       transition: border-color 0.2s, background 0.2s;
       margin: 0;
     }
+    .toggle-card.is-on,
     .toggle-card:has(input:checked) {
-      border-color: var(--accent);
-      background: rgba(56, 189, 248, 0.12);
+      border-color: var(--grp-border);
+      background: var(--grp-bg);
     }
-    [data-theme="light"] .toggle-card:has(input:checked) {
-      background: rgba(2, 132, 199, 0.1);
+    .toggle-card.is-on .toggle-label-text,
+    .toggle-card:has(input:checked) .toggle-label-text {
+      color: var(--grp-text);
+    }
+    .toggle-card.is-on .toggle-switch input:checked + .toggle-slider,
+    .toggle-card:has(input:checked) .toggle-switch input:checked + .toggle-slider {
+      background: var(--grp-border);
+      border-color: var(--grp-text);
     }
     .toggle-label-text {
       font-size: 0.96rem;
@@ -1772,9 +1779,17 @@
 
   const hsPaksaEl = document.getElementById("hsPaksa");
   const hsLanjutEl = document.getElementById("hsLanjutShift");
+  const syncToggleCards = () => {
+    [hsPaksaEl, hsLanjutEl].forEach(inp => {
+      if (!inp) return;
+      const card = inp.closest(".toggle-card");
+      if (card) card.classList.toggle("is-on", inp.checked);
+    });
+  };
   if (hsPaksaEl && hsLanjutEl) {
-    hsPaksaEl.addEventListener("change", () => { if (hsPaksaEl.checked) hsLanjutEl.checked = false; });
-    hsLanjutEl.addEventListener("change", () => { if (hsLanjutEl.checked) hsPaksaEl.checked = false; });
+    hsPaksaEl.addEventListener("change", () => { if (hsPaksaEl.checked) hsLanjutEl.checked = false; syncToggleCards(); });
+    hsLanjutEl.addEventListener("change", () => { if (hsLanjutEl.checked) hsPaksaEl.checked = false; syncToggleCards(); });
+    syncToggleCards();
   }
   document.getElementById("jptFilterTgl").addEventListener("change", renderJpt);
   document.getElementById("jptFilterMesin").addEventListener("change", renderJpt);
