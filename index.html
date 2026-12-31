@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Aplikasi OEE — GMK Powder</title>
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
   <style>
         :root, [data-theme="dark"] {
@@ -502,6 +503,39 @@
 
   <!-- TAB: DOWNTIME -->
   <section id="tab-downtime" class="tab-panel hidden">
+    <div class="card">
+      <h2>Filter & Export Riwayat Downtime</h2>
+      <div class="grid-4">
+        <div>
+          <label>Dari Tanggal</label>
+          <input type="date" id="dtFilterDari" />
+        </div>
+        <div>
+          <label>Sampai Tanggal</label>
+          <input type="date" id="dtFilterSampai" />
+        </div>
+        <div>
+          <label>Filter Mesin</label>
+          <select id="dtFilterMesin">
+            <option value="">Semua mesin</option>
+          </select>
+        </div>
+        <div>
+          <label>Filter Kategori</label>
+          <select id="dtFilterKategori">
+            <option value="">Semua kategori</option>
+          </select>
+        </div>
+      </div>
+      <div class="row-actions" style="margin-top:12px;">
+        <button class="btn btn-secondary btn-sm" id="btnDtResetFilter" type="button">↻ Reset Filter</button>
+        <button class="btn btn-sm" id="btnExportDtXlsx" type="button">📥 Export Excel Downtime (.xlsx)</button>
+        <span id="dtSummaryText" style="font-size:0.84rem;color:var(--muted);"></span>
+      </div>
+    </div>
+
+    <div class="kpi-grid" id="dtKpi"></div>
+
     <div class="card">
       <h2>Daftar Downtime</h2>
       <div class="table-wrap"><table id="dtTable"><thead><tr>
@@ -1408,12 +1442,62 @@
     }).join("") || `<tr><td colspan="13" style="text-align:center;color:var(--muted);">Belum ada batch.</td></tr>`;
   }
 
+  function getFilteredDowntimes() {
+    const dari = document.getElementById("dtFilterDari")?.value || "";
+    const sampai = document.getElementById("dtFilterSampai")?.value || "";
+    const fMesin = document.getElementById("dtFilterMesin")?.value || "";
+    const fKat = document.getElementById("dtFilterKategori")?.value || "";
+
+    return state.downtimes
+      .map(d => {
+        const b = state.batches.find(x => x.id === d.batch_id) || {};
+        return { ...d, _batch: b, _mesin: b.mesin || "-", _no_por: b.no_por || "-", _no_batch: b.no_batch || "-", _produk: b.produk || "-" };
+      })
+      .filter(d => {
+        const tgl = String(d.tanggal || "").slice(0, 10);
+        if (dari && tgl < dari) return false;
+        if (sampai && tgl > sampai) return false;
+        if (fMesin && d._mesin !== fMesin) return false;
+        if (fKat && d.kategori !== fKat) return false;
+        return true;
+      })
+      .sort((a, b) => `${b.tanggal || ""}|${b.shift || ""}`.localeCompare(`${a.tanggal || ""}|${a.shift || ""}`));
+  }
+
   function renderDowntime() {
+    const selMesin = document.getElementById("dtFilterMesin");
+    const selKat = document.getElementById("dtFilterKategori");
+    if (selMesin && selMesin.options.length <= 1) {
+      selMesin.innerHTML = `<option value="">Semua mesin</option>` + MESIN.map(m => `<option value="${m}">${m}</option>`).join("");
+    }
+    if (selKat && selKat.options.length <= 1) {
+      selKat.innerHTML = `<option value="">Semua kategori</option>` + KATEGORI.map(k => `<option value="${k}">${k}</option>`).join("");
+    }
+
+    const rows = getFilteredDowntimes();
+    const totalMenit = rows.reduce((s, d) => s + Number(d.durasi || 0), 0);
+    const totalJam = (totalMenit / 60).toFixed(2);
+    const katCount = {};
+    rows.forEach(d => { katCount[d.kategori] = (katCount[d.kategori] || 0) + Number(d.durasi || 0); });
+    const topKat = Object.entries(katCount).sort((a, b) => b[1] - a[1])[0];
+
+    const kpiEl = document.getElementById("dtKpi");
+    if (kpiEl) {
+      kpiEl.innerHTML = [
+        ["Total Kejadian", rows.length],
+        ["Total Durasi (mnt)", totalMenit.toLocaleString("id-ID")],
+        ["Total Durasi (jam)", totalJam],
+        ["Kategori Terbesar", topKat ? `${topKat[0]} (${topKat[1]} mnt)` : "-"]
+      ].map(([l, v]) => `<div class="kpi"><div class="lbl">${l}</div><div class="val" style="font-size:${String(v).length > 12 ? "1rem" : "1.35rem"}">${v}</div></div>`).join("");
+    }
+
+    const sumEl = document.getElementById("dtSummaryText");
+    if (sumEl) sumEl.textContent = `Menampilkan ${rows.length} data (${totalMenit} menit)`;
+
     const tbody = document.querySelector("#dtTable tbody");
-    tbody.innerHTML = state.downtimes.map(d => {
-      const b = state.batches.find(x => x.id === d.batch_id) || {};
-      return `<tr><td>${b.no_por||"-"}</td><td>${b.no_batch||"-"}</td><td>${b.mesin||"-"}</td><td>${fmtDateId(d.tanggal)}</td><td>${d.shift||"-"}</td><td>${d.kategori}</td><td class="right">${d.durasi}</td><td>${d.ket||"-"}</td></tr>`;
-    }).join("") || `<tr><td colspan="8" style="text-align:center;color:var(--muted);">Belum ada downtime.</td></tr>`;
+    tbody.innerHTML = rows.map(d => {
+      return `<tr><td>${d._no_por}</td><td>${d._no_batch}</td><td>${d._mesin}</td><td>${fmtDateId(d.tanggal)}</td><td>${d.shift || "-"}</td><td>${d.kategori}</td><td class="right">${d.durasi}</td><td>${d.ket || "-"}</td></tr>`;
+    }).join("") || `<tr><td colspan="8" style="text-align:center;color:var(--muted);">Tidak ada data downtime sesuai filter.</td></tr>`;
   }
 
   function renderOee() {
@@ -1533,13 +1617,10 @@
       document.getElementById(`tab-${btn.dataset.tab}`).classList.remove("hidden");
     });
   });
-  // Default tab: instalasi baru membuka Matrix; instalasi yang sudah memiliki
-  // data OEE lokal tetap membuka JPT seperti kebiasaan sebelumnya.
   const hasExistingOeeData = Boolean(localStorage.getItem(`${DB_PREFIX}_local_state`));
   const initialTab = hasExistingOeeData ? "jpt" : "matrix";
   document.querySelector(`.tab-btn[data-tab="${initialTab}"]`)?.click();
 
-  // Auto-fill data batch dan produk dari JPT berdasarkan No BOR.
   document.getElementById("inNoPor").addEventListener("change", () => isiBatchDariNoBor(true));
   document.getElementById("inNoPor").addEventListener("keydown", e => {
     if (e.key === "Enter") { e.preventDefault(); isiBatchDariNoBor(true); }
@@ -1739,7 +1820,6 @@
         const c5 = vals[5] ?? "";
         const c6 = String(vals[6] ?? "").replace(/\u00a0/g, " ").trim();
 
-        // Deteksi kolom dengan pickField terlebih dahulu (anti-geser walaupun kolom Hari/Tanggal dihapus)
         const pHari = String(pickField(r, ["Hari/Tanggal", "Hari / Tanggal", "Tanggal"])).trim();
         const pPor = String(pickField(r, ["No BOR", "BOR", "No Por", "No POR", "POR"])).trim();
         const pProd = String(pickField(r, ["Product Description", "Product", "Produk", "Nama Produk"])).trim();
@@ -1747,7 +1827,6 @@
         const pQty = pickField(r, ["Jumlah (Kg)", "Jumlah Kg", "Qty"]);
         const pWaktu = pickField(r, ["Waktu", "Jam"]);
 
-        // Fallback posisi: jika c0 kosong/bukan tanggal & c2 seperti nomor batch (mulai angka panjang) -> format geser (A=POR, B=Produk, C=Batch)
         const shifted = !pHari && (/^\d{6,}/.test(c2) || (c1 && /[a-zA-Z]{3,}/.test(c1) && /^\d/.test(c2)));
         const hariRaw = pHari || (shifted ? "" : c0);
         const porRaw = pPor || (shifted ? c0 : c1);
@@ -1782,7 +1861,6 @@
           continue;
         }
 
-        // Baris pemisah tanggal / grup produk
         if (!bnRaw && !qtyRaw) {
           const mTgl = combinedText.match(/((?:senin|selasa|rabu|kamis|jumat|sabtu|minggu),\s*\d{1,2}\s+\w+\s+\d{4})/i);
           if (mTgl) curHariTgl = mTgl[1];
@@ -1930,7 +2008,7 @@
     }
   }); }
 
-    // Export Excel Format Template OEE SPV (20 kolom)
+  // Export Excel Format Template OEE SPV (20 kolom)
   document.getElementById("btnExportXlsx").addEventListener("click", () => {
     const tgl = document.getElementById("expTgl").value;
     const sh = Number(document.getElementById("expShift").value);
@@ -2032,6 +2110,211 @@
   guardActionButton("btnSimpanStd", "Simpan standar output mesin & produk ini?", "Konfirmasi Simpan Standar");
   guardActionButton("btnExportXlsx", "Unduh file Excel template OEE SPV (.xlsx)?", "Konfirmasi Ekspor Excel");
 
+  // Filter Riwayat Downtime
+  ["dtFilterDari", "dtFilterSampai", "dtFilterMesin", "dtFilterKategori"].forEach(id => {
+    document.getElementById(id)?.addEventListener("change", renderDowntime);
+  });
+  document.getElementById("btnDtResetFilter")?.addEventListener("click", () => {
+    document.getElementById("dtFilterDari").value = "";
+    document.getElementById("dtFilterSampai").value = "";
+    document.getElementById("dtFilterMesin").value = "";
+    document.getElementById("dtFilterKategori").value = "";
+    renderDowntime();
+  });
+
+  // Export Excel Riwayat Downtime dengan tampilan profesional (ExcelJS)
+  document.getElementById("btnExportDtXlsx")?.addEventListener("click", async () => {
+    const rows = getFilteredDowntimes();
+    if (!rows.length) {
+      toast("Tidak ada data downtime untuk diekspor.");
+      return;
+    }
+
+    const dari = document.getElementById("dtFilterDari").value;
+    const sampai = document.getElementById("dtFilterSampai").value;
+    const fMesin = document.getElementById("dtFilterMesin").value || "Semua Mesin";
+    const fKat = document.getElementById("dtFilterKategori").value || "Semua Kategori";
+    const periodeText = (dari || sampai)
+      ? `${dari ? fmtDateId(dari) : "Awal"} s/d ${sampai ? fmtDateId(sampai) : "Sekarang"}`
+      : "Semua Tanggal";
+
+    const wb = new ExcelJS.Workbook();
+    wb.creator = "Aplikasi OEE GMK Powder";
+    wb.created = new Date();
+
+    // SHEET 1: DETAIL RIWAYAT DOWNTIME
+    const ws = wb.addWorksheet("Riwayat Downtime", {
+      views: [{ state: "frozen", ySplit: 6 }]
+    });
+
+    const thinBorder = {
+      top: { style: "thin", color: { argb: "FFCBD5E1" } },
+      left: { style: "thin", color: { argb: "FFCBD5E1" } },
+      bottom: { style: "thin", color: { argb: "FFCBD5E1" } },
+      right: { style: "thin", color: { argb: "FFCBD5E1" } }
+    };
+
+    ws.mergeCells("A1:I1");
+    const titleCell = ws.getCell("A1");
+    titleCell.value = "LAPORAN RIWAYAT DOWNTIME — GMK POWDER";
+    titleCell.font = { name: "Calibri", size: 16, bold: true, color: { argb: "FFFFFFFF" } };
+    titleCell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FF0F2942" } };
+    titleCell.alignment = { vertical: "middle", horizontal: "center" };
+    ws.getRow(1).height = 34;
+
+    ws.mergeCells("A2:I2");
+    const subCell = ws.getCell("A2");
+    subCell.value = `Periode: ${periodeText}   |   Mesin: ${fMesin}   |   Kategori: ${fKat}   |   Diekspor: ${new Date().toLocaleString("id-ID")}`;
+    subCell.font = { name: "Calibri", size: 10, italic: true, color: { argb: "FFE2E8F0" } };
+    subCell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FF0369A1" } };
+    subCell.alignment = { vertical: "middle", horizontal: "center" };
+    ws.getRow(2).height = 20;
+
+    const totalMenit = rows.reduce((s, d) => s + Number(d.durasi || 0), 0);
+    ws.getRow(3).height = 8;
+    ws.mergeCells("A4:C4");
+    ws.getCell("A4").value = `Total Kejadian: ${rows.length} kali`;
+    ws.mergeCells("D4:F4");
+    ws.getCell("D4").value = `Total Durasi: ${totalMenit.toLocaleString("id-ID")} menit`;
+    ws.mergeCells("G4:I4");
+    ws.getCell("G4").value = `Total Jam: ${(totalMenit / 60).toFixed(2)} jam`;
+    ["A4", "D4", "G4"].forEach(addr => {
+      const c = ws.getCell(addr);
+      c.font = { name: "Calibri", size: 11, bold: true, color: { argb: "FF0F172A" } };
+      c.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFE0F2FE" } };
+      c.alignment = { vertical: "middle", horizontal: "center" };
+      c.border = thinBorder;
+    });
+    ws.getRow(4).height = 24;
+    ws.getRow(5).height = 8;
+
+    const headers = ["No", "No BOR", "No Batch", "Mesin", "Tanggal", "Shift", "Kategori Downtime", "Durasi (mnt)", "Keterangan"];
+    const hRow = ws.getRow(6);
+    headers.forEach((h, i) => {
+      const cell = hRow.getCell(i + 1);
+      cell.value = h;
+      cell.font = { name: "Calibri", size: 11, bold: true, color: { argb: "FFFFFFFF" } };
+      cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FF1E3A5F" } };
+      cell.alignment = { vertical: "middle", horizontal: i === 7 ? "right" : (i === 0 || i === 4 || i === 5 ? "center" : "left") };
+      cell.border = thinBorder;
+    });
+    hRow.height = 26;
+
+    rows.forEach((d, idx) => {
+      const r = ws.addRow([
+        idx + 1,
+        d._no_por,
+        d._no_batch,
+        d._mesin,
+        fmtDateId(d.tanggal),
+        d.shift ? `Shift ${d.shift}` : "-",
+        d.kategori,
+        Number(d.durasi || 0),
+        d.ket || "-"
+      ]);
+      const isEven = idx % 2 === 1;
+      r.eachCell((cell, colNum) => {
+        cell.font = { name: "Calibri", size: 10, color: { argb: "FF0F172A" } };
+        cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: isEven ? "FFF1F5F9" : "FFFFFFFF" } };
+        cell.border = thinBorder;
+        cell.alignment = {
+          vertical: "middle",
+          horizontal: colNum === 8 ? "right" : (colNum === 1 || colNum === 5 || colNum === 6 ? "center" : "left"),
+          wrapText: colNum === 9
+        };
+        if (colNum === 8) cell.numFmt = "#,##0";
+      });
+      r.height = 20;
+    });
+
+    const tRow = ws.addRow(["", "", "", "", "", "", "TOTAL DOWNTIME", { formula: `SUM(H7:H${6 + rows.length})`, result: totalMenit }, `${(totalMenit / 60).toFixed(2)} jam`]);
+    tRow.eachCell((cell, colNum) => {
+      cell.font = { name: "Calibri", size: 11, bold: true, color: { argb: "FF0F2942" } };
+      cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFFEF08A" } };
+      cell.border = {
+        top: { style: "medium", color: { argb: "FF0F2942" } },
+        bottom: { style: "double", color: { argb: "FF0F2942" } },
+        left: thinBorder.left,
+        right: thinBorder.right
+      };
+      cell.alignment = { vertical: "middle", horizontal: colNum === 8 ? "right" : (colNum === 7 ? "right" : "left") };
+      if (colNum === 8) cell.numFmt = "#,##0";
+    });
+    tRow.height = 24;
+
+    ws.autoFilter = { from: "A6", to: "I6" };
+    ws.columns = [
+      { width: 6 }, { width: 16 }, { width: 16 }, { width: 18 },
+      { width: 13 }, { width: 10 }, { width: 24 }, { width: 14 }, { width: 34 }
+    ];
+
+    // SHEET 2: REKAP PER KATEGORI
+    const wsRekap = wb.addWorksheet("Rekap per Kategori");
+    wsRekap.mergeCells("A1:D1");
+    const rTitle = wsRekap.getCell("A1");
+    rTitle.value = "REKAPITULASI DOWNTIME PER KATEGORI";
+    rTitle.font = { name: "Calibri", size: 14, bold: true, color: { argb: "FFFFFFFF" } };
+    rTitle.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FF0F2942" } };
+    rTitle.alignment = { vertical: "middle", horizontal: "center" };
+    wsRekap.getRow(1).height = 30;
+
+    wsRekap.mergeCells("A2:D2");
+    const rSub = wsRekap.getCell("A2");
+    rSub.value = `Periode: ${periodeText}`;
+    rSub.font = { name: "Calibri", size: 10, italic: true, color: { argb: "FFE2E8F0" } };
+    rSub.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FF0369A1" } };
+    rSub.alignment = { vertical: "middle", horizontal: "center" };
+    wsRekap.getRow(2).height = 20;
+
+    wsRekap.getRow(3).height = 8;
+    const rhRow = wsRekap.getRow(4);
+    ["Kategori Downtime", "Jumlah Kejadian", "Total Durasi (mnt)", "Persentase"].forEach((h, i) => {
+      const c = rhRow.getCell(i + 1);
+      c.value = h;
+      c.font = { name: "Calibri", size: 11, bold: true, color: { argb: "FFFFFFFF" } };
+      c.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FF1E3A5F" } };
+      c.alignment = { vertical: "middle", horizontal: i === 0 ? "left" : "right" };
+      c.border = thinBorder;
+    });
+    rhRow.height = 24;
+
+    const katMap = {};
+    rows.forEach(d => {
+      if (!katMap[d.kategori]) katMap[d.kategori] = { count: 0, durasi: 0 };
+      katMap[d.kategori].count += 1;
+      katMap[d.kategori].durasi += Number(d.durasi || 0);
+    });
+    const katSorted = Object.entries(katMap).sort((a, b) => b[1].durasi - a[1].durasi);
+
+    katSorted.forEach(([kat, info], idx) => {
+      const r = wsRekap.addRow([kat, info.count, info.durasi, totalMenit > 0 ? info.durasi / totalMenit : 0]);
+      r.eachCell((cell, colNum) => {
+        cell.font = { name: "Calibri", size: 10, color: { argb: "FF0F172A" } };
+        cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: idx % 2 === 1 ? "FFF1F5F9" : "FFFFFFFF" } };
+        cell.border = thinBorder;
+        cell.alignment = { vertical: "middle", horizontal: colNum === 1 ? "left" : "right" };
+        if (colNum === 2 || colNum === 3) cell.numFmt = "#,##0";
+        if (colNum === 4) cell.numFmt = "0.0%";
+      });
+      r.height = 20;
+    });
+
+    wsRekap.columns = [{ width: 28 }, { width: 18 }, { width: 20 }, { width: 14 }];
+
+    const buffer = await wb.xlsx.writeBuffer();
+    const blob = new Blob([buffer], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    const suffix = (dari || sampai) ? `${dari || "awal"}_sd_${sampai || "skrg"}` : todayStr();
+    a.href = url;
+    a.download = `Riwayat_Downtime_GMK_${suffix}.xlsx`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+    toast(`Export berhasil: ${rows.length} baris downtime.`);
+  });
+
   initFirebase();
 
   // Riwayat upload JPT (tersimpan pada browser/perangkat ini)
@@ -2045,7 +2328,7 @@
   renderJptUploadHistory();
 
   // ================= MATRIX CUCI PRODUK =================
-  const escapeHtml = value => String(value ?? "").replace(/[&<>"']/g, ch => ({"&":"&amp;","<":"&lt;",">":"&gt;","": "&quot;", "'":"&#39;"}[ch]));
+  const escapeHtml = value => String(value ?? "").replace(/[&<>"']/g, ch => ({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;", "'":"&#39;"}[ch]));
   const MATRIX_STORE_KEY = `${DB_PREFIX}_matrix_data_v1`;
   const MATRIX_HISTORY_KEY = `${DB_PREFIX}_matrix_history_v1`;
   let matrixData = null;
@@ -2077,7 +2360,6 @@
   }
   function updateMatrixResult(){
     const a=document.getElementById("matrixPrev").value, b=document.getElementById("matrixNext").value, el=document.getElementById("matrixResult");
-    // Bersihkan style inline hasil sebelumnya agar warna tidak terbawa saat pilihan berubah.
     el.style.removeProperty("background"); el.style.removeProperty("border-color"); el.style.removeProperty("border"); el.style.removeProperty("color");
     if(a===""||b===""){el.className="notice";el.textContent="Pilih kedua produk untuk melihat hasil matrix.";return;}
     const code=matrixData?.values?.[Number(a)]?.[Number(b)] || "";
@@ -2098,7 +2380,6 @@
       const ws=wb.Sheets[sheetName];
       if(!ws) throw new Error(`Sheet "${sheetName}" tidak ditemukan. Pastikan nama sheet sesuai.`);
       const rows=XLSX.utils.sheet_to_json(ws,{header:1,raw:false,defval:""});
-      // Baris 13-14 adalah header produk tujuan; kolom A-B adalah produk asal.
       const headers=[]; let group="";
       for(let c=2;c<(rows[12]||[]).length;c++){
         if(String(rows[12][c]||"").trim()) group=String(rows[12][c]).trim();
@@ -2109,18 +2390,15 @@
       for(let r=14;r<rows.length;r++){
         const groupCell=String(rows[r]?.[0]||"").trim(); if(groupCell) sourceGroup=groupCell;
         const group=sourceGroup, sub=String(rows[r]?.[1]||"").trim();
-        // Hentikan pembacaan saat memasuki bagian catatan/simbol/keterangan di bawah daftar produk.
         const rowMarker=matrixNorm([groupCell,sub].join(" "));
         if(/\b(catatan|simbol|keterangan|warna)\b/.test(rowMarker) || rowMarker.includes("menunggu hasil trial")) break;
         const name=[group,sub].filter(Boolean).join(" ").replace(/\s+/g," ").trim();
         if(!name) continue;
         products.push(name);
-        // Tampilkan nama produk lengkap (group + sub-group), bukan inisial atau sub-group saja.
         productLabels.push(name);
         values.push(headers.map((_,j)=>String(rows[r]?.[j+2]||"").trim().toUpperCase()));
       }
       if(!products.length||!headers.length) throw new Error("Data produk pada sheet matrix tidak terbaca.");
-      // Hanya produk yang mempunyai pasangan label sumber/tujuan yang cocok yang ditampilkan.
       const destIndex=new Map(); headers.forEach((h,i)=>{if(h&&!destIndex.has(matrixNorm(h)))destIndex.set(matrixNorm(h),i);});
       const normalizedProducts=products.map(matrixNorm);
       const aligned=products.map((_,i)=>normalizedProducts.map(n=>{const j=destIndex.get(n);return j===undefined?"":values[i][j]||"";}));
