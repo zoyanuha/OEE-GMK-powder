@@ -301,38 +301,6 @@
     </div>
   </div>
 
-  <div class="session-bar">
-    <div>
-      <label>Tanggal Shift</label>
-      <input type="date" id="sesiTanggal" />
-    </div>
-    <div>
-      <label>Shift</label>
-      <select id="sesiShift">
-        <option value="1">Shift 1 (06-14)</option>
-        <option value="2">Shift 2 (14-22)</option>
-        <option value="3">Shift 3 (22-06)</option>
-      </select>
-    </div>
-    <div>
-      <label>Foreman</label>
-      <select id="sesiForeman">
-        <option value="">-- Pilih Foreman --</option>
-        <option value="A.Sobari">A.Sobari</option>
-        <option value="Taryono Hamdan">Taryono Hamdan</option>
-        <option value="A.Musnandar">A.Musnandar</option>
-        <option value="Arif">Arif</option>
-      </select>
-    </div>
-    <div>
-      <label>Peran Sementara (Uji Coba)</label>
-      <select id="sesiRole">
-        <option value="Foreman">Foreman</option>
-        <option value="SPV">SPV</option>
-      </select>
-    </div>
-  </div>
-
   <div id="configNotice" class="notice">
     <strong>Firebase Config masih placeholder.</strong> Buka file <code>index.html</code> dan isi objek <code>firebaseConfig</code> di bagian atas script agar data tersinkron real-time ke koleksi <code>OEE_GMK_powder_*</code>. Selama masih placeholder, aplikasi otomatis berjalan di mode lokal (<code>localStorage</code>).
   </div>
@@ -447,6 +415,37 @@
 
   <!-- TAB: INPUT BATCH -->
   <section id="tab-input" class="tab-panel hidden">
+  <div class="session-bar">
+    <div>
+      <label>Tanggal Shift</label>
+      <input type="date" id="sesiTanggal" />
+    </div>
+    <div>
+      <label>Shift</label>
+      <select id="sesiShift">
+        <option value="1">Shift 1 (06-14)</option>
+        <option value="2">Shift 2 (14-22)</option>
+        <option value="3">Shift 3 (22-06)</option>
+      </select>
+    </div>
+    <div>
+      <label>Foreman</label>
+      <select id="sesiForeman">
+        <option value="">-- Pilih Foreman --</option>
+        <option value="A.Sobari">A.Sobari</option>
+        <option value="Taryono Hamdan">Taryono Hamdan</option>
+        <option value="A.Musnandar">A.Musnandar</option>
+        <option value="Arif">Arif</option>
+      </select>
+    </div>
+    <div>
+      <label>Peran Sementara (Uji Coba)</label>
+      <select id="sesiRole">
+        <option value="Foreman">Foreman</option>
+        <option value="SPV">SPV</option>
+      </select>
+    </div>
+  </div>
     <div class="card">
       <h2>1. Mulai Batch</h2>
       <div class="grid-4">
