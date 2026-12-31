@@ -380,7 +380,6 @@
         <div>
           <label>File Excel JPT (.xlsx / .xlsb / .xlsm)</label>
           <input type="file" id="jptFile" accept=".xlsx,.xlsb,.xlsm,.xls" />
-          <button type="button" class="btn" id="btnUploadJpt" style="margin-top:8px">⬆ Upload JPT</button>
         </div>
         <div>
           <label>Tanggal JPT</label>
@@ -2011,7 +2010,6 @@
     const el=document.getElementById("jptUploadHistory"); if(!el)return;
     el.innerHTML=jptUploadHistory.length ? jptUploadHistory.slice().reverse().map(h=>`<tr><td>${escapeHtml(h.date)}</td><td>${escapeHtml(h.file)}</td><td>${h.count}</td><td>${escapeHtml(h.by)}</td></tr>`).join("") : '<tr><td colspan="4">Belum ada riwayat upload.</td></tr>';
   }
-  document.getElementById("btnUploadJpt")?.addEventListener("click",()=>document.getElementById("jptFile").click());
   renderJptUploadHistory();
 
   // ================= MATRIX CUCI PRODUK =================
