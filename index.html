@@ -239,7 +239,7 @@
       border: 1px solid rgba(245,158,11,0.35);
       color: #fde68a;
     }
-    .notice.ok { background: rgba(34,197,94,0.12); border-color: rgba(34,197,94,0.35); color: #bbf7d0; }
+    .notice.ok { background: #14532d !important; border: 2px solid #22c55e !important; color: #ffffff !important; }
     .row-actions { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
     #toast {
       position: fixed;
@@ -352,8 +352,8 @@
       <h2>🧼 Pemeriksaan Matrix Perpindahan Produk</h2>
       <p style="color:var(--muted);margin-top:-4px">Pilih produk sebelumnya dan produk yang akan diproses. Hasil mengikuti sheet <b>Matriks Cuci Produksi</b> dari file Excel yang diunggah.</p>
       <div class="grid-2">
-        <div><label>Produk sebelumnya</label><select id="matrixPrev"><option value="">-- Pilih produk sebelumnya --</option></select></div>
-        <div><label>Produk yang akan diloading</label><select id="matrixNext"><option value="">-- Pilih produk berikutnya --</option></select></div>
+        <div><label>Produk sebelumnya</label><input type="search" id="matrixPrevSearch" placeholder="Ketik inisial / nama produk..." autocomplete="off" /><select id="matrixPrev" style="margin-top:6px"><option value="">-- Pilih produk sebelumnya --</option></select></div>
+        <div><label>Produk yang akan diloading</label><input type="search" id="matrixNextSearch" placeholder="Ketik inisial / nama produk..." autocomplete="off" /><select id="matrixNext" style="margin-top:6px"><option value="">-- Pilih produk berikutnya --</option></select></div>
       </div>
       <div id="matrixResult" class="notice" style="margin-top:14px;font-size:1.2rem;font-weight:800;text-align:center">Pilih kedua produk untuk melihat hasil matrix.</div>
       <div class="row-actions"><button class="btn btn-secondary" id="btnMatrixReset">↻ Reset / Ganti Produk</button></div>
@@ -2024,9 +2024,15 @@
   function renderMatrix(){
     const prev=document.getElementById("matrixPrev"), next=document.getElementById("matrixNext");
     const keepP=prev.value, keepN=next.value;
-    const names=matrixData?.products || [];
-    const opts='<option value="">-- Pilih produk --</option>'+names.map((x,i)=>`<option value="${i}">${escapeHtml(x)}</option>`).join("");
-    prev.innerHTML=opts; next.innerHTML=opts; prev.value=keepP; next.value=keepN;
+    const names=matrixData?.productLabels || matrixData?.products || [];
+    function fillProductSelect(select, search, keepValue, label){
+      const q=matrixNorm(search.value);
+      const filtered=names.map((name,index)=>({name,index})).filter(x=>!q || matrixNorm(x.name).includes(q));
+      select.innerHTML='<option value="">'+(q ? `-- ${filtered.length} produk ditemukan --` : `-- Pilih ${label} --`)+'</option>'+filtered.map(x=>`<option value="${x.index}">${escapeHtml(x.name)}</option>`).join("");
+      if(keepValue && filtered.some(x=>String(x.index)===keepValue)) select.value=keepValue;
+    }
+    fillProductSelect(prev,document.getElementById("matrixPrevSearch"),keepP,"produk sebelumnya");
+    fillProductSelect(next,document.getElementById("matrixNextSearch"),keepN,"produk berikutnya");
     const info=document.getElementById("matrixInfo");
     info.textContent=matrixData ? `${matrixData.products.length} produk tersedia · Sumber: ${matrixData.fileName}` : "Belum ada data matrix yang dimuat.";
     const body=document.getElementById("matrixHistory");
@@ -2035,6 +2041,8 @@
   }
   function updateMatrixResult(){
     const a=document.getElementById("matrixPrev").value, b=document.getElementById("matrixNext").value, el=document.getElementById("matrixResult");
+    // Bersihkan style inline hasil sebelumnya agar warna tidak terbawa saat pilihan berubah.
+    el.style.removeProperty("background"); el.style.removeProperty("border-color"); el.style.removeProperty("border"); el.style.removeProperty("color");
     if(a===""||b===""){el.className="notice";el.textContent="Pilih kedua produk untuk melihat hasil matrix.";return;}
     const code=matrixData?.values?.[Number(a)]?.[Number(b)] || "";
     if(/^L/i.test(code)){el.className="notice ok";el.textContent="LANJUT PROSES";}
@@ -2042,7 +2050,9 @@
   }
   document.getElementById("matrixPrev").addEventListener("change",updateMatrixResult);
   document.getElementById("matrixNext").addEventListener("change",updateMatrixResult);
-  document.getElementById("btnMatrixReset").addEventListener("click",()=>{document.getElementById("matrixPrev").value="";document.getElementById("matrixNext").value="";updateMatrixResult();});
+  document.getElementById("matrixPrevSearch").addEventListener("input",()=>{const s=document.getElementById("matrixPrev");s.value="";renderMatrix();});
+  document.getElementById("matrixNextSearch").addEventListener("input",()=>{const s=document.getElementById("matrixNext");s.value="";renderMatrix();});
+  document.getElementById("btnMatrixReset").addEventListener("click",()=>{document.getElementById("matrixPrev").value="";document.getElementById("matrixNext").value="";document.getElementById("matrixPrevSearch").value="";document.getElementById("matrixNextSearch").value="";renderMatrix();});
   document.getElementById("matrixFile").addEventListener("change",async e=>{
     const file=e.target.files?.[0]; if(!file)return;
     try{
@@ -2059,13 +2069,15 @@
         const sub=String(rows[13]?.[c]||"").trim();
         headers.push([group,sub].filter(Boolean).join(" ").replace(/\s+/g," ").trim());
       }
-      const products=[], values=[]; let sourceGroup="";
+      const products=[], productLabels=[], values=[]; let sourceGroup="";
       for(let r=14;r<rows.length;r++){
         const groupCell=String(rows[r]?.[0]||"").trim(); if(groupCell) sourceGroup=groupCell;
         const group=sourceGroup, sub=String(rows[r]?.[1]||"").trim();
         const name=[group,sub].filter(Boolean).join(" ").replace(/\s+/g," ").trim();
         if(!name) continue;
         products.push(name);
+        // Tampilkan hanya nama produk (kolom B); kelompok/kategori tetap dipakai internal untuk pencocokan matrix.
+        productLabels.push(sub || group);
         values.push(headers.map((_,j)=>String(rows[r]?.[j+2]||"").trim().toUpperCase()));
       }
       if(!products.length||!headers.length) throw new Error("Data produk pada sheet matrix tidak terbaca.");
@@ -2074,7 +2086,7 @@
       const normalizedProducts=products.map(matrixNorm);
       const aligned=products.map((_,i)=>normalizedProducts.map(n=>{const j=destIndex.get(n);return j===undefined?"":values[i][j]||"";}));
       const cleanProducts=products;
-      matrixData={products:cleanProducts,values:aligned,fileName:file.name,uploadedAt:new Date().toISOString()};
+      matrixData={products:cleanProducts,productLabels,values:aligned,fileName:file.name,uploadedAt:new Date().toISOString()};
       localStorage.setItem(MATRIX_STORE_KEY,JSON.stringify(matrixData));
       matrixHistory.push({date:new Date().toLocaleString("id-ID"),file:file.name,count:cleanProducts.length,by:getUploaderName()||"Pengguna"});
       localStorage.setItem(MATRIX_HISTORY_KEY,JSON.stringify(matrixHistory));
