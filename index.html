@@ -417,7 +417,9 @@
       }
     }
 
-  </style>
+    .cuci-note { display:inline-block; margin-top:3px; font-size:0.92rem; line-height:1.45; font-weight:500; color:var(--text); white-space:normal; min-width:220px; }
+  #batchShiftTable td:nth-child(5) { min-width:260px; }
+</style>
 </head>
 <body>
 <div class="container">
@@ -1781,7 +1783,7 @@
     const tbody = document.querySelector("#batchShiftTable tbody");
     tbody.innerHTML = rows.map(({ b, m, st, valBadge }) => {
       const pill = st === "Ended" ? "pill-ok" : st === "Hold" ? "pill-err" : "pill-warn";
-      return `<tr><td>${fmtDateId(b.tanggal)}</td><td>${b.shift || "-"}</td><td>${b.no_por||"-"}</td><td>${b.no_batch||"-"}</td><td>${b.produk||"-"}${b.jenis_input==="cuci_mesin" ? `<br><small>${b.catatan_cuci||""}</small>` : ""}</td><td>${b.mesin}</td><td><span class="pill ${pill}">${st}</span></td><td>${valBadge}</td><td>${b.mulai||"-"}</td><td>${b.selesai||"-"}</td><td class="right">${Number(b.target||0)}</td><td class="right">${Number(b.total||0)}</td><td class="right">${Number(b.waste||0)}</td><td class="right">${m.dt}</td><td class="right">${m.OEE!==null?m.OEE.toFixed(1)+"%":"-"}</td><td>${b.foreman||"-"}</td></tr>`;
+      return `<tr><td>${fmtDateId(b.tanggal)}</td><td>${b.shift || "-"}</td><td>${b.no_por||"-"}</td><td>${b.jenis_input==="cuci_mesin" ? "-" : (b.no_batch||"-")}</td><td>${b.produk||"-"}${b.jenis_input==="cuci_mesin" ? `<br><span class="cuci-note">${b.catatan_cuci||""}</span>` : ""}</td><td>${b.mesin}</td><td><span class="pill ${pill}">${st}</span></td><td>${valBadge}</td><td>${b.mulai||"-"}</td><td>${b.selesai||"-"}</td><td class="right">${Number(b.target||0)}</td><td class="right">${Number(b.total||0)}</td><td class="right">${Number(b.waste||0)}</td><td class="right">${m.dt}</td><td class="right">${m.OEE!==null?m.OEE.toFixed(1)+"%":"-"}</td><td>${b.foreman||"-"}</td></tr>`;
     }).join("") || `<tr><td colspan="16" style="text-align:center;color:var(--muted);">Tidak ada batch sesuai filter.</td></tr>`;
   }
 
@@ -2044,7 +2046,7 @@
     document.getElementById("cardCuciMesin")?.classList.toggle("hidden", !cuci);
     document.getElementById("cardHasilShift")?.classList.toggle("hidden", cuci);
     document.getElementById("cardDowntimeInput")?.classList.toggle("hidden", cuci);
-    document.getElementById("btnSimpanHasil").textContent = cuci ? "Simpan Input Cuci Mesin" : "Simpan Hasil Shift";
+    document.getElementById("btnSimpanHasil").textContent = "Save";
   }
   document.getElementById("modeNoBor")?.addEventListener("change", setJenisInputForeman);
   document.getElementById("modeCuciMesin")?.addEventListener("change", setJenisInputForeman);
@@ -2074,7 +2076,7 @@
       }
       await putDoc("batches", {
         id: uid("cuci"), jenis_input: "cuci_mesin", tanggal, shift, foreman,
-        no_por: "-", no_batch: "CUCI MESIN", produk: "Cuci Mesin", mesin,
+        no_por: "-", no_batch: "-", produk: "Cuci Mesin", mesin,
         mulai, selesai, tgl_selesai: tanggal, shift_selesai: shift,
         cycle: 0, total: 0, waste: 0, waste_pm: 0, target: 0,
         hasil: "Cuci Mesin", status: "Cuci Mesin", status_hold: "",
@@ -2641,7 +2643,7 @@
     }, true);
   }
   guardActionButton("btnMulaiBatch", "Mulai batch baru sesuai data yang diisi?", "Konfirmasi Mulai Batch");
-  guardActionButton("btnSimpanHasil", "Simpan hasil shift batch ini?", "Konfirmasi Simpan Hasil");
+  guardActionButton("btnSimpanHasil", "Apakah Anda ingin menyimpan data ini?", "Konfirmasi Simpan Data");
   guardActionButton("btnSimpanDt", "Simpan data downtime batch ini?", "Konfirmasi Simpan Downtime");
   guardActionButton("btnSimpanStd", "Simpan standar output mesin & produk ini?", "Konfirmasi Simpan Standar");
   guardActionButton("btnExportXlsx", "Unduh file Excel template OEE SPV (.xlsx)?", "Konfirmasi Ekspor Excel");
