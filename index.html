@@ -2317,6 +2317,8 @@
 
   initFirebase();
 
+  const escapeHtml = value => String(value ?? "").replace(/[&<>"']/g, ch => ({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;", "'":"&#39;"}[ch]));
+
   // Riwayat upload JPT (tersimpan pada browser/perangkat ini)
   const JPT_HISTORY_KEY = `${DB_PREFIX}_jpt_upload_history_v1`;
   let jptUploadHistory = [];
@@ -2327,8 +2329,7 @@
   }
   renderJptUploadHistory();
 
-  // ================= MATRIX CUCI PRODUK =================
-  const escapeHtml = value => String(value ?? "").replace(/[&<>"']/g, ch => ({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;", "'":"&#39;"}[ch]));
+  // ================= MATRIX CUCI PRODUK ==================
   const MATRIX_STORE_KEY = `${DB_PREFIX}_matrix_data_v1`;
   const MATRIX_HISTORY_KEY = `${DB_PREFIX}_matrix_history_v1`;
   let matrixData = null;
