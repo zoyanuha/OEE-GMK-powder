@@ -480,8 +480,7 @@
 
     <div class="card">
       <h2>3. Input Downtime (Opsional)</h2>
-      <div class="grid-4">
-        <div><label>Batch</label><select id="dtBatch"></select></div>
+      <div class="grid-3">
         <div><label>Kategori</label><select id="dtKategori"></select></div>
         <div><label>Durasi (menit)</label><input type="number" id="dtDurasi" min="0" max="480" value="" placeholder="Kosongkan jika tidak ada" /></div>
         <div><label>Keterangan</label><input type="text" id="dtKet" placeholder="Detail kendala (opsional)" /></div>
@@ -539,7 +538,7 @@
     <div class="card">
       <h2>Daftar Downtime</h2>
       <div class="table-wrap"><table id="dtTable"><thead><tr>
-        <th>No BOR</th><th>No Batch</th><th>Mesin</th><th>Tanggal</th><th>Shift</th><th>Kategori</th><th class="right">Durasi (mnt)</th><th>Keterangan</th>
+        <th>No BOR</th><th>No Batch</th><th>Produk</th><th>Mesin</th><th>Tanggal</th><th>Shift</th><th>Kategori</th><th class="right">Durasi (mnt)</th><th>Keterangan</th>
       </tr></thead><tbody></tbody></table></div>
     </div>
   </section>
@@ -1457,7 +1456,7 @@
     return state.downtimes
       .map(d => {
         const b = state.batches.find(x => x.id === d.batch_id) || {};
-        return { ...d, _batch: b, _mesin: b.mesin || "-", _no_por: b.no_por || "-", _no_batch: b.no_batch || "-", _produk: b.produk || "-" };
+        return { ...d, _batch: b, _mesin: d.mesin || b.mesin || "-", _no_por: d.no_por || b.no_por || "-", _no_batch: d.no_batch || b.no_batch || "-", _produk: d.produk || b.produk || "-" };
       })
       .filter(d => {
         const tgl = String(d.tanggal || "").slice(0, 10);
@@ -1502,8 +1501,8 @@
 
     const tbody = document.querySelector("#dtTable tbody");
     tbody.innerHTML = rows.map(d => {
-      return `<tr><td>${d._no_por}</td><td>${d._no_batch}</td><td>${d._mesin}</td><td>${fmtDateId(d.tanggal)}</td><td>${d.shift || "-"}</td><td>${d.kategori}</td><td class="right">${d.durasi}</td><td>${d.ket || "-"}</td></tr>`;
-    }).join("") || `<tr><td colspan="8" style="text-align:center;color:var(--muted);">Tidak ada data downtime sesuai filter.</td></tr>`;
+      return `<tr><td>${d._no_por}</td><td>${d._no_batch}</td><td>${d._produk}</td><td>${d._mesin}</td><td>${fmtDateId(d.tanggal)}</td><td>${d.shift || "-"}</td><td>${d.kategori}</td><td class="right">${d.durasi}</td><td>${d.ket || "-"}</td></tr>`;
+    }).join("") || `<tr><td colspan="9" style="text-align:center;color:var(--muted);">Tidak ada data downtime sesuai filter.</td></tr>`;
   }
 
   function renderOee() {
@@ -1743,6 +1742,10 @@
     if (dtDurasiRaw !== "" && dtDurasiVal > 0) {
       await putDoc("downtimes", {
         id: uid("dt"), batch_id: bid,
+        no_por: b.no_por || "-",
+        no_batch: b.no_batch || "-",
+        produk: b.produk || "-",
+        mesin: b.mesin || "-",
         tanggal: document.getElementById("sesiTanggal").value,
         shift: Number(document.getElementById("sesiShift").value),
         kategori: document.getElementById("dtKategori").value,
