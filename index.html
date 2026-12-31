@@ -612,7 +612,11 @@
 
   const state = {
     batches: [], hasil_shift: [], downtimes: [],
-    jpt_baris: [], jpr_baris: [], standar: [], por_referensi: []
+    jpt_baris: [], jpr_baris: [], standar: [], por_referensi: [],
+    matrix_data: { products: [], grid: {}, fileName: "", uploadedAt: "", uploadedBy: "" },
+    matrix_history: [],
+    jpt_history: [],
+    jpr_history: []
   };
 
   function confirmYesNo(message, title = "Konfirmasi Aksi") {
@@ -924,7 +928,400 @@
     renderOee();
   });
 
-  loadLocal();
+
+  function normKey(s) {
+    return String(s || "").replace(/\s+/g, " ").trim().toLowerCase();
+  }
+
+  function readWorkbookFromFile(file) {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        try {
+          const data = new Uint8Array(e.target.result);
+          const wb = XLSX.read(data, { type: "array" });
+          resolve(wb);
+        } catch (err) {
+          reject(err);
+        }
+      };
+      reader.onerror = () => reject(reader.error || new Error("Gagal membaca file Excel."));
+      reader.readAsArrayBuffer(file);
+    });
+  }
+
+  function findSheetName(wb, preferredList) {
+    const names = wb.SheetNames || [];
+    for (const pref of preferredList) {
+      const hit = names.find(n => normKey(n).includes(normKey(pref)));
+      if (hit) return hit;
+    }
+    return names[0];
+  }
+
+  function parseMatrixWorkbook(wb) {
+    const sheetName = findSheetName(wb, ["Matriks Cuci Produksi", "Matrix", "Cuci"]);
+    const ws = wb.Sheets[sheetName];
+    const rows = XLSX.utils.sheet_to_json(ws, { header: 1, defval: "" });
+    let headerRowIdx = -1;
+    let products = [];
+
+    for (let r = 0; r < Math.min(rows.length, 20); r++) {
+      const row = rows[r];
+      const nonEmpty = row.map((v, c) => ({ c, v: String(v || "").trim() })).filter(x => x.v);
+      if (nonEmpty.length >= 3) {
+        headerRowIdx = r;
+        products = nonEmpty.slice(1).map(x => ({ col: x.c, name: x.v }));
+        break;
+      }
+    }
+    if (headerRowIdx < 0 || products.length === 0) {
+      throw new Error("Header produk tidak ditemukan di sheet Matrix.");
+    }
+
+    const grid = {};
+    const names = products.map(p => p.name);
+    names.forEach(p => { grid[p] = {}; });
+
+    for (let r = headerRowIdx + 1; r < rows.length; r++) {
+      const row = rows[r];
+      const prevName = String(row[0] || "").trim();
+      if (!prevName) continue;
+      if (!grid[prevName]) grid[prevName] = {};
+      if (!names.includes(prevName)) names.push(prevName);
+      products.forEach(p => {
+        const val = String(row[p.col] ?? "").trim();
+        if (val) grid[prevName][p.name] = val;
+      });
+    }
+    return { products: names, grid, sheetName };
+  }
+
+  function populateMatrixSelects(filterPrev = "", filterNext = "") {
+    const prevSel = document.getElementById("matrixPrev");
+    const nextSel = document.getElementById("matrixNext");
+    const prods = state.matrix_data?.products || [];
+    const curPrev = prevSel.value;
+    const curNext = nextSel.value;
+
+    const prevList = prods.filter(p => !filterPrev || p.toLowerCase().includes(filterPrev.toLowerCase()));
+    const nextList = prods.filter(p => !filterNext || p.toLowerCase().includes(filterNext.toLowerCase()));
+
+    prevSel.innerHTML = `<option value="">-- Pilih produk sebelumnya --</option>` + prevList.map(p => `<option value="${p}">${p}</option>`).join("");
+    nextSel.innerHTML = `<option value="">-- Pilih produk berikutnya --</option>` + nextList.map(p => `<option value="${p}">${p}</option>`).join("");
+
+    if (prevList.includes(curPrev)) prevSel.value = curPrev;
+    if (nextList.includes(curNext)) nextSel.value = curNext;
+  }
+
+  function evaluateMatrixResult() {
+    const prev = document.getElementById("matrixPrev")?.value || "";
+    const next = document.getElementById("matrixNext")?.value || "";
+    const box = document.getElementById("matrixResult");
+    if (!box) return;
+    if (!prev || !next) {
+      box.className = "notice";
+      box.textContent = "Pilih kedua produk untuk melihat hasil matrix.";
+      return;
+    }
+    const grid = state.matrix_data?.grid || {};
+    const val = (grid[prev] && grid[prev][next]) || (prev === next ? "Sama produk (cek instruksi)" : "Tidak ada aturan khusus");
+    const isOk = /tanpa cuci|aman|ok|lanjut/i.test(val);
+    box.className = isOk ? "notice ok" : "notice";
+    box.textContent = `${prev} → ${next} : ${val}`;
+  }
+
+  function renderMatrixTab() {
+    const md = state.matrix_data || {};
+    const info = document.getElementById("matrixInfo");
+    if (info) {
+      if (md.products && md.products.length > 0) {
+        info.className = "notice ok";
+        info.innerHTML = `Aktif: <b>${md.fileName || "Excel Matrix"}</b> (${md.products.length} produk, sheet <code>${md.sheetName || "-"}</code>) &middot; ${md.uploadedAt || ""}`;
+      } else {
+        info.className = "notice";
+        info.textContent = "Belum ada data matrix yang dimuat.";
+      }
+    }
+    populateMatrixSelects(
+      document.getElementById("matrixPrevSearch")?.value || "",
+      document.getElementById("matrixNextSearch")?.value || ""
+    );
+    evaluateMatrixResult();
+
+    const hist = state.matrix_history || [];
+    const hBody = document.getElementById("matrixHistory");
+    if (hBody) {
+      hBody.innerHTML = hist.length
+        ? hist.slice().reverse().map(h => `<tr><td>${h.at || "-"}</td><td>${h.fileName || "-"}</td><td>${h.count ?? 0}</td><td>${h.by || "-"}</td></tr>`).join("")
+        : `<tr><td colspan="4">Belum ada riwayat upload.</td></tr>`;
+    }
+  }
+
+  function parseScheduleRows(wb, kind) {
+    const ws = wb.Sheets[wb.SheetNames[0]];
+    const rows = XLSX.utils.sheet_to_json(ws, { header: 1, defval: "" });
+    const items = [];
+    for (let i = 0; i < rows.length; i++) {
+      const r = rows[i];
+      const cells = r.map(v => String(v ?? "").trim());
+      if (cells.every(c => !c)) continue;
+      const firstLower = cells[0].toLowerCase();
+      if (i === 0 && (firstLower.includes("bor") || firstLower.includes("no") || firstLower.includes("order"))) continue;
+      const noPor = cells[0] || "";
+      const produk = cells[1] || cells[2] || "";
+      const noBatch = cells[2] || cells[1] || "";
+      const qtyNum = Number(String(cells[3] || cells[4] || "0").replace(/[^0-9.-]/g, "")) || 0;
+      const qtyCtn = Number(String(cells[4] || "0").replace(/[^0-9.-]/g, "")) || 0;
+      const waktu = cells[5] || cells[6] || "-";
+      const mesin = cells[6] || (kind === "jpr" ? "Manual Kemas" : "Nautamix 1");
+      if (!noPor && !produk && !noBatch) continue;
+      items.push({
+        id: uid(kind),
+        no_por: noPor,
+        produk,
+        no_batch: noBatch,
+        qty_kg: qtyNum,
+        qty_ctn: qtyCtn,
+        waktu,
+        mesin,
+        tanggal: document.getElementById(kind === "jpt" ? "jptFilterTgl" : "jprFilterTgl")?.value || todayStr(),
+        status: "Terjadwal"
+      });
+    }
+    return items;
+  }
+
+  function renderJptTab() {
+    const fTgl = document.getElementById("jptFilterTgl")?.value || "";
+    const fMesin = document.getElementById("jptFilterMesin")?.value || "";
+    const selMesin = document.getElementById("jptFilterMesin");
+    if (selMesin) {
+      const cur = selMesin.value;
+      const machines = Array.from(new Set([...MESIN, ...state.jpt_baris.map(x => x.mesin).filter(Boolean)]));
+      selMesin.innerHTML = `<option value="">Semua mesin</option>` + machines.map(m => `<option value="${m}">${m}</option>`).join("");
+      selMesin.value = cur;
+    }
+    const rows = state.jpt_baris.filter(r => (!fTgl || r.tanggal === fTgl) && (!fMesin || r.mesin === fMesin));
+    const totalKg = rows.reduce((s, r) => s + Number(r.qty_kg || 0), 0);
+    document.getElementById("jptKpi").innerHTML = `
+      <div class="kpi"><div class="lbl">Total Baris JPT</div><div class="val">${rows.length}</div></div>
+      <div class="kpi"><div class="lbl">Total Qty (Kg)</div><div class="val">${totalKg.toLocaleString("id-ID")}</div></div>
+    `;
+    const hBody = document.getElementById("jptUploadHistory");
+    if (hBody) {
+      const hist = state.jpt_history || [];
+      hBody.innerHTML = hist.length
+        ? hist.slice().reverse().map(h => `<tr><td>${h.at || "-"}</td><td>${h.fileName || "-"}</td><td>${h.count ?? 0}</td><td>${h.by || "-"}</td></tr>`).join("")
+        : `<tr><td colspan="4">Belum ada riwayat upload.</td></tr>`;
+    }
+    document.querySelector("#jptTable tbody").innerHTML = rows.map(r =>
+      `<tr><td>${r.no_por || "-"}</td><td>${r.produk || "-"}</td><td>${r.no_batch || "-"}</td><td class="right">${Number(r.qty_kg || 0).toLocaleString("id-ID")}</td><td>${r.waktu || "-"}</td><td><span class="pill pill-info">${r.status || "Terjadwal"}</span></td></tr>`
+    ).join("") || `<tr><td colspan="6" style="text-align:center;color:var(--muted);">Belum ada data JPT.</td></tr>`;
+  }
+
+  function renderJprTab() {
+    const fTgl = document.getElementById("jprFilterTgl")?.value || "";
+    const fMesin = document.getElementById("jprFilterMesin")?.value || "";
+    const rows = state.jpr_baris.filter(r => (!fTgl || r.tanggal === fTgl) && (!fMesin || r.mesin === fMesin));
+    const totalKg = rows.reduce((s, r) => s + Number(r.qty_kg || 0), 0);
+    const totalCtn = rows.reduce((s, r) => s + Number(r.qty_ctn || 0), 0);
+    document.getElementById("jprKpi").innerHTML = `
+      <div class="kpi"><div class="lbl">Total Baris JPR</div><div class="val">${rows.length}</div></div>
+      <div class="kpi"><div class="lbl">Total Qty (Kg)</div><div class="val">${totalKg.toLocaleString("id-ID")}</div></div>
+      <div class="kpi"><div class="lbl">Total Karton</div><div class="val">${totalCtn.toLocaleString("id-ID")}</div></div>
+    `;
+    document.querySelector("#jprTable tbody").innerHTML = rows.map(r =>
+      `<tr><td>${r.no_por || "-"}</td><td>${r.mesin || "-"} / ${r.produk || "-"}</td><td>${r.no_batch || "-"}</td><td class="right">${Number(r.qty_kg || 0).toLocaleString("id-ID")}</td><td class="right">${Number(r.qty_ctn || 0).toLocaleString("id-ID")}</td><td>${r.waktu || "-"}</td><td><span class="pill pill-info">${r.status || "Terjadwal"}</span></td></tr>`
+    ).join("") || `<tr><td colspan="7" style="text-align:center;color:var(--muted);">Belum ada data JPR.</td></tr>`;
+  }
+
+  function renderDowntimeTab() {
+    const dari = document.getElementById("dtFilterDari")?.value || "";
+    const sampai = document.getElementById("dtFilterSampai")?.value || "";
+    const mesin = document.getElementById("dtFilterMesin")?.value || "";
+    const kat = document.getElementById("dtFilterKategori")?.value || "";
+
+    const selM = document.getElementById("dtFilterMesin");
+    if (selM && selM.options.length <= 1) selM.innerHTML = `<option value="">Semua mesin</option>` + MESIN.map(m => `<option value="${m}">${m}</option>`).join("");
+    const selK = document.getElementById("dtFilterKategori");
+    if (selK && selK.options.length <= 1) selK.innerHTML = `<option value="">Semua kategori</option>` + KATEGORI.map(k => `<option value="${k}">${k}</option>`).join("");
+
+    const rows = state.downtimes.filter(d => {
+      const t = String(d.tanggal || "").slice(0, 10);
+      if (dari && t < dari) return false;
+      if (sampai && t > sampai) return false;
+      if (mesin && d.mesin !== mesin) return false;
+      if (kat && d.kategori !== kat) return false;
+      return true;
+    });
+    const totalMnt = rows.reduce((s, d) => s + Number(d.durasi || 0), 0);
+    document.getElementById("dtKpi").innerHTML = `
+      <div class="kpi"><div class="lbl">Jumlah Kejadian</div><div class="val">${rows.length}</div></div>
+      <div class="kpi"><div class="lbl">Total Downtime (mnt)</div><div class="val">${totalMnt}</div></div>
+    `;
+    document.querySelector("#dtTable tbody").innerHTML = rows.map(d =>
+      `<tr><td>${d.no_por || "-"}</td><td>${d.no_batch || "-"}</td><td>${d.produk || "-"}</td><td>${d.mesin || "-"}</td><td>${fmtDateId(d.tanggal)}</td><td>${d.shift || "-"}</td><td>${d.kategori || "-"}</td><td class="right">${Number(d.durasi || 0)}</td><td>${d.keterangan || "-"}</td></tr>`
+    ).join("") || `<tr><td colspan="9" style="text-align:center;color:var(--muted);">Belum ada data downtime.</td></tr>`;
+  }
+
+  // Patch renderAll to include Matrix, JPT, JPR, Downtime
+  const _origRenderAll = renderAll;
+  renderAll = function() {
+    _origRenderAll();
+    renderMatrixTab();
+    renderJptTab();
+    renderJprTab();
+    renderDowntimeTab();
+  };
+
+  // Upload Matrix Excel
+  document.getElementById("matrixFile")?.addEventListener("change", async (ev) => {
+    const file = ev.target.files?.[0];
+    if (!file) return;
+    try {
+      const wb = await readWorkbookFromFile(file);
+      const parsed = parseMatrixWorkbook(wb);
+      const by = document.getElementById("sesiForeman")?.value || "Foreman";
+      const at = new Date().toLocaleString("id-ID");
+      state.matrix_data = { ...parsed, fileName: file.name, uploadedAt: at, uploadedBy: by };
+      state.matrix_history = [...(state.matrix_history || []), { at, fileName: file.name, count: parsed.products.length, by }];
+      saveLocal();
+      renderMatrixTab();
+      toast(`Matrix "${file.name}" dimuat (${parsed.products.length} produk).`);
+    } catch (err) {
+      console.error(err);
+      toast(`Gagal membaca Matrix: ${err.message}`, true);
+    }
+  });
+
+  document.getElementById("btnMatrixDelete")?.addEventListener("click", async () => {
+    if (!(await confirmYesNo("Hapus data Matrix yang aktif?", "Konfirmasi Hapus Matrix"))) return;
+    state.matrix_data = { products: [], grid: {}, fileName: "", uploadedAt: "", uploadedBy: "" };
+    saveLocal();
+    renderMatrixTab();
+    toast("Data Matrix dihapus.");
+  });
+
+  document.getElementById("matrixPrevSearch")?.addEventListener("input", () => renderMatrixTab());
+  document.getElementById("matrixNextSearch")?.addEventListener("input", () => renderMatrixTab());
+  document.getElementById("matrixPrev")?.addEventListener("change", evaluateMatrixResult);
+  document.getElementById("matrixNext")?.addEventListener("change", evaluateMatrixResult);
+  document.getElementById("btnMatrixReset")?.addEventListener("click", () => {
+    document.getElementById("matrixPrevSearch").value = "";
+    document.getElementById("matrixNextSearch").value = "";
+    document.getElementById("matrixPrev").value = "";
+    document.getElementById("matrixNext").value = "";
+    evaluateMatrixResult();
+  });
+
+  // Upload JPT Excel
+  document.getElementById("jptFile")?.addEventListener("change", async (ev) => {
+    const file = ev.target.files?.[0];
+    if (!file) return;
+    try {
+      const wb = await readWorkbookFromFile(file);
+      const rows = parseScheduleRows(wb, "jpt");
+      const by = document.getElementById("sesiForeman")?.value || "Foreman";
+      const at = new Date().toLocaleString("id-ID");
+      state.jpt_baris = rows;
+      state.jpt_history = [...(state.jpt_history || []), { at, fileName: file.name, count: rows.length, by }];
+      saveLocal();
+      renderJptTab();
+      toast(`JPT "${file.name}" dimuat (${rows.length} baris).`);
+    } catch (err) {
+      console.error(err);
+      toast(`Gagal membaca JPT: ${err.message}`, true);
+    }
+  });
+
+  document.getElementById("btnHapusSemuaJpt")?.addEventListener("click", async () => {
+    if (!(await confirmYesNo("Hapus semua data JPT?", "Konfirmasi Hapus JPT"))) return;
+    state.jpt_baris = [];
+    saveLocal();
+    renderJptTab();
+    toast("Semua data JPT dihapus.");
+  });
+  ["jptFilterTgl", "jptFilterMesin"].forEach(id => document.getElementById(id)?.addEventListener("change", renderJptTab));
+  document.getElementById("btnPrintJpt")?.addEventListener("click", () => window.print());
+
+  // Upload JPR Excel
+  document.getElementById("jprFile")?.addEventListener("change", async (ev) => {
+    const file = ev.target.files?.[0];
+    if (!file) return;
+    try {
+      const wb = await readWorkbookFromFile(file);
+      const rows = parseScheduleRows(wb, "jpr");
+      const by = document.getElementById("sesiForeman")?.value || "Foreman";
+      const at = new Date().toLocaleString("id-ID");
+      state.jpr_baris = rows;
+      state.jpr_history = [...(state.jpr_history || []), { at, fileName: file.name, count: rows.length, by }];
+      saveLocal();
+      renderJprTab();
+      toast(`JPR "${file.name}" dimuat (${rows.length} baris).`);
+    } catch (err) {
+      console.error(err);
+      toast(`Gagal membaca JPR: ${err.message}`, true);
+    }
+  });
+
+  document.getElementById("btnHapusSemuaJpr")?.addEventListener("click", async () => {
+    if (!(await confirmYesNo("Hapus semua data JPR?", "Konfirmasi Hapus JPR"))) return;
+    state.jpr_baris = [];
+    saveLocal();
+    renderJprTab();
+    toast("Semua data JPR dihapus.");
+  });
+  ["jprFilterTgl", "jprFilterMesin"].forEach(id => document.getElementById(id)?.addEventListener("change", renderJprTab));
+  document.getElementById("btnPrintJpr")?.addEventListener("click", () => window.print());
+
+  // Export Downtime & Template SPV Excel
+  document.getElementById("btnExportDtXlsx")?.addEventListener("click", () => {
+    const ws = XLSX.utils.json_to_sheet(state.downtimes);
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, "Downtime");
+    XLSX.writeFile(wb, `Downtime_GMK_${todayStr()}.xlsx`);
+  });
+  document.getElementById("btnExportXlsx")?.addEventListener("click", () => {
+    const rows = state.batches.filter(b => b.tipe_aktivitas !== "CUCI_MESIN").map(b => {
+      const m = hitungMetrik(b);
+      return {
+        Tanggal: b.tanggal, Shift: b.shift, No_BOR: b.no_por, No_Batch: b.no_batch,
+        Produk: b.produk, Mesin: b.mesin, Target_kg: b.target, Output_kg: b.total,
+        Waste_kg: b.waste, DT_mnt: m.dt, OEE_pct: m.OEE !== null ? Number(m.OEE.toFixed(1)) : "",
+        Status: b.status || "", Validator: b.validator || ""
+      };
+    });
+    const ws = XLSX.utils.json_to_sheet(rows);
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, "OEE_SPV");
+    XLSX.writeFile(wb, `Template_OEE_SPV_${todayStr()}.xlsx`);
+  });
+
+  // Filter listeners for Riwayat Foreman & Downtime
+  ["rfFilterTgl", "rfFilterShift", "rfFilterForeman", "rfFilterMesin", "rfFilterStatus"].forEach(id =>
+    document.getElementById(id)?.addEventListener("change", renderRiwayatForeman)
+  );
+  document.getElementById("rfSearch")?.addEventListener("input", renderRiwayatForeman);
+  document.getElementById("btnRfReset")?.addEventListener("click", () => {
+    ["rfFilterTgl", "rfFilterShift", "rfFilterForeman", "rfFilterMesin", "rfFilterStatus", "rfSearch"].forEach(id => {
+      const el = document.getElementById(id);
+      if (el) el.value = "";
+    });
+    renderRiwayatForeman();
+  });
+  ["dtFilterDari", "dtFilterSampai", "dtFilterMesin", "dtFilterKategori"].forEach(id =>
+    document.getElementById(id)?.addEventListener("change", renderDowntimeTab)
+  );
+  document.getElementById("btnDtResetFilter")?.addEventListener("click", () => {
+    ["dtFilterDari", "dtFilterSampai", "dtFilterMesin", "dtFilterKategori"].forEach(id => {
+      const el = document.getElementById(id);
+      if (el) el.value = "";
+    });
+    renderDowntimeTab();
+  });
+
+    loadLocal();
   renderAll();
   initFirebase();
   document.getElementById("matrixPrevSearch")?.focus({ preventScroll: true });
