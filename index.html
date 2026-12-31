@@ -375,6 +375,48 @@
     .toggle-switch input:checked + .toggle-slider::before {
       transform: translateX(22px);
     }
+    /* Pilihan jenis input dibuat lebih ringkas dan berdekatan */
+    .input-mode-toggle {
+      display: flex;
+      align-items: center;
+      justify-content: flex-start;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-top: 8px;
+    }
+    .input-mode-toggle .toggle-card {
+      flex: 0 1 270px;
+      width: 270px;
+      min-width: 210px;
+      max-width: 270px;
+      padding: 7px 10px;
+      gap: 8px;
+      border-radius: 8px;
+    }
+    .input-mode-toggle .toggle-label-text {
+      font-size: 0.88rem;
+    }
+    .input-mode-toggle .toggle-switch {
+      width: 38px;
+      height: 21px;
+    }
+    .input-mode-toggle .toggle-slider::before {
+      width: 15px;
+      height: 15px;
+      left: 2px;
+      bottom: 2px;
+    }
+    .input-mode-toggle .toggle-switch input:checked + .toggle-slider::before {
+      transform: translateX(17px);
+    }
+    @media (max-width: 560px) {
+      .input-mode-toggle .toggle-card {
+        flex: 1 1 100%;
+        width: 100%;
+        max-width: none;
+      }
+    }
+
   </style>
 </head>
 <body>
@@ -539,9 +581,9 @@
   </div>
     <div class="card" style="margin-bottom:12px;">
       <h2 style="margin-bottom:10px;">Jenis Input</h2>
-      <div class="toggle-group" style="display:flex;gap:12px;flex-wrap:wrap;">
-        <label class="toggle-card" style="flex:1;min-width:180px;"><span class="toggle-label-text">Input dengan No BOR</span><span class="toggle-switch"><input type="radio" name="jenisInputForeman" id="modeNoBor" value="bor" checked><span class="toggle-slider"></span></span></label>
-        <label class="toggle-card" style="flex:1;min-width:180px;"><span class="toggle-label-text">Cuci mesin</span><span class="toggle-switch"><input type="radio" name="jenisInputForeman" id="modeCuciMesin" value="cuci"><span class="toggle-slider"></span></span></label>
+      <div class="toggle-group input-mode-toggle">
+        <label class="toggle-card"><span class="toggle-label-text">Input dengan No BOR</span><span class="toggle-switch"><input type="radio" name="jenisInputForeman" id="modeNoBor" value="bor" checked><span class="toggle-slider"></span></span></label>
+        <label class="toggle-card"><span class="toggle-label-text">Cuci mesin</span><span class="toggle-switch"><input type="radio" name="jenisInputForeman" id="modeCuciMesin" value="cuci"><span class="toggle-slider"></span></span></label>
       </div>
     </div>
     <div class="card" id="cardMulaiBatch">
@@ -1918,9 +1960,9 @@
       document.getElementById(`tab-${btn.dataset.tab}`).classList.remove("hidden");
     });
   });
-  const hasExistingOeeData = Boolean(localStorage.getItem(`${DB_PREFIX}_local_state`));
-  const initialTab = hasExistingOeeData ? "jpt" : "matrix";
-  document.querySelector(`.tab-btn[data-tab="${initialTab}"]`)?.click();
+  // Saat aplikasi dibuka, selalu tampilkan tab Matrix sebagai halaman awal.
+  // Tidak bergantung pada ada/tidaknya data lokal di browser.
+  document.querySelector('.tab-btn[data-tab="matrix"]')?.click();
 
   document.getElementById("inNoPor").addEventListener("change", () => isiBatchDariNoBor(true));
   document.getElementById("inNoPor").addEventListener("keydown", e => {
