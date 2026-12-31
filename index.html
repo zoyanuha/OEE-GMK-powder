@@ -1506,6 +1506,11 @@
       document.getElementById(`tab-${btn.dataset.tab}`).classList.remove("hidden");
     });
   });
+  // Default tab: instalasi baru membuka Matrix; instalasi yang sudah memiliki
+  // data OEE lokal tetap membuka JPT seperti kebiasaan sebelumnya.
+  const hasExistingOeeData = Boolean(localStorage.getItem(`${DB_PREFIX}_local_state`));
+  const initialTab = hasExistingOeeData ? "jpt" : "matrix";
+  document.querySelector(`.tab-btn[data-tab="${initialTab}"]`)?.click();
 
   // Auto-fill kg/karton & No POR
   document.getElementById("inProduk").addEventListener("input", e => {
