@@ -341,7 +341,7 @@
     <button class="tab-btn active" data-tab="jpt">📋 JPT</button>
     <button class="tab-btn" data-tab="jpr">📦 JPR</button>
     <button class="tab-btn" data-tab="input">📝 Input Batch</button>
-    <button class="tab-btn" data-tab="downtime">⏱️ Input Downtime</button>
+    <button class="tab-btn" data-tab="downtime">⏱️ Riwayat Downtime</button>
     <button class="tab-btn" data-tab="oee">📊 Hasil OEE</button>
     <button class="tab-btn" data-tab="spv">✅ Validasi SPV</button>
   </div>
@@ -481,6 +481,16 @@
     </div>
 
     <div class="card">
+      <h2>3. Input Downtime</h2>
+      <div class="grid-4">
+        <div><label>Batch</label><select id="dtBatch"></select></div>
+        <div><label>Kategori</label><select id="dtKategori"></select></div>
+        <div><label>Durasi (menit)</label><input type="number" id="dtDurasi" min="1" max="480" value="10" /></div>
+        <div><label>Keterangan</label><input type="text" id="dtKet" placeholder="Detail kendala" /></div>
+      </div>
+      <div style="margin-top:10px;"><button class="btn" id="btnSimpanDt">Simpan Downtime</button></div>
+    </div>
+    <div class="card">
       <h2>Batch Aktif / Shift Ini</h2>
       <div class="table-wrap"><table id="batchShiftTable"><thead><tr>
         <th>No BOR</th><th>No Batch</th><th>Produk</th><th>Mesin</th><th>Status</th><th>Mulai</th><th>Selesai</th>
@@ -492,16 +502,6 @@
 
   <!-- TAB: DOWNTIME -->
   <section id="tab-downtime" class="tab-panel hidden">
-    <div class="card">
-      <h2>Input Downtime Batch</h2>
-      <div class="grid-4">
-        <div><label>Batch</label><select id="dtBatch"></select></div>
-        <div><label>Kategori</label><select id="dtKategori"></select></div>
-        <div><label>Durasi (menit)</label><input type="number" id="dtDurasi" min="1" max="480" value="10" /></div>
-        <div><label>Keterangan</label><input type="text" id="dtKet" placeholder="Detail kendala" /></div>
-      </div>
-      <div style="margin-top:10px;"><button class="btn" id="btnSimpanDt">Simpan Downtime</button></div>
-    </div>
     <div class="card">
       <h2>Daftar Downtime</h2>
       <div class="table-wrap"><table id="dtTable"><thead><tr>
