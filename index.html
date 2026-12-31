@@ -462,7 +462,6 @@
         <div><label>Jam Mulai</label><input type="time" id="inMulai" /></div>
         <div><label>Target (kg)</label><input type="number" id="inTarget" min="0" step="10" /></div>
         <div><label>kg / karton (Auto)</label><input type="number" id="inKgCtn" min="0" step="0.1" readonly /></div>
-        <div style="display:flex;align-items:end;"><button class="btn" style="width:100%;" id="btnMulaiBatch">Mulai Batch</button></div>
       </div>
     </div>
 
@@ -474,7 +473,7 @@
         <div><label>Waste PM (kg)</label><input type="number" id="hsWastePm" min="0" step="0.1" value="0" /></div>
         <div><label>Istirahat (menit)</label><input type="number" id="hsIstirahat" min="0" max="480" value="0" /></div>
         <div><label>Status Produk <span class="req-star">*</span></label><select id="hsStatus"><option value="OK">OK</option><option value="Hold">Hold</option></select></div>
-        <div><label>Jam Selesai (wajib jika Ended) <span class="req-star">*</span></label><input type="time" id="hsSelesai" /></div>
+        <div><label>Jam Selesai <span class="req-star">*</span></label><input type="time" id="hsSelesai" /></div>
         <div><label>Catatan / Alasan Hold</label><input type="text" id="hsCatatan" placeholder="Opsional" /></div>
       </div>
       <div style="margin-top:10px;display:flex;gap:10px;flex-wrap:wrap;align-items:center;">
@@ -888,20 +887,41 @@
     );
   }
 
+  function cariJprBerdasarkanBor(noBor) {
+    const key = String(noBor ?? "").trim().replace(/\s+/g, " ").toLowerCase();
+    if (!key) return [];
+    return state.jpr_baris.filter(r =>
+      String(r.no_por ?? "").trim().replace(/\s+/g, " ").toLowerCase() === key
+    );
+  }
+
   function isiBatchDariNoBor(showMessage = false) {
     const noBor = document.getElementById("inNoPor").value;
-    const matches = cariJptBerdasarkanBor(noBor);
-    if (!matches.length) {
-      if (showMessage && noBor.trim()) toast(`No BOR ${noBor.trim()} tidak ditemukan pada data JPT yang diupload.`);
+    const jptMatches = cariJptBerdasarkanBor(noBor);
+    const jprMatches = cariJprBerdasarkanBor(noBor);
+    if (!jptMatches.length && !jprMatches.length) {
+      if (showMessage && noBor.trim()) toast(`No BOR ${noBor.trim()} tidak ditemukan pada data JPT/JPR yang diupload.`);
       return false;
     }
-    // Jika No BOR muncul lebih dari sekali, gunakan baris JPT pertama yang memiliki No Batch.
-    const row = matches[0];
-    document.getElementById("inNoBatch").value = normalizeBatchKey(row.no_batch);
-    document.getElementById("inProduk").value = String(row.produk || "").trim();
-    document.getElementById("inKgCtn").value = ekstrakKgDariProduk(row.produk) || "";
+    const jptRow = jptMatches[0] || null;
+    const jprRow = jprMatches[0] || null;
+
+    const noBatchVal = normalizeBatchKey((jptRow && jptRow.no_batch) || (jprRow && jprRow.no_batch) || "");
+    const produkVal = String((jptRow && jptRow.produk) || (jprRow && jprRow.nama_produk) || "").trim();
+    const targetKg = jptRow
+      ? Number(jptRow.qty || 0)
+      : Number((jprRow && jprRow.qty_actual) || 0);
+    const kgCtnVal = ekstrakKgDariProduk(produkVal);
+
+    document.getElementById("inNoBatch").value = noBatchVal;
+    document.getElementById("inProduk").value = produkVal;
+    document.getElementById("inTarget").value = targetKg > 0 ? targetKg : "";
+    document.getElementById("inKgCtn").value = kgCtnVal || "";
+
     if (showMessage) {
-      toast(`Data JPT ditemukan: ${row.no_batch} — ${row.produk || "Produk tidak tercantum"}${matches.length > 1 ? ` (dari ${matches.length} baris No BOR yang cocok)` : ""}.`);
+      const sumber = jptRow && jprRow ? "JPT & JPR" : (jptRow ? "JPT" : "JPR");
+      const totalMatches = jptMatches.length + jprMatches.length;
+      toast(`Data ${sumber} ditemukan: ${noBatchVal || "-"} — ${produkVal || "Produk tidak tercantum"} · Target ${targetKg} kg${totalMatches > 1 ? ` (dari ${totalMatches} baris cocok)` : ""}.`);
     }
     return true;
   }
@@ -1680,7 +1700,7 @@
   document.getElementById("jprFilterMesin").addEventListener("change", renderJpr);
   document.getElementById("oeeOnlyValid").addEventListener("change", renderOee);
 
-  document.getElementById("btnMulaiBatch").addEventListener("click", async () => {
+  document.getElementById("btnMulaiBatch")?.addEventListener("click", async () => {
     const foreman = document.getElementById("sesiForeman").value;
     const no_batch = document.getElementById("inNoBatch").value.trim();
     const produk = document.getElementById("inProduk").value.trim();
