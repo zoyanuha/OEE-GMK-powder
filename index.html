@@ -8,15 +8,18 @@
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
   <style>
         :root, [data-theme="dark"] {
+      /* Slate Charcoal (lebih lembut, tidak terlalu gelap) */
       --bg: #121826;
       --surface: #1b2434;
       --surface-2: #243044;
       --border: #334155;
       --text: #f8fafc;
       --muted: #cbd5e1;
+      /* 10% Accent */
       --accent: #38bdf8;
       --accent-dark: #0284c7;
       --accent-ink: #07131f;
+      /* Semantic Status (soft tint) */
       --ok: #22c55e;
       --ok-bg: rgba(34, 197, 94, 0.16);
       --ok-text: #4ade80;
@@ -29,6 +32,7 @@
       --info: #38bdf8;
       --info-bg: rgba(56, 189, 248, 0.18);
       --info-text: #7dd3fc;
+      /* Header & Group Row Highlight */
       --header-grad: linear-gradient(120deg, #163a5f, #0369a1);
       --th-bg: #223047;
       --grp-bg: #3b3116;
@@ -36,15 +40,18 @@
       --grp-border: #f59e0b;
     }
         [data-theme="light"] {
+      /* Slate Enterprise ERP */
       --bg: #f1f5f9;
       --surface: #ffffff;
       --surface-2: #e2e8f0;
       --border: #cbd5e1;
       --text: #0f172a;
       --muted: #475569;
+      /* 10% Accent */
       --accent: #0284c7;
       --accent-dark: #0369a1;
       --accent-ink: #ffffff;
+      /* Semantic Status (soft tint) */
       --ok: #16a34a;
       --ok-bg: rgba(22, 163, 74, 0.14);
       --ok-text: #15803d;
@@ -57,6 +64,7 @@
       --info: #0284c7;
       --info-bg: rgba(2, 132, 199, 0.14);
       --info-text: #0369a1;
+      /* Header & Group Row Highlight */
       --header-grad: linear-gradient(120deg, #0f2942, #0284c7);
       --th-bg: #e2e8f0;
       --grp-bg: #fde68a;
@@ -73,7 +81,9 @@
       border-color: #d97706;
       color: #78350f;
     }
-    [data-theme="light"] .notice strong { color: #451a03; }
+    [data-theme="light"] .notice strong {
+      color: #451a03;
+    }
     [data-theme="light"] .notice.ok {
       background: #dcfce7;
       border-color: #16a34a;
@@ -231,41 +241,6 @@
     }
     .notice.ok { background: rgba(34,197,94,0.12); border-color: rgba(34,197,94,0.35); color: #bbf7d0; }
     .row-actions { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
-
-    /* Styling Khusus Hasil Matrix */
-    .matrix-result-box {
-      margin-top: 14px;
-      border-radius: 12px;
-      padding: 20px;
-      text-align: center;
-      border: 2px dashed var(--border);
-      background: var(--surface-2);
-      transition: all 0.2s ease;
-    }
-    .matrix-result-box.res-clean {
-      border-style: solid;
-      border-color: var(--danger);
-      background: var(--err-bg);
-      color: var(--err-text);
-    }
-    .matrix-result-box.res-lanjut {
-      border-style: solid;
-      border-color: var(--ok);
-      background: var(--ok-bg);
-      color: var(--ok-text);
-    }
-    .matrix-result-box .status-main {
-      font-size: 1.7rem;
-      font-weight: 800;
-      letter-spacing: 0.5px;
-      margin: 4px 0;
-    }
-    .matrix-result-box .status-sub {
-      font-size: 0.9rem;
-      color: var(--text);
-      opacity: 0.9;
-    }
-
     #toast {
       position: fixed;
       right: 16px;
@@ -361,16 +336,41 @@
     <strong>Firebase Config masih placeholder.</strong> Buka file <code>index.html</code> dan isi objek <code>firebaseConfig</code> di bagian atas script agar data tersinkron real-time ke koleksi <code>OEE_GMK_powder_*</code>. Selama masih placeholder, aplikasi otomatis berjalan di mode lokal (<code>localStorage</code>).
   </div>
 
-  <!-- TAB BAR: MATRIX DITEMPATKAN DI DEPAN SEBELAH JPT -->
   <div class="tabs" id="tabBar">
-    <button class="tab-btn active" data-tab="jpt">📋 JPT</button>
     <button class="tab-btn" data-tab="matrix">🧼 Matrix</button>
+    <button class="tab-btn active" data-tab="jpt">📋 JPT</button>
     <button class="tab-btn" data-tab="jpr">📦 JPR</button>
     <button class="tab-btn" data-tab="input">📝 Input Batch</button>
     <button class="tab-btn" data-tab="downtime">⏱️ Input Downtime</button>
     <button class="tab-btn" data-tab="oee">📊 Hasil OEE</button>
     <button class="tab-btn" data-tab="spv">✅ Validasi SPV</button>
   </div>
+
+  <!-- TAB: MATRIX -->
+  <section id="tab-matrix" class="tab-panel hidden">
+    <div class="card">
+      <h2>🧼 Pemeriksaan Matrix Perpindahan Produk</h2>
+      <p style="color:var(--muted);margin-top:-4px">Pilih produk sebelumnya dan produk yang akan diproses. Hasil mengikuti sheet <b>Matriks Cuci Produksi</b> dari file Excel yang diunggah.</p>
+      <div class="grid-2">
+        <div><label>Produk sebelumnya</label><select id="matrixPrev"><option value="">-- Pilih produk sebelumnya --</option></select></div>
+        <div><label>Produk yang akan diloading</label><select id="matrixNext"><option value="">-- Pilih produk berikutnya --</option></select></div>
+      </div>
+      <div id="matrixResult" class="notice" style="margin-top:14px;font-size:1.2rem;font-weight:800;text-align:center">Pilih kedua produk untuk melihat hasil matrix.</div>
+      <div class="row-actions"><button class="btn btn-secondary" id="btnMatrixReset">↻ Reset / Ganti Produk</button></div>
+    </div>
+    <div class="card">
+      <h2>Pengelolaan Data Matrix</h2>
+      <div class="grid-2">
+        <div><label>Upload Excel Matrix (.xlsx / .xlsm)</label><input type="file" id="matrixFile" accept=".xlsx,.xlsm,.xls" /></div>
+        <div><label>Data Matrix aktif</label><div id="matrixInfo" class="notice">Belum ada data matrix yang dimuat.</div></div>
+      </div>
+      <div class="row-actions" style="margin-top:10px">
+        <button class="btn btn-danger" id="btnMatrixDelete">Hapus Data Matrix</button>
+      </div>
+      <h3 style="margin-top:18px">Riwayat Upload Matrix</h3>
+      <div class="table-wrap"><table><thead><tr><th>Tanggal & Jam</th><th>Nama File</th><th>Jumlah Produk</th><th>Diunggah oleh</th></tr></thead><tbody id="matrixHistory"><tr><td colspan="4">Belum ada riwayat upload.</td></tr></tbody></table></div>
+    </div>
+  </section>
 
   <!-- TAB: JPT -->
   <section id="tab-jpt" class="tab-panel">
@@ -380,6 +380,7 @@
         <div>
           <label>File Excel JPT (.xlsx / .xlsb / .xlsm)</label>
           <input type="file" id="jptFile" accept=".xlsx,.xlsb,.xlsm,.xls" />
+          <button type="button" class="btn" id="btnUploadJpt" style="margin-top:8px">⬆ Upload JPT</button>
         </div>
         <div>
           <label>Tanggal JPT</label>
@@ -399,69 +400,10 @@
     <div id="jptReminder" class="notice hidden"></div>
     <div class="kpi-grid" id="jptKpi"></div>
     <div class="card">
+      <div class="card" style="margin-top:12px"><h3>Riwayat Upload JPT</h3><div class="table-wrap"><table><thead><tr><th>Tanggal & Jam</th><th>Nama File</th><th>Jumlah Baris</th><th>Diunggah oleh</th></tr></thead><tbody id="jptUploadHistory"><tr><td colspan="4">Belum ada riwayat upload.</td></tr></tbody></table></div></div>
       <div class="table-wrap"><table id="jptTable"><thead><tr>
         <th>No BOR</th><th>Produk</th><th>No Batch</th><th class="right">Jumlah (Kg)</th><th>Waktu</th><th>Status</th>
       </tr></thead><tbody></tbody></table></div>
-    </div>
-  </section>
-
-  <!-- TAB: MATRIX CUCI MESIN -->
-  <section id="tab-matrix" class="tab-panel hidden">
-    <div class="card">
-      <h2>Cek Matrix Cuci Mesin (Produk A → Produk B)</h2>
-      <p style="font-size:0.84rem;color:var(--muted);margin-top:-6px;margin-bottom:12px;">
-        Mengacu pada sheet <strong>Matriks Cuci Acuan</strong>. Sheet <em>Adendum</em> dan <em>Catatan Perubahan</em> diabaikan secara otomatis.
-      </p>
-      <div class="grid-3">
-        <div>
-          <label>Produk A (Produk Sebelumnya)</label>
-          <select id="mxProdukA"><option value="">-- Pilih Produk A --</option></select>
-        </div>
-        <div>
-          <label>Produk B (Produk yang Akan Diloading)</label>
-          <select id="mxProdukB"><option value="">-- Pilih Produk B --</option></select>
-        </div>
-        <div style="display:flex;align-items:end;gap:8px;">
-          <button class="btn btn-secondary" style="width:100%;" id="btnResetMatrix" type="button">🔄 Reset Produk</button>
-        </div>
-      </div>
-
-      <div id="mxResultBox" class="matrix-result-box">
-        <div class="status-sub">Pilih <strong>Produk A</strong> dan <strong>Produk B</strong> untuk melihat keputusan cuci mesin.</div>
-      </div>
-    </div>
-
-    <div class="card">
-      <h2>Kelola Data Matrix (Excel)</h2>
-      <div class="grid-2">
-        <div>
-          <label>Upload Data Matrix Excel (.xlsx / .xlsm / .xls)</label>
-          <input type="file" id="matrixFile" accept=".xlsx,.xlsm,.xls" />
-        </div>
-        <div style="display:flex;align-items:end;gap:8px;flex-wrap:wrap;">
-          <button class="btn btn-danger" id="btnHapusMatrix" type="button">🗑️ Hapus Data Matrix</button>
-          <span id="matrixStatusText" style="font-size:0.8rem;color:var(--muted);"></span>
-        </div>
-      </div>
-    </div>
-
-    <div class="card">
-      <h2>Story / Riwayat Upload Data Matrix</h2>
-      <div class="table-wrap">
-        <table id="matrixHistoryTable">
-          <thead>
-            <tr>
-              <th>Tanggal</th>
-              <th>Jam</th>
-              <th>Nama File</th>
-              <th>Sheet Acuan</th>
-              <th class="right">Jumlah Produk</th>
-              <th>Diunggah Oleh</th>
-            </tr>
-          </thead>
-          <tbody></tbody>
-        </table>
-      </div>
     </div>
   </section>
 
@@ -652,7 +594,7 @@
 
 <script type="module">
   // =========================================================================
-  // 1. KONFIGURASI FIREBASE
+  // 1. KONFIGURASI FIREBASE (GANTI DENGAN CONFIG PROJECT FIREBASE KAMU)
   // =========================================================================
   const firebaseConfig = {
     apiKey: "AIzaSyDkyfR2TthX8hZHP6JF2Y1-Bc2_p1R6rb4",
@@ -664,6 +606,7 @@
     measurementId: "G-CL1FD84P92"
   };
 
+  // Prefiks nama koleksi Firestore sesuai permintaan: OEE_GMK_powder
   const DB_PREFIX = "OEE_GMK_powder";
   const COL = {
     batches: `${DB_PREFIX}_batches`,
@@ -672,9 +615,7 @@
     jpt_baris: `${DB_PREFIX}_jpt_baris`,
     jpr_baris: `${DB_PREFIX}_jpr_baris`,
     standar: `${DB_PREFIX}_standar`,
-    por_referensi: `${DB_PREFIX}_por_referensi`,
-    matrix_data: `${DB_PREFIX}_matrix_data`,
-    matrix_history: `${DB_PREFIX}_matrix_history`
+    por_referensi: `${DB_PREFIX}_por_referensi`
   };
 
   const MESIN = [
@@ -698,6 +639,7 @@
   let db = null;
   let fs = null;
 
+  // In-memory state (tersinkron dengan Firestore atau localStorage)
   const state = {
     batches: [],
     hasil_shift: [],
@@ -705,10 +647,9 @@
     jpt_baris: [],
     jpr_baris: [],
     standar: [],
-    por_referensi: [],
-    matrix_data: [],
-    matrix_history: []
+    por_referensi: []
   };
+
 
   function confirmYesNo(message, title = "Konfirmasi Aksi") {
     return new Promise((resolve) => {
@@ -917,12 +858,12 @@
     return { dt, runMin, good, stdOut, A, P, Q, OEE };
   }
 
-  // Safe Excel reader: Web Worker anti-freeze
+  // Safe Excel reader: Web Worker anti-freeze + sheetRows limit
   const excelWorkerCode = `
     importScripts("https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js");
 
     self.onmessage = function(e) {
-      const { buffer, headerHints, maxRows, maxCols } = e.data;
+      const { buffer, headerHints, maxRows, maxCols, maxEmptyStreak } = e.data;
       try {
         const wb = XLSX.read(buffer, {
           type: "array",
@@ -939,11 +880,17 @@
         let rawMatrix = [];
         let truncated = false;
 
+        // Pilih sheet dengan cepat: mulai dari sheet terakhir, lalu cek sheet lain hanya jika kosong
         const order = [...wb.SheetNames].reverse();
         for (const name of order) {
           const candidate = wb.Sheets[name];
           if (!candidate || !candidate["!ref"]) continue;
-          const aoa = XLSX.utils.sheet_to_json(candidate, { header: 1, defval: "", raw: true, blankrows: false });
+          const aoa = XLSX.utils.sheet_to_json(candidate, {
+            header: 1,
+            defval: "",
+            raw: true,
+            blankrows: false
+          });
           if (aoa.length > 0) {
             sheetName = name;
             ws = candidate;
@@ -963,7 +910,10 @@
         if (rawMatrix.length > maxRows) truncated = true;
 
         for (let r = 0; r < limitRows; r++) {
-          if (matrix.length >= maxRows) { truncated = true; break; }
+          if (matrix.length >= maxRows) {
+            truncated = true;
+            break;
+          }
           const srcRow = Array.isArray(rawMatrix[r]) ? rawMatrix[r].slice(0, maxCols) : [];
           const hasValue = srcRow.some(v => v !== null && v !== undefined && String(v).trim() !== "");
           if (!hasValue) {
@@ -987,11 +937,14 @@
         for (let i = 0; i < scanLimit; i++) {
           const cells = matrix[i].map(v => String(v || "").trim().toLowerCase());
           const score = cells.reduce((acc, c) => acc + (hints.some(h => c.includes(h)) ? 1 : 0), 0);
-          if (score > bestScore) { bestScore = score; headerIdx = i; }
+          if (score > bestScore) {
+            bestScore = score;
+            headerIdx = i;
+          }
         }
 
-        const rawHeaders = matrix[headerIdx].map((h, idx) => String(h || "").replace(/\\s+/g, " ").trim() || ("__col_" + idx));
-        const headers = rawHeaders.map((h, idx) => h + '__' + idx);
+        const rawHeaders = matrix[headerIdx].map((h, idx) => String(h || "").replace(/\s+/g, " ").trim() || ("__col_" + idx));
+        const headers = rawHeaders.map(function(h, idx) { return h + '__' + idx; });
         const rows = [];
         for (let i = headerIdx + 1; i < matrix.length; i++) {
           const obj = { __cells: matrix[i] };
@@ -1039,7 +992,7 @@
     });
   }
 
-  function normKey(s) {
+    function normKey(s) {
     return String(s ?? "").replace(/\u00a0/g, " ").replace(/\s+/g, " ").toLowerCase().trim();
   }
   function pickField(row, keys) {
@@ -1047,7 +1000,9 @@
     for (const k of Object.keys(row)) {
       if (k === "__cells") continue;
       const base = normKey(k.replace(/__\d+$/, ""));
-      if (!(base in lowerMap) && String(row[k] ?? "").trim() !== "") lowerMap[base] = row[k];
+      if (!(base in lowerMap) && String(row[k] ?? "").trim() !== "") {
+        lowerMap[base] = row[k];
+      }
     }
     for (const k of keys) {
       const lk = normKey(k);
@@ -1063,93 +1018,7 @@
     return Number.isFinite(n) ? n : 0;
   }
 
-  // =========================================================================
-  // 2. LOGIKA PARSER EXCEL MATRIX (ABAIAKAN ADENDUM & CATATAN PERUBAHAN)
-  // =========================================================================
-  function parseMatrixWorkbook(arrayBuffer) {
-    const wb = XLSX.read(arrayBuffer, { type: "array", cellFormula: false, cellHTML: false, cellStyles: false });
-
-    // Cari sheet utama, abaikan Adendum & Catatan Perubahan / Perubahan Data
-    const ignored = /adendum|catatan\s*perubahan|perubahan\s*data/i;
-    let targetSheetName = wb.SheetNames.find(n => /matriks\s*cuci\s*acuan/i.test(n) && !ignored.test(n));
-    if (!targetSheetName) {
-      targetSheetName = wb.SheetNames.find(n => /matriks\s*cuci/i.test(n) && !ignored.test(n));
-    }
-    if (!targetSheetName) {
-      targetSheetName = wb.SheetNames.find(n => !ignored.test(n));
-    }
-    if (!targetSheetName) throw new Error("Sheet Matrix yang valid tidak ditemukan.");
-
-    const ws = wb.Sheets[targetSheetName];
-    const range = XLSX.utils.decode_range(ws["!ref"] || "A1");
-    const merges = ws["!merges"] || [];
-
-    function getCellMerged(r, c) {
-      for (const m of merges) {
-        if (r >= m.s.r && r <= m.e.r && c >= m.s.c && c <= m.e.c) {
-          const cell = ws[XLSX.utils.encode_cell({ r: m.s.r, c: m.s.c })];
-          return cell ? cell.v : "";
-        }
-      }
-      const cell = ws[XLSX.utils.encode_cell({ r, c })];
-      return cell ? cell.v : "";
-    }
-
-    // Deteksi baris "Produk Sebelumnya" / "Produk Sebelumya"
-    let labelRow = -1;
-    for (let r = range.s.r; r <= Math.min(range.e.r, 30); r++) {
-      const v0 = String(getCellMerged(r, 0) || "").toLowerCase();
-      if (v0.includes("produk sebelum")) {
-        labelRow = r;
-        break;
-      }
-    }
-    if (labelRow === -1) throw new Error("Format header 'Produk Sebelumnya' tidak ditemukan di sheet " + targetSheetName);
-
-    const groupRow = labelRow - 1;
-    const cols = [];
-    for (let c = 2; c <= range.e.c; c++) {
-      const h1 = String(getCellMerged(groupRow, c) || "").replace(/\n/g, " ").replace(/\s+/g, " ").trim();
-      const h2 = String(getCellMerged(labelRow, c) || "").replace(/\n/g, " ").replace(/\s+/g, " ").trim();
-      if (!h1 && !h2) continue;
-      const name = (h1 && h2 && h1 !== h2) ? `${h1} - ${h2}` : (h2 || h1);
-      cols.push({ c, name });
-    }
-
-    const products = cols.map(x => x.name);
-    const rows = [];
-    for (let r = labelRow + 1; r <= range.e.r; r++) {
-      const r1 = String(getCellMerged(r, 0) || "").replace(/\n/g, " ").replace(/\s+/g, " ").trim();
-      const r2 = String(getCellMerged(r, 1) || "").replace(/\n/g, " ").replace(/\s+/g, " ").trim();
-      if (!r1 && !r2) continue;
-      rows.push({ r, name: (r1 && r2 && r1 !== r2) ? `${r1} - ${r2}` : (r2 || r1) });
-    }
-
-    // Bangun matrix string ringkas (C = Wajib Cleaning, L = Lanjut Proses, - = Kosong)
-    const matrixStrings = [];
-    for (let ri = 0; ri < products.length; ri++) {
-      const rowObj = rows[ri];
-      if (!rowObj) {
-        matrixStrings.push("-".repeat(products.length));
-        continue;
-      }
-      let s = "";
-      for (let ci = 0; ci < cols.length; ci++) {
-        const cell = ws[XLSX.utils.encode_cell({ r: rowObj.r, c: cols[ci].c })];
-        const v = cell ? String(cell.v).trim().toUpperCase() : "";
-        s += (v === "C" || v === "L") ? v : "-";
-      }
-      matrixStrings.push(s);
-    }
-
-    return {
-      sheetName: targetSheetName,
-      products,
-      matrixStrings
-    };
-  }
-
-  // Storage helpers
+  // Storage helpers (Firestore / localStorage fallback)
   function saveLocal() {
     localStorage.setItem(`${DB_PREFIX}_local_state`, JSON.stringify(state));
   }
@@ -1157,10 +1026,7 @@
     const raw = localStorage.getItem(`${DB_PREFIX}_local_state`);
     if (raw) {
       try {
-        const parsed = JSON.parse(raw);
-        Object.assign(state, parsed);
-        if (!Array.isArray(state.matrix_data)) state.matrix_data = [];
-        if (!Array.isArray(state.matrix_history)) state.matrix_history = [];
+        Object.assign(state, JSON.parse(raw));
         return;
       } catch {}
     }
@@ -1194,4 +1060,1037 @@
     if (useFirebase && db && fs) {
       await fs.setDoc(fs.doc(db, COL[colKey], id), data);
     } else {
-      const idx = state[colKey].
+      const idx = state[colKey].findIndex(x => x.id === id);
+      if (idx >= 0) state[colKey][idx] = data;
+      else state[colKey].push(data);
+      if (!skipRender) {
+        saveLocal();
+        renderAll();
+      }
+    }
+    return id;
+  }
+
+  async function putDocsChunked(colKey, docs, batchSize = 500) {
+    if (!docs.length) return;
+    if (useFirebase && db && fs && fs.writeBatch) {
+      for (let i = 0; i < docs.length; i += batchSize) {
+        const slice = docs.slice(i, i + batchSize);
+        const batch = fs.writeBatch(db);
+        for (const d of slice) {
+          batch.set(fs.doc(db, COL[colKey], d.id), d);
+        }
+        await batch.commit();
+        toast(`Mengunggah ${colKey.toUpperCase()}: ${Math.min(i + batchSize, docs.length)} / ${docs.length}...`);
+      }
+    } else {
+      const map = new Map(state[colKey].map(x => [x.id, x]));
+      for (const d of docs) map.set(d.id, d);
+      state[colKey] = Array.from(map.values());
+      saveLocal();
+      renderAll();
+    }
+  }
+
+    async function delDoc(colKey, id) {
+    if (useFirebase && db && fs) {
+      await fs.deleteDoc(fs.doc(db, COL[colKey], id));
+    } else {
+      state[colKey] = state[colKey].filter(x => x.id !== id);
+      saveLocal();
+      renderAll();
+    }
+  }
+
+  async function clearCollectionChunked(colKey, batchSize = 500) {
+    const items = [...(state[colKey] || [])];
+    if (!items.length) return 0;
+    if (useFirebase && db && fs && fs.writeBatch) {
+      for (let i = 0; i < items.length; i += batchSize) {
+        const slice = items.slice(i, i + batchSize);
+        const batch = fs.writeBatch(db);
+        for (const d of slice) {
+          batch.delete(fs.doc(db, COL[colKey], d.id));
+        }
+        await batch.commit();
+        toast(`Menghapus ${colKey.toUpperCase()}: ${Math.min(i + batchSize, items.length)} / ${items.length}...`);
+      }
+    } else {
+      state[colKey] = [];
+      saveLocal();
+      renderAll();
+    }
+    return items.length;
+  }
+
+  async function initFirebase() {
+    if (isPlaceholder) {
+      loadLocal();
+      renderAll();
+      return;
+    }
+    try {
+      const appMod = await import("https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js");
+      fs = await import("https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js");
+      const app = appMod.initializeApp(firebaseConfig);
+      db = fs.getFirestore(app);
+      useFirebase = true;
+
+      document.getElementById("dbDot").classList.add("live");
+      document.getElementById("dbStatus").textContent = `Live: Firestore (${DB_PREFIX}_*)`;
+      document.getElementById("configNotice").classList.add("hidden");
+
+      let renderTimer = null;
+      const scheduleRender = () => {
+        clearTimeout(renderTimer);
+        renderTimer = setTimeout(() => renderAll(), 120);
+      };
+      Object.keys(COL).forEach(key => {
+        fs.onSnapshot(fs.collection(db, COL[key]), snap => {
+          state[key] = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+          scheduleRender();
+        }, err => {
+          console.error(err);
+          document.getElementById("dbDot").className = "dot err";
+          document.getElementById("dbStatus").textContent = "Error Koneksi Firestore";
+        });
+      });
+    } catch (err) {
+      console.error("Fallback local:", err);
+      loadLocal();
+      renderAll();
+    }
+  }
+
+  // UI Rendering
+  let dtChartInstance = null;
+
+  function renderAll() {
+    renderJpt();
+    renderJpr();
+    renderInputSelectors();
+    renderBatchShift();
+    renderDowntime();
+    renderOee();
+    renderSpv();
+  }
+
+  function hariTanggalToKey(r) {
+    const iso = parseExcelDateToIso(r.tanggal || "");
+    const raw = String(r.hari_tanggal || "");
+    const bulanMap = {
+      januari: "01", februari: "02", maret: "03", april: "04", mei: "05", juni: "06",
+      juli: "07", agustus: "08", september: "09", oktober: "10", november: "11", desember: "12"
+    };
+    const m = raw.match(/(\d{1,2})\s+([a-zA-Z]+)\s+(\d{4})/);
+    if (m) {
+      const mo = bulanMap[m[2].toLowerCase()];
+      if (mo) return `${m[3]}${mo}${m[1].padStart(2, "0")}`;
+    }
+    if (/^\d{4}-\d{2}-\d{2}$/.test(iso)) return iso.replace(/-/g, "");
+    return "99999999";
+  }
+
+  function buildBatchStatusMap() {
+    const map = {};
+    const rank = { "Belum dikerjakan": 0, "Belum selesai": 1, "Not OK": 2, "Ended": 3 };
+    state.batches.forEach(b => {
+      const k = batchKey(b.no_batch);
+      if (!k) return;
+      const st = b.selesai ? (b.hasil === "OK" ? "Ended" : "Not OK") : "Belum selesai";
+      if (!map[k] || (rank[st] ?? 0) >= (rank[map[k]] ?? 0)) {
+        map[k] = st;
+      }
+    });
+    return map;
+  }
+
+  function renderJpt() {
+    const fTgl = document.getElementById("jptFilterTgl").value;
+    const fMesin = document.getElementById("jptFilterMesin").value;
+    const selMesin = document.getElementById("jptFilterMesin");
+    const mesinUnik = [...new Set(state.jpt_baris.map(x => x.mesin).filter(Boolean))].sort();
+    selMesin.innerHTML = `<option value="">Semua mesin</option>` + mesinUnik.map(m => `<option ${m===fMesin?"selected":""}>${m}</option>`).join("");
+
+    const rows = state.jpt_baris.filter(r => (!fTgl || r.tanggal === fTgl) && (!fMesin || r.mesin === fMesin));
+    const statusMap = buildBatchStatusMap();
+
+    const counts = { "Belum dikerjakan": 0, "Belum selesai": 0, "Ended": 0 };
+    rows.forEach(r => {
+      const st = statusMap[batchKey(r.no_batch)] || "Belum dikerjakan";
+      counts[st] = (counts[st] || 0) + 1;
+    });
+    document.getElementById("jptKpi").innerHTML = Object.entries(counts)
+      .map(([k, v]) => `<div class="kpi"><div class="lbl">${k}</div><div class="val">${v}</div></div>`).join("");
+
+    const tbody = document.querySelector("#jptTable tbody");
+    let html = "", lastGrp = "";
+    const mesinOrder = {
+      "Nautamix 1": 1, "Nautamix 2": 2, "Nautamix 3": 3, "Nautamix 4": 4,
+      "SM 4": 5, "Metdec 1": 6, "Metdec 2": 7, "Metdec 3": 8,
+      "FM 11 (Leepack)": 9, "FM 12": 10, "FM 13": 11, "FM 14": 12,
+      "Cartoning": 13, "Manual": 14
+    };
+    rows.sort((a, b) => {
+      const ka = hariTanggalToKey(a);
+      const kb = hariTanggalToKey(b);
+      if (ka !== kb) return ka.localeCompare(kb);
+      const ma = mesinOrder[a.mesin] ?? 99;
+      const mb = mesinOrder[b.mesin] ?? 99;
+      if (ma !== mb) return ma - mb;
+      return `${a.waktu || ""}|${a.no_batch || ""}`.localeCompare(`${b.waktu || ""}|${b.no_batch || ""}`);
+    }).forEach(r => {
+      const grp = `${r.hari_tanggal || r.tanggal}|${r.mesin}`;
+      if (grp !== lastGrp) {
+        lastGrp = grp;
+        const lineLabel = MESIN_KE_LINE[r.mesin] || r.mesin || "Line JPT";
+        html += `<tr class="grp-row"><td colspan="6">${lineLabel} — ${r.hari_tanggal || fmtDateId(r.tanggal)}</td></tr>`;
+      }
+      const stApp = statusMap[batchKey(r.no_batch)] || "Belum dikerjakan";
+      const stLabel = r.status_por ? `${stApp} (${r.status_por})` : stApp;
+      const pill = stApp === "Ended" ? "pill-ok" : stApp === "Belum selesai" ? "pill-warn" : "pill-info";
+      const porVal = r.no_por || cariPor(r.no_batch) || "-";
+      const waktuVal = formatWaktuExcel(r.waktu);
+      const matchBatch = state.batches.find(b => normalizeBatchKey(b.no_batch) === normalizeBatchKey(r.no_batch) && b.produk);
+      const prodVal = (r.produk && r.produk !== "(Tanpa nama produk)") ? r.produk : (matchBatch ? matchBatch.produk : "-");
+      html += `<tr><td>${porVal}</td><td>${prodVal}</td><td>${r.no_batch}</td><td class="right">${Number(r.qty||0).toLocaleString("id-ID")}</td><td>${waktuVal}</td><td><span class="pill ${pill}">${stLabel}</span></td></tr>`;
+    });
+    if (rows.length > 500) {
+      html += `<tr><td colspan="6" style="text-align:center;color:var(--warn);">Menampilkan ${rows.length} baris JPT (mode cepat).</td></tr>`;
+    }
+    tbody.innerHTML = html || `<tr><td colspan="6" style="text-align:center;color:var(--muted);">Belum ada data JPT.</td></tr>`;
+    const elUpd = document.getElementById("jptLastUpdate");
+    const elRem = document.getElementById("jptReminder");
+    if (state.jpt_baris.length) {
+      const latest = [...state.jpt_baris].sort((a, b) =>
+        `${a.tanggal_upload || ""}|${String(a.revisi||0).padStart(4,"0")}|${a.jam_upload || ""}`
+          .localeCompare(`${b.tanggal_upload || ""}|${String(b.revisi||0).padStart(4,"0")}|${b.jam_upload || ""}`)
+      ).pop();
+      const rev = Number(latest?.revisi || 1);
+      const jam = latest?.jam_upload || "-";
+      const tgl = latest?.tanggal_upload || latest?.tanggal || "";
+      const uploader = latest?.upload_by || "-";
+      if (elUpd) elUpd.textContent = `Rev #${rev} · ${jam} · Upload oleh: ${uploader} · Total: ${state.jpt_baris.length} baris · Ref: ${fmtDateId(tgl)}`;
+      const seenKey = `${DB_PREFIX}_seen_jpt_rev`;
+      const curSig = `${tgl}|${rev}|${jam}|${state.jpt_baris.length}`;
+      const prevSig = localStorage.getItem(seenKey);
+      if (elRem) {
+        if (prevSig && prevSig !== curSig) {
+          elRem.className = "notice";
+          elRem.innerHTML = `<strong>Reminder Jadwal JPT Direvisi (Rev #${rev} · ${jam}):</strong> Cek kembali batch yang sedang diinput foreman. Data batch lama tetap aman, pastikan BN tidak berubah. <button class="btn btn-secondary btn-sm" style="margin-left:8px;" onclick="localStorage.setItem('${seenKey}','${curSig}');this.parentElement.classList.add('hidden');">Mengerti</button>`;
+          elRem.classList.remove("hidden");
+        } else {
+          if (!prevSig) localStorage.setItem(seenKey, curSig);
+          elRem.classList.add("hidden");
+        }
+      }
+    } else {
+      if (elUpd) elUpd.textContent = "";
+      if (elRem) elRem.classList.add("hidden");
+    }
+  }
+
+  function renderJpr() {
+    const fTgl = document.getElementById("jprFilterTgl").value;
+    const fMesin = document.getElementById("jprFilterMesin").value;
+
+    const allowed = ["Manual Kemas", "Masema", "Leepack"];
+    const rows = state.jpr_baris.filter(r =>
+      allowed.includes(r.mesin) &&
+      (!fTgl || r.rencana_kemas === fTgl || r.tanggal === fTgl || r.tanggal_upload === fTgl) &&
+      (!fMesin || r.mesin === fMesin)
+    );
+
+    const statusMap = buildBatchStatusMap();
+
+    const counts = { "Belum dikerjakan": 0, "Belum selesai": 0, "Ended": 0 };
+    rows.forEach(r => {
+      const st = statusMap[batchKey(r.no_batch)] || "Belum dikerjakan";
+      counts[st] = (counts[st] || 0) + 1;
+    });
+    document.getElementById("jprKpi").innerHTML = Object.entries(counts)
+      .map(([k, v]) => `<div class="kpi"><div class="lbl">${k}</div><div class="val">${v}</div></div>`).join("");
+
+    const tbody = document.querySelector("#jprTable tbody");
+    let html = "", lastGrp = "";
+    rows
+      .sort((a, b) => `${a.mesin}|${a.rencana_kemas || ""}|${a.no_batch}`.localeCompare(`${b.mesin}|${b.rencana_kemas || ""}|${b.no_batch}`))
+      .forEach(r => {
+        const grp = `${r.mesin}`;
+        if (grp !== lastGrp) {
+          lastGrp = grp;
+          const tglLabel = r.tanggal_upload ? ` — Upload ${fmtDateId(r.tanggal_upload)}` : "";
+          html += `<tr class="grp-row"><td colspan="7">${r.mesin.toUpperCase()}${tglLabel}</td></tr>`;
+        }
+        const st = statusMap[batchKey(r.no_batch)] || "Belum dikerjakan";
+        const pill = st === "Ended" ? "pill-ok" : st === "Belum selesai" ? "pill-warn" : "pill-info";
+        html += `<tr><td>${r.no_por || cariPor(r.no_batch) || "-"}</td><td>${r.nama_produk}</td><td>${r.no_batch}</td><td class="right">${Number(r.qty_actual || 0).toLocaleString("id-ID")}</td><td class="right">${Number(r.qty_karton || 0).toLocaleString("id-ID")}</td><td>${formatRencanaKemas(r.rencana_kemas)}</td><td><span class="pill ${pill}">${st}</span></td></tr>`;
+      });
+
+    tbody.innerHTML = html || `<tr><td colspan="7" style="text-align:center;color:var(--muted);">Belum ada data JPR (Manual Kemas / Masema / Leepack).</td></tr>`;
+    const elUpd = document.getElementById("jprLastUpdate");
+    const elRem = document.getElementById("jprReminder");
+    if (state.jpr_baris.length) {
+      const latest = [...state.jpr_baris].sort((a, b) =>
+        `${a.tanggal_upload || ""}|${String(a.revisi||0).padStart(4,"0")}|${a.jam_upload || ""}`
+          .localeCompare(`${b.tanggal_upload || ""}|${String(b.revisi||0).padStart(4,"0")}|${b.jam_upload || ""}`)
+      ).pop();
+      const rev = Number(latest?.revisi || 1);
+      const jam = latest?.jam_upload || "-";
+      const tgl = latest?.tanggal_upload || latest?.tanggal || "";
+      const uploader = latest?.upload_by || "-";
+      if (elUpd) elUpd.textContent = `Rev #${rev} · ${jam} · Upload oleh: ${uploader} · Total: ${state.jpr_baris.length} baris · Upload: ${fmtDateId(tgl)}`;
+      const seenKey = `${DB_PREFIX}_seen_jpr_rev`;
+      const curSig = `${tgl}|${rev}|${jam}|${state.jpr_baris.length}`;
+      const prevSig = localStorage.getItem(seenKey);
+      if (elRem) {
+        if (prevSig && prevSig !== curSig) {
+          elRem.className = "notice";
+          elRem.innerHTML = `<strong>Reminder Jadwal JPR Direvisi (Rev #${rev} · ${jam}):</strong> Cek kembali batch repack yang sedang berjalan. <button class="btn btn-secondary btn-sm" style="margin-left:8px;" onclick="localStorage.setItem('${seenKey}','${curSig}');this.parentElement.classList.add('hidden');">Mengerti</button>`;
+          elRem.classList.remove("hidden");
+        } else {
+          if (!prevSig) localStorage.setItem(seenKey, curSig);
+          elRem.classList.add("hidden");
+        }
+      }
+    } else {
+      if (elUpd) elUpd.textContent = "";
+      if (elRem) elRem.classList.add("hidden");
+    }
+  }
+
+  function renderInputSelectors() {
+    const aktif = state.batches.filter(b => !b.selesai && b.status !== "Valid");
+    document.getElementById("hsBatch").innerHTML = aktif.length
+      ? aktif.map(b => `<option value="${b.id}">${b.no_batch} · ${b.mesin} · ${Number(b.total||0)}/${Number(b.target||0)} kg</option>`).join("")
+      : `<option value="">-- Tidak ada batch aktif --</option>`;
+
+    const forDt = state.batches.filter(b => b.status !== "Valid");
+    document.getElementById("dtBatch").innerHTML = forDt.length
+      ? forDt.map(b => `<option value="${b.id}">${b.no_batch} · ${b.no_por||"-"} · ${b.mesin}</option>`).join("")
+      : `<option value="">-- Tidak ada batch --</option>`;
+  }
+
+  function renderBatchShift() {
+    const tbody = document.querySelector("#batchShiftTable tbody");
+    tbody.innerHTML = state.batches.map(b => {
+      const m = hitungMetrik(b);
+      const st = b.status_hold || (b.selesai ? b.status : "Belum selesai");
+      const pill = st === "Valid" ? "pill-ok" : (st === "Hold" || st === "Retur RM") ? "pill-err" : "pill-warn";
+      return `<tr><td>${b.no_por||"-"}</td><td>${b.no_batch}</td><td>${b.produk}</td><td>${b.mesin}</td><td><span class="pill ${pill}">${st}</span></td><td>${b.mulai||"-"}</td><td>${b.selesai||"-"}</td><td class="right">${Number(b.target||0)}</td><td class="right">${Number(b.total||0)}</td><td class="right">${Number(b.waste||0)}</td><td class="right">${m.dt}</td><td class="right">${m.OEE!==null?m.OEE.toFixed(1)+"%":"-"}</td><td>${b.foreman||"-"}</td></tr>`;
+    }).join("") || `<tr><td colspan="13" style="text-align:center;color:var(--muted);">Belum ada batch.</td></tr>`;
+  }
+
+  function renderDowntime() {
+    const tbody = document.querySelector("#dtTable tbody");
+    tbody.innerHTML = state.downtimes.map(d => {
+      const b = state.batches.find(x => x.id === d.batch_id) || {};
+      return `<tr><td>${b.no_por||"-"}</td><td>${b.no_batch||"-"}</td><td>${b.mesin||"-"}</td><td>${fmtDateId(d.tanggal)}</td><td>${d.shift||"-"}</td><td>${d.kategori}</td><td class="right">${d.durasi}</td><td>${d.ket||"-"}</td></tr>`;
+    }).join("") || `<tr><td colspan="8" style="text-align:center;color:var(--muted);">Belum ada downtime.</td></tr>`;
+  }
+
+  function renderOee() {
+    const onlyValid = document.getElementById("oeeOnlyValid").checked;
+    const rows = state.batches.filter(b => b.hasil === "OK" && b.selesai && (!onlyValid || b.status === "Valid"));
+    let sumRun = 0, sumCyc = 0, sumGood = 0, sumTot = 0, sumStd = 0, sumTotP = 0;
+    const dtMap = {};
+    rows.forEach(b => {
+      const m = hitungMetrik(b);
+      sumRun += m.runMin; sumCyc += Number(b.cycle || 0);
+      sumGood += m.good; sumTot += Number(b.total || 0);
+      if (m.stdOut > 0) { sumStd += m.stdOut; sumTotP += Number(b.total || 0); }
+      state.downtimes.filter(d => d.batch_id === b.id).forEach(d => {
+        dtMap[d.kategori] = (dtMap[d.kategori] || 0) + Number(d.durasi || 0);
+      });
+    });
+    const A = sumCyc > 0 ? (sumRun / sumCyc) * 100 : null;
+    const P = sumStd > 0 ? (sumTotP / sumStd) * 100 : null;
+    const Q = sumTot > 0 ? (sumGood / sumTot) * 100 : null;
+    const OEE = (A !== null && P !== null && Q !== null) ? (A * P * Q) / 10000 : null;
+
+    document.getElementById("oeeKpi").innerHTML = [
+      ["OEE", OEE], ["Availability", A], ["Productivity", P], ["Quality", Q]
+    ].map(([l, v]) => `<div class="kpi"><div class="lbl">${l}</div><div class="val">${v!==null?v.toFixed(1)+"%":"-"}</div></div>`).join("");
+
+    document.querySelector("#oeeTable tbody").innerHTML = rows.map(b => {
+      const m = hitungMetrik(b);
+      return `<tr><td>${b.no_por||"-"}</td><td>${b.no_batch}</td><td>${b.produk}</td><td>${b.mesin}</td><td>${b.status}</td><td>${fmtDateId(b.tanggal)}</td><td class="right">${m.A!==null?m.A.toFixed(1)+"%":"-"}</td><td class="right">${m.P!==null?m.P.toFixed(1)+"%":"-"}</td><td class="right">${m.Q!==null?m.Q.toFixed(1)+"%":"-"}</td><td class="right">${m.OEE!==null?m.OEE.toFixed(1)+"%":"-"}</td><td class="right">${Number(b.total||0)}</td><td class="right">${Number(b.waste||0)}</td><td class="right">${m.dt}</td></tr>`;
+    }).join("") || `<tr><td colspan="13" style="text-align:center;color:var(--muted);">Belum ada batch OK.</td></tr>`;
+
+    const ctx = document.getElementById("dtChart");
+    if (dtChartInstance) dtChartInstance.destroy();
+    const labels = Object.keys(dtMap);
+    const data = Object.values(dtMap);
+    dtChartInstance = new Chart(ctx, {
+      type: "bar",
+      data: { labels, datasets: [{ label: "Durasi (menit)", data, backgroundColor: "#14b8a6" }] },
+      options: {
+        indexAxis: "y",
+        responsive: true,
+        plugins: { legend: { display: false } },
+        scales: { x: { ticks: { color: getComputedStyle(document.documentElement).getPropertyValue("--muted").trim() || "#94a3b8" }, grid: { color: getComputedStyle(document.documentElement).getPropertyValue("--border").trim() || "#1f2937" } }, y: { ticks: { color: getComputedStyle(document.documentElement).getPropertyValue("--text").trim() || "#f1f5f9" }, grid: { display: false } } }
+      }
+    });
+  }
+
+  function renderSpv() {
+    document.querySelector("#stdTable tbody").innerHTML = state.standar.map(s =>
+      `<tr><td>${s.mesin}</td><td>${s.produk}</td><td class="right">${s.std_jam}</td></tr>`
+    ).join("") || `<tr><td colspan="3" style="text-align:center;color:var(--muted);">Belum ada standar.</td></tr>`;
+
+    document.querySelector("#spvTable tbody").innerHTML = state.batches.map(b => {
+      const m = hitungMetrik(b);
+      const st = b.status_hold || (b.selesai ? b.status : "Belum selesai");
+      return `<tr><td>${b.no_por||"-"}</td><td>${b.no_batch}</td><td>${b.produk}</td><td>${b.mesin}</td><td>${st}</td><td>${b.validator||"-"}</td><td class="right">${Number(b.total||0)}</td><td class="right">${m.OEE!==null?m.OEE.toFixed(1)+"%":"-"}</td>
+      <td class="row-actions">
+        ${b.selesai && b.status !== "Valid" ? `<button class="btn btn-sm" onclick="window.__validasi('${b.id}')">Validasi</button>` : ""}
+        ${b.status === "Valid" ? `<button class="btn btn-secondary btn-sm" onclick="window.__batalValid('${b.id}')">Batal</button>` : ""}
+        ${b.status_hold === "Hold" ? `<button class="btn btn-warn btn-sm" onclick="window.__putusHold('${b.id}')">Terapkan Hold</button>` : ""}
+        <button class="btn btn-danger btn-sm" onclick="window.__hapusBatch('${b.id}')">Hapus</button>
+      </td></tr>`;
+    }).join("") || `<tr><td colspan="8" style="text-align:center;color:var(--muted);">Belum ada batch.</td></tr>`;
+  }
+
+  // Global action handlers for SPV table buttons
+  window.__validasi = async (id) => {
+    const nama = document.getElementById("spvNama").value.trim() || "SPV";
+    const b = state.batches.find(x => x.id === id);
+    if (!b) return;
+    if (!(await confirmYesNo(`Validasi batch ${b.no_batch} sebagai ${nama}?`, "Konfirmasi Validasi"))) return;
+    await putDoc("batches", { ...b, status: "Valid", validator: nama });
+    toast(`Batch ${b.no_batch} divalidasi oleh ${nama}.`);
+  };
+  window.__batalValid = async (id) => {
+    const b = state.batches.find(x => x.id === id);
+    if (!b) return;
+    if (!(await confirmYesNo(`Batalkan validasi batch ${b.no_batch}?`, "Konfirmasi Batal Validasi"))) return;
+    await putDoc("batches", { ...b, status: "Menunggu", validator: "" });
+    toast(`Validasi batch ${b.no_batch} dibatalkan.`);
+  };
+  window.__putusHold = async (id) => {
+    const b = state.batches.find(x => x.id === id);
+    if (!b) return;
+    const aksi = document.getElementById("spvHoldAksi").value;
+    const tglKep = document.getElementById("spvHoldTgl").value || todayStr();
+    if (!(await confirmYesNo(`Terapkan keputusan Hold (${aksi}) pada batch ${b.no_batch}?`, "Konfirmasi Hold"))) return;
+    if (aksi === "Ended") {
+      await putDoc("batches", { ...b, status_hold: "", hasil: "OK", status: "Menunggu", selesai: b.selesai || "14:00", cycle: b.cycle || 240, tgl_selesai: tglKep });
+    } else {
+      await putDoc("batches", { ...b, status_hold: aksi, jadwal_ulang: tglKep, status: aksi });
+    }
+    toast(`Keputusan Hold (${aksi}) diterapkan pada ${b.no_batch}.`);
+  };
+  window.__hapusBatch = async (id) => {
+    const b = state.batches.find(x => x.id === id);
+    if (!(await confirmYesNo(`Hapus batch ${b ? b.no_batch : id}?`, "Konfirmasi Hapus"))) return;
+    await delDoc("batches", id);
+    toast("Batch dihapus.");
+  };
+
+  // Setup static UI controls
+  const today = todayStr();
+  ["sesiTanggal", "jptFilterTgl", "expTgl", "spvHoldTgl"].forEach(id => {
+    document.getElementById(id).value = today;
+  });
+  ["inMesin", "stdMesin"].forEach(id => {
+    document.getElementById(id).innerHTML = MESIN.map(m => `<option value="${m}">${m}</option>`).join("");
+  });
+  document.getElementById("dtKategori").innerHTML = KATEGORI.map(k => `<option value="${k}">${k}</option>`).join("");
+
+  // Tab navigation
+  document.querySelectorAll(".tab-btn").forEach(btn => {
+    btn.addEventListener("click", () => {
+      document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
+      document.querySelectorAll(".tab-panel").forEach(p => p.classList.add("hidden"));
+      btn.classList.add("active");
+      document.getElementById(`tab-${btn.dataset.tab}`).classList.remove("hidden");
+    });
+  });
+
+  // Auto-fill kg/karton & No POR
+  document.getElementById("inProduk").addEventListener("input", e => {
+    document.getElementById("inKgCtn").value = ekstrakKgDariProduk(e.target.value) || "";
+  });
+  document.getElementById("inNoBatch").addEventListener("blur", e => {
+    if (!document.getElementById("inNoPor").value.trim()) {
+      document.getElementById("inNoPor").value = cariPor(e.target.value);
+    }
+  });
+
+  // Form listeners
+  document.getElementById("btnHapusSemuaJpt").addEventListener("click", async () => {
+    const total = state.jpt_baris.length;
+    if (!total) return toast("Data JPT sudah kosong.");
+    if (!(await confirmYesNo(`Hapus semua ${total} data JPT?`, "Konfirmasi Hapus JPT"))) return;
+    const deleted = await clearCollectionChunked("jpt_baris", 400);
+    toast(`${deleted} data JPT berhasil dihapus.`);
+  });
+  document.getElementById("btnHapusSemuaJpr").addEventListener("click", async () => {
+    const total = state.jpr_baris.length;
+    if (!total) return toast("Data JPR sudah kosong.");
+    if (!(await confirmYesNo(`Hapus semua ${total} data JPR?`, "Konfirmasi Hapus JPR"))) return;
+    const deleted = await clearCollectionChunked("jpr_baris", 400);
+    toast(`${deleted} data JPR berhasil dihapus.`);
+  });
+
+  document.getElementById("jptFilterTgl").addEventListener("change", renderJpt);
+  document.getElementById("jptFilterMesin").addEventListener("change", renderJpt);
+  document.getElementById("jprFilterTgl").addEventListener("change", renderJpr);
+  document.getElementById("jprFilterMesin").addEventListener("change", renderJpr);
+  document.getElementById("oeeOnlyValid").addEventListener("change", renderOee);
+
+  document.getElementById("btnMulaiBatch").addEventListener("click", async () => {
+    const foreman = document.getElementById("sesiForeman").value;
+    const no_batch = document.getElementById("inNoBatch").value.trim();
+    const produk = document.getElementById("inProduk").value.trim();
+    const mesin = document.getElementById("inMesin").value;
+    const mulai = document.getElementById("inMulai").value;
+    const target = Number(document.getElementById("inTarget").value || 0);
+    if (!foreman || !no_batch || !produk || !mulai || !target) {
+      toast("Lengkapi foreman, no batch, produk, jam mulai, dan target.");
+      return;
+    }
+    const no_por = document.getElementById("inNoPor").value.trim() || cariPor(no_batch);
+    const kg_per_ctn = Number(document.getElementById("inKgCtn").value || ekstrakKgDariProduk(produk) || 0);
+    await putDoc("batches", {
+      id: uid("b"), tanggal: document.getElementById("sesiTanggal").value,
+      shift: Number(document.getElementById("sesiShift").value), foreman,
+      no_por, no_batch, produk, mesin, mulai, selesai: "", cycle: 0,
+      hasil: "", total: 0, waste: 0, waste_pm: 0, std_jam: cariStandar(mesin, produk),
+      target, kg_per_ctn, status: "Menunggu", validator: "", status_hold: "", alasan_hold: ""
+    });
+    toast(`Batch ${no_batch} dimulai.`);
+    document.getElementById("inNoBatch").value = "";
+    document.getElementById("inNoPor").value = "";
+  });
+
+  document.getElementById("btnSimpanHasil").addEventListener("click", async () => {
+    const bid = document.getElementById("hsBatch").value;
+    const b = state.batches.find(x => x.id === bid);
+    if (!b) return toast("Pilih batch aktif dulu.");
+    const addTot = Number(document.getElementById("hsTotal").value || 0);
+    const addWaste = Number(document.getElementById("hsWaste").value || 0);
+    const addWastePm = Number(document.getElementById("hsWastePm").value || 0);
+    const istirahat = Number(document.getElementById("hsIstirahat").value || 0);
+    const stProd = document.getElementById("hsStatus").value;
+    const paksa = document.getElementById("hsPaksa").checked;
+    const jamSelesai = document.getElementById("hsSelesai").value;
+    const cat = document.getElementById("hsCatatan").value.trim();
+
+    if (addWaste > addTot) return toast("Waste tidak boleh melebihi hasil shift.");
+    const newTot = Number(b.total || 0) + addTot;
+    const newWaste = Number(b.waste || 0) + addWaste;
+    const newWastePm = Number(b.waste_pm || 0) + addWastePm;
+
+    await putDoc("hasil_shift", {
+      id: uid("hs"), batch_id: bid, tanggal: document.getElementById("sesiTanggal").value,
+      shift: Number(document.getElementById("sesiShift").value), foreman: document.getElementById("sesiForeman").value,
+      total: addTot, waste: addWaste, waste_pm: addWastePm, istirahat
+    });
+
+    const isHold = stProd === "Hold";
+    const isEnded = !isHold && (paksa || (b.target > 0 && newTot >= b.target));
+    const upd = { ...b, total: newTot, waste: newWaste, waste_pm: newWastePm };
+
+    if (isHold) {
+      upd.hasil = "Hold"; upd.status_hold = "Hold"; upd.alasan_hold = cat; upd.status = "Menunggu Hold";
+    } else if (isEnded) {
+      if (!jamSelesai) return toast("Isi jam selesai untuk batch yang Ended.");
+      const [h1, m1] = (b.mulai || "06:00").split(":").map(Number);
+      const [h2, m2] = jamSelesai.split(":").map(Number);
+      let diff = (h2 * 60 + m2) - (h1 * 60 + m1);
+      if (diff <= 0) diff += 1440;
+      upd.selesai = jamSelesai;
+      upd.cycle = Math.max(diff - istirahat, 1);
+      upd.hasil = "OK";
+      upd.status_hold = "";
+      upd.tgl_selesai = document.getElementById("sesiTanggal").value;
+      upd.shift_selesai = Number(document.getElementById("sesiShift").value);
+    }
+    await putDoc("batches", upd);
+    toast(`Hasil shift tersimpan untuk ${b.no_batch}.`);
+  });
+
+  document.getElementById("btnSimpanDt").addEventListener("click", async () => {
+    const bid = document.getElementById("dtBatch").value;
+    if (!bid) return toast("Pilih batch terlebih dahulu.");
+    await putDoc("downtimes", {
+      id: uid("dt"), batch_id: bid,
+      tanggal: document.getElementById("sesiTanggal").value,
+      shift: Number(document.getElementById("sesiShift").value),
+      kategori: document.getElementById("dtKategori").value,
+      durasi: Number(document.getElementById("dtDurasi").value || 0),
+      ket: document.getElementById("dtKet").value.trim()
+    });
+    document.getElementById("dtKet").value = "";
+    toast("Downtime tersimpan.");
+  });
+
+  document.getElementById("btnSimpanStd").addEventListener("click", async () => {
+    const mesin = document.getElementById("stdMesin").value;
+    const produk = document.getElementById("stdProduk").value.trim();
+    const std_jam = Number(document.getElementById("stdJam").value || 0);
+    if (!produk || std_jam <= 0) return toast("Isi nama produk dan standar > 0.");
+    const id = `std_${mesin}_${produk}`.replace(/[^a-zA-Z0-9_]/g, "_").toLowerCase();
+    await putDoc("standar", { id, mesin, produk, std_jam });
+    toast("Standar tersimpan.");
+    document.getElementById("stdProduk").value = "";
+  });
+
+  // Upload Excel JPT / JPR (Web Worker + Firestore writeBatch)
+  document.getElementById("jptFile").addEventListener("change", async e => {
+    const file = e.target.files[0];
+    if (!file) return;
+    if (!(await confirmYesNo(`Upload file JPT "${file.name}"? Data JPT aktif akan diganti dengan isi file ini.`, "Konfirmasi Upload JPT"))) { e.target.value=""; return; }
+    e.target.disabled = true;
+    toast("Membaca JPT di background (anti-freeze)...");
+    try {
+      const buf = await file.arrayBuffer();
+      const { rows, truncated, sheetName } = await parseExcelSafe(
+        buf,
+        ["hari/tanggal", "no por", "no bor", "product", "no batch", "jumlah", "waktu", "keterangan"],
+        { maxRows: 15000, maxCols: 7, maxEmptyStreak: 80 }
+      );
+      console.log("JPT sheet:", sheetName, "raw rows:", rows.length, "headers:", Object.keys(rows[0] || {}), "sample:", rows[0]);
+
+      const fallbackTgl = document.getElementById("jptFilterTgl").value || todayStr();
+      const lineMap = {
+        "N1": "Nautamix 1", "N2": "Nautamix 2", "N3": "Nautamix 3", "N4": "Nautamix 4",
+        "SM4": "SM 4", "METDEC 1": "Metdec 1", "METDEC 2": "Metdec 2", "METDEC 3": "Metdec 3",
+        "FM11": "FM 11 (Leepack)", "FM12": "FM 12", "FM13": "FM 13", "FM14": "FM 14",
+        "KARTONING": "Cartoning", "CARTONING": "Cartoning", "MANUAL": "Manual"
+      };
+
+      function normalizeLineName(raw) {
+        const s = String(raw || "").toUpperCase().replace(/\s+/g, " ").trim();
+        if (!s) return "";
+        if (lineMap[s]) return lineMap[s];
+        if (/^N\s*1$|^NAUTAMIX\s*1$/i.test(s)) return "Nautamix 1";
+        if (/^N\s*2$|^NAUTAMIX\s*2$/i.test(s)) return "Nautamix 2";
+        if (/^N\s*3$|^NAUTAMIX\s*3$/i.test(s)) return "Nautamix 3";
+        if (/^N\s*4$|^NAUTAMIX\s*4$/i.test(s)) return "Nautamix 4";
+        if (/^SM\s*4$/i.test(s)) return "SM 4";
+        if (/^METDEC\s*1$/i.test(s)) return "Metdec 1";
+        if (/^METDEC\s*2$/i.test(s)) return "Metdec 2";
+        if (/^METDEC\s*3$/i.test(s)) return "Metdec 3";
+        if (/FM\s*11|LEEPACK/i.test(s)) return "FM 11 (Leepack)";
+        if (/^FM\s*12$/i.test(s)) return "FM 12";
+        if (/^FM\s*13$/i.test(s)) return "FM 13";
+        if (/^FM\s*14$/i.test(s)) return "FM 14";
+        if (/KARTONING|CARTONING/i.test(s)) return "Cartoning";
+        if (/MANUAL/i.test(s)) return "Manual";
+        return "";
+      }
+
+      const prevJptRevs = state.jpt_baris
+        .filter(x => x.tanggal_upload === todayStr())
+        .map(x => Number(x.revisi || 0));
+      const nextJptRev = (prevJptRevs.length ? Math.max(...prevJptRevs) : 0) + 1;
+
+      let curHariTgl = "";
+      let curMesin = "";
+      let curProdukGroup = "";
+      let skipSection = false;
+      const docs = [];
+
+      for (const r of rows) {
+        const vals = Array.isArray(r.__cells) ? r.__cells : [];
+        const c0 = String(vals[0] ?? "").replace(/\u00a0/g, " ").trim();
+        const c1 = String(vals[1] ?? "").replace(/\u00a0/g, " ").trim();
+        const c2 = String(vals[2] ?? "").replace(/\u00a0/g, " ").trim();
+        const c3 = String(vals[3] ?? "").replace(/\u00a0/g, " ").trim();
+        const c4 = vals[4] ?? "";
+        const c5 = vals[5] ?? "";
+        const c6 = String(vals[6] ?? "").replace(/\u00a0/g, " ").trim();
+
+        // Deteksi kolom dengan pickField terlebih dahulu (anti-geser walaupun kolom Hari/Tanggal dihapus)
+        const pHari = String(pickField(r, ["Hari/Tanggal", "Hari / Tanggal", "Tanggal"])).trim();
+        const pPor = String(pickField(r, ["No BOR", "BOR", "No Por", "No POR", "POR"])).trim();
+        const pProd = String(pickField(r, ["Product Description", "Product", "Produk", "Nama Produk"])).trim();
+        const pBn = normalizeBatchKey(pickField(r, ["No Batch", "BN", "Batch"]));
+        const pQty = pickField(r, ["Jumlah (Kg)", "Jumlah Kg", "Qty"]);
+        const pWaktu = pickField(r, ["Waktu", "Jam"]);
+
+        // Fallback posisi: jika c0 kosong/bukan tanggal & c2 seperti nomor batch (mulai angka panjang) -> format geser (A=POR, B=Produk, C=Batch)
+        const shifted = !pHari && (/^\d{6,}/.test(c2) || (c1 && /[a-zA-Z]{3,}/.test(c1) && /^\d/.test(c2)));
+        const hariRaw = pHari || (shifted ? "" : c0);
+        const porRaw = pPor || (shifted ? c0 : c1);
+        const colC = pProd || (shifted ? c1 : c2);
+        const bnRaw = pBn || normalizeBatchKey(shifted ? c2 : c3);
+        const qtyRaw = parseNumberSafe(pQty !== "" ? pQty : (shifted ? c3 : c4));
+        const waktuRaw = formatWaktuExcel(pWaktu !== "" ? pWaktu : (shifted ? c4 : c5));
+
+        if (hariRaw && !/^(senin|selasa|rabu|kamis|jumat|sabtu|minggu),/i.test(hariRaw) === false) {
+          curHariTgl = hariRaw;
+        } else if (hariRaw && !bnRaw && !qtyRaw && !colC) {
+          curHariTgl = hariRaw;
+        }
+
+        const mappedLine = normalizeLineName(colC) || normalizeLineName(c0) || normalizeLineName(c1);
+        const combinedText = [c0, c1, c2, c3, c6].filter(Boolean).join(" ").trim();
+        if (/cuci\s*mesin/i.test(combinedText) && !bnRaw) continue;
+        if (/jadwal\s*produksi/i.test(combinedText) && !bnRaw) { skipSection = false; continue; }
+
+        if (/(tidak|belum)\s*terjadwal|batal(\s*loading)?|cancel|gagal\s*jadwal|mundur\s*jadwal/i.test(combinedText) && !bnRaw) {
+          skipSection = true;
+          continue;
+        }
+        if (mappedLine && !bnRaw && !qtyRaw) {
+          skipSection = false;
+          curMesin = mappedLine;
+          continue;
+        }
+        if (mappedLine) curMesin = mappedLine;
+        if (skipSection) continue;
+        if (/(batal\s*loading|tidak\s*terjadwal|gagal\s*jadwal|kendala\s*sti[ck]er?)/i.test(`${c6} ${colC}`)) {
+          continue;
+        }
+
+        // Baris pemisah tanggal / grup produk
+        if (!bnRaw && !qtyRaw) {
+          const mTgl = combinedText.match(/((?:senin|selasa|rabu|kamis|jumat|sabtu|minggu),\s*\d{1,2}\s+\w+\s+\d{4})/i);
+          if (mTgl) curHariTgl = mTgl[1];
+          if (colC && !mappedLine && !/^(senin|selasa|rabu|kamis|jumat|sabtu|minggu)/i.test(colC)) {
+            curProdukGroup = colC;
+          }
+          continue;
+        }
+
+        let prodFinal = colC;
+        if (!prodFinal || normalizeLineName(prodFinal) || normalizeBatchKey(prodFinal) === bnRaw) {
+          prodFinal = curProdukGroup || "";
+        } else {
+          curProdukGroup = prodFinal;
+        }
+
+        let porClean = String(porRaw || "").trim();
+        if (porClean && (normalizeBatchKey(porClean) === bnRaw && !/^POR/i.test(porClean))) {
+          porClean = "";
+        }
+        if (porClean && porClean === prodFinal) {
+          porClean = "";
+        }
+
+        docs.push({
+          id: uid("jpt"),
+          tanggal_upload: todayStr(),
+          jam_upload: nowTimeStr(),
+          upload_by: getUploaderName(),
+          uploader_role: document.getElementById("sesiRole")?.value || "SPV",
+          revisi: nextJptRev,
+          tanggal: fallbackTgl,
+          hari_tanggal: curHariTgl || fmtDateId(fallbackTgl),
+          no_por: porClean || "",
+          mesin: curMesin || "Nautamix 1",
+          produk: prodFinal || "(Tanpa nama produk)",
+          no_batch: bnRaw || "-",
+          qty: qtyRaw,
+          waktu: waktuRaw,
+          keterangan: c6,
+          status_por: ""
+        });
+      }
+
+
+      await clearCollectionChunked("jpt_baris", 400);
+      await putDocsChunked("jpt_baris", docs, 400);
+      jptUploadHistory.push({date:new Date().toLocaleString("id-ID"),file:file.name,count:docs.length,by:getUploaderName()||"Pengguna"});
+      localStorage.setItem(JPT_HISTORY_KEY,JSON.stringify(jptUploadHistory)); renderJptUploadHistory();
+      toast(`${docs.length} baris JPT berhasil diimpor dari "${sheetName}" (A..G)${truncated ? " (terpotong batas aman)" : ""}.`);
+    } catch (err) {
+      console.error(err);
+      toast("Gagal memproses file JPT: " + (err.message || ""));
+    } finally {
+      e.target.value = "";
+      e.target.disabled = false;
+    }
+  });
+
+  const jprInputEl = document.getElementById("jprFile");
+  if (!jprInputEl.dataset.bound) { jprInputEl.dataset.bound = "1"; jprInputEl.addEventListener("change", async e => {
+    const file = e.target.files[0];
+    if (!file) return;
+    e.target.disabled = true;
+    toast("Membaca JPR di background (anti-freeze)...");
+    try {
+      const buf = await file.arrayBuffer();
+      const { rows, truncated, sheetName } = await parseExcelSafe(
+        buf,
+        ["no batch", "batch", "bn", "nama product", "produk", "product", "qty", "rencana kemas", "por"],
+        { maxRows: 15000, maxEmptyStreak: 80 }
+      );
+      console.log("JPR sheet:", sheetName, "raw rows:", rows.length, "sample:", rows[0]);
+
+      const tglUpload = document.getElementById("jprFilterTgl").value || todayStr();
+      let curMesinJpr = "";
+      let curRencanaKemas = "";
+      const docs = [];
+      for (let i = 0; i < rows.length; i++) {
+        const r = rows[i];
+        const vals = Array.isArray(r.__cells) ? r.__cells : [];
+        const prod = String(pickField(r, ["NAMA PRODUCT", "Nama Product", "Nama Produk", "nama_produk", "Product Description", "Product", "Produk"]) || vals[1] || "").replace(/\u00a0/g, " ").trim();
+        const bn = normalizeBatchKey(pickField(r, ["NO BATCH", "No Batch", "Batch No", "Batch", "BN", "no_batch"]) || vals[2] || "");
+        const qtyActual = parseNumberSafe(pickField(r, ["Qty Actual (Kg)", "Qty Actual", "Qty", "Jumlah (Kg)", "Kg"]) || vals[6] || 0);
+        const qtyKarton = parseNumberSafe(pickField(r, ["Qty Karton", "Qty Carton", "Karton", "Carton"]) || vals[7] || 0);
+        const prodUp = prod.toUpperCase();
+
+        if (/MANUAL\s*KEMAS/i.test(prodUp)) { curMesinJpr = "Manual Kemas"; continue; }
+        if (/MASEMA/i.test(prodUp)) { curMesinJpr = "Masema"; continue; }
+        if (/LEEPACK|FM\s*11/i.test(prodUp)) { curMesinJpr = "Leepack"; continue; }
+        if (/TOLL\s*OUT|BULKY/i.test(prodUp)) { curMesinJpr = "SKIP"; continue; }
+
+        let rawRk = pickField(r, [
+          "Rencana Kemas", "Rencana kemas", "Tgl Rencana Kemas", "Tanggal Rencana Kemas",
+          "Tgl Kemas", "Tanggal Kemas", "Schedule Kemas", "Jadwal Kemas"
+        ]);
+        if (rawRk === "" || rawRk === null || rawRk === undefined) {
+          const cand = vals[9];
+          const sCand = String(cand ?? "").trim();
+          const isLineName = /^(manual|fm\s*\d+|leepack|masema|kartoning|cartoning)$/i.test(sCand);
+          rawRk = isLineName ? "" : (cand ?? "");
+        }
+        const rkIso = parseExcelDateToIso(rawRk);
+
+        if (!curMesinJpr || curMesinJpr === "SKIP") {
+          if (rkIso) curRencanaKemas = rkIso;
+          continue;
+        }
+        if (!bn && !prod && !qtyActual && !qtyKarton) {
+          if (rkIso) curRencanaKemas = rkIso;
+          continue;
+        }
+
+        const rkFinal = rkIso || curRencanaKemas || "";
+        docs.push({
+          id: `jpr_${i}_${bn || "row"}`.replace(/[^a-zA-Z0-9_-]/g, "_"),
+          tanggal_upload: tglUpload,
+          tanggal: rkFinal || tglUpload,
+          mesin: curMesinJpr,
+          no_por: cariPor(bn) || "",
+          nama_produk: prod || "(Tanpa nama produk)",
+          no_batch: bn || "-",
+          qty_actual: qtyActual,
+          qty_karton: qtyKarton,
+          rencana_kemas: rkFinal
+        });
+      }
+      const prevJprRevs = state.jpr_baris
+        .filter(x => x.tanggal_upload === todayStr())
+        .map(x => Number(x.revisi || 0));
+      const nextJprRev = (prevJprRevs.length ? Math.max(...prevJprRevs) : 0) + 1;
+      const jamJpr = nowTimeStr();
+      const uploaderJpr = getUploaderName();
+      const roleJpr = document.getElementById("sesiRole")?.value || "SPV";
+      docs.forEach(d => { d.revisi = nextJprRev; d.jam_upload = jamJpr; d.upload_by = uploaderJpr; d.uploader_role = roleJpr; });
+      await clearCollectionChunked("jpr_baris", 400);
+      await putDocsChunked("jpr_baris", docs, 400);
+      toast(`${docs.length} baris JPR berhasil diimpor dari "${sheetName}"${truncated ? " (terpotong batas aman)" : ""}.`);
+    } catch (err) {
+      console.error(err);
+      toast("Gagal memproses file JPR: " + (err.message || ""));
+    } finally {
+      e.target.value = "";
+      e.target.disabled = false;
+    }
+  }); }
+
+    // Export Excel Format Template OEE SPV (20 kolom)
+  document.getElementById("btnExportXlsx").addEventListener("click", () => {
+    const tgl = document.getElementById("expTgl").value;
+    const sh = Number(document.getElementById("expShift").value);
+    const bld = document.getElementById("expBuilding").value || "D";
+    const grp = document.getElementById("expGroup").value || "-";
+
+    const sub = state.batches.filter(b => b.tanggal === tgl && Number(b.shift) === sh);
+    const aoa = [
+      ["Date :", "", fmtDateId(tgl)],
+      ["Shift :", "", sh],
+      ["Building :", "", bld],
+      ["Group :", "", grp],
+      [],
+      [
+        "BOR No", "BN", "Product Description", "line", "Running Hour", "Target/shift",
+        "Target/shift ctn", "Target / running", "Achievement (cartons)", "Percentage",
+        "Waste RM/Bulk", "Waste PM", "AR %", "PR %", "QR %", "OEE %",
+        "Hasil cetak (kg)", "Yield", "Status", "Keterangan"
+      ]
+    ];
+    sub.forEach(b => {
+      const m = hitungMetrik(b);
+      const runH = m.runMin / 60;
+      const kgCtn = Number(b.kg_per_ctn || ekstrakKgDariProduk(b.produk) || 0);
+      const tgtCtn = kgCtn > 0 ? +(b.target / kgCtn).toFixed(2) : null;
+      const tgtRun = kgCtn > 0 && b.std_jam > 0 ? +((b.std_jam * runH) / kgCtn).toFixed(2) : null;
+      const achCtn = kgCtn > 0 ? +(b.total / kgCtn).toFixed(2) : null;
+      const pct = tgtRun ? +(achCtn / tgtRun).toFixed(4) : (b.target > 0 ? +(b.total / b.target).toFixed(4) : null);
+      const yld = b.total > 0 ? +((b.total - b.waste - (b.waste_pm || 0)) / b.total).toFixed(4) : null;
+      const ketDt = state.downtimes.filter(d => d.batch_id === b.id).map(d => `${d.kategori} (${d.durasi}m)`).join("; ");
+      aoa.push([
+        b.no_por || cariPor(b.no_batch), b.no_batch, b.produk, MESIN_KE_LINE[b.mesin] || b.mesin,
+        +runH.toFixed(2), b.target, tgtCtn, tgtRun, achCtn, pct,
+        b.waste, b.waste_pm || 0,
+        m.A !== null ? +(m.A / 100).toFixed(4) : null,
+        m.P !== null ? +(m.P / 100).toFixed(4) : null,
+        m.Q !== null ? +(m.Q / 100).toFixed(4) : null,
+        m.OEE !== null ? +(m.OEE / 100).toFixed(4) : null,
+        b.total, yld, b.status, ketDt || b.validator || ""
+      ]);
+    });
+    const wb = XLSX.utils.book_new();
+    const ws = XLSX.utils.aoa_to_sheet(aoa);
+    XLSX.utils.book_append_sheet(wb, ws, `OEE_S${sh}`);
+    XLSX.writeFile(wb, `OEE_GMK_powder_${tgl}_S${sh}.xlsx`);
+    toast("File Excel berhasil diunduh.");
+  });
+
+
+  function triggerPrintTab(tabName) {
+    document.body.classList.remove("print-jpt", "print-jpr");
+    document.body.classList.add(`print-${tabName}`);
+    const cleanup = () => {
+      document.body.classList.remove("print-jpt", "print-jpr");
+      window.removeEventListener("afterprint", cleanup);
+    };
+    window.addEventListener("afterprint", cleanup);
+    window.print();
+  }
+  document.getElementById("btnPrintJpt")?.addEventListener("click", () => triggerPrintTab("jpt"));
+  document.getElementById("btnPrintJpr")?.addEventListener("click", () => triggerPrintTab("jpr"));
+
+
+  function applyErpTheme(theme) {
+    const next = theme === "light" ? "light" : "dark";
+    document.documentElement.setAttribute("data-theme", next);
+    localStorage.setItem(`${DB_PREFIX}_theme`, next);
+    const btn = document.getElementById("btnThemeToggle");
+    if (btn) btn.textContent = next === "dark" ? "☀️ Light Mode" : "🌙 Dark Mode";
+  }
+  applyErpTheme(localStorage.getItem(`${DB_PREFIX}_theme`) || "dark");
+  document.getElementById("btnThemeToggle")?.addEventListener("click", () => {
+    const cur = document.documentElement.getAttribute("data-theme") || "dark";
+    applyErpTheme(cur === "dark" ? "light" : "dark");
+    renderOee();
+  });
+
+
+  function guardActionButton(btnId, message, title) {
+    const btn = document.getElementById(btnId);
+    if (!btn || btn.dataset.guarded) return;
+    btn.dataset.guarded = "1";
+    btn.addEventListener("click", async (ev) => {
+      if (btn.dataset.confirmed === "1") {
+        btn.dataset.confirmed = "";
+        return;
+      }
+      ev.preventDefault();
+      ev.stopImmediatePropagation();
+      const ok = await confirmYesNo(message, title);
+      if (!ok) return;
+      btn.dataset.confirmed = "1";
+      btn.click();
+    }, true);
+  }
+  guardActionButton("btnMulaiBatch", "Mulai batch baru sesuai data yang diisi?", "Konfirmasi Mulai Batch");
+  guardActionButton("btnSimpanHasil", "Simpan hasil shift batch ini?", "Konfirmasi Simpan Hasil");
+  guardActionButton("btnSimpanDt", "Simpan data downtime batch ini?", "Konfirmasi Simpan Downtime");
+  guardActionButton("btnSimpanStd", "Simpan standar output mesin & produk ini?", "Konfirmasi Simpan Standar");
+  guardActionButton("btnExportXlsx", "Unduh file Excel template OEE SPV (.xlsx)?", "Konfirmasi Ekspor Excel");
+
+  initFirebase();
+
+  // Riwayat upload JPT (tersimpan pada browser/perangkat ini)
+  const JPT_HISTORY_KEY = `${DB_PREFIX}_jpt_upload_history_v1`;
+  let jptUploadHistory = [];
+  try { jptUploadHistory = JSON.parse(localStorage.getItem(JPT_HISTORY_KEY) || "[]"); } catch { jptUploadHistory=[]; }
+  function renderJptUploadHistory(){
+    const el=document.getElementById("jptUploadHistory"); if(!el)return;
+    el.innerHTML=jptUploadHistory.length ? jptUploadHistory.slice().reverse().map(h=>`<tr><td>${escapeHtml(h.date)}</td><td>${escapeHtml(h.file)}</td><td>${h.count}</td><td>${escapeHtml(h.by)}</td></tr>`).join("") : '<tr><td colspan="4">Belum ada riwayat upload.</td></tr>';
+  }
+  document.getElementById("btnUploadJpt")?.addEventListener("click",()=>document.getElementById("jptFile").click());
+  renderJptUploadHistory();
+
+  // ================= MATRIX CUCI PRODUK =================
+  const escapeHtml = value => String(value ?? "").replace(/[&<>"']/g, ch => ({"&":"&amp;","<":"&lt;",">":"&gt;","": "&quot;", "'":"&#39;"}[ch]));
+  const MATRIX_STORE_KEY = `${DB_PREFIX}_matrix_data_v1`;
+  const MATRIX_HISTORY_KEY = `${DB_PREFIX}_matrix_history_v1`;
+  let matrixData = null;
+  let matrixHistory = [];
+  const matrixNorm = v => String(v ?? "").replace(/\u00a0/g," ").replace(/\s+/g," ").trim().toLowerCase();
+  function matrixLoadSaved(){
+    try { matrixData = JSON.parse(localStorage.getItem(MATRIX_STORE_KEY) || "null"); } catch { matrixData=null; }
+    try { matrixHistory = JSON.parse(localStorage.getItem(MATRIX_HISTORY_KEY) || "[]"); } catch { matrixHistory=[]; }
+    renderMatrix();
+  }
+  function renderMatrix(){
+    const prev=document.getElementById("matrixPrev"), next=document.getElementById("matrixNext");
+    const keepP=prev.value, keepN=next.value;
+    const names=matrixData?.products || [];
+    const opts='<option value="">-- Pilih produk --</option>'+names.map((x,i)=>`<option value="${i}">${escapeHtml(x)}</option>`).join("");
+    prev.innerHTML=opts; next.innerHTML=opts; prev.value=keepP; next.value=keepN;
+    const info=document.getElementById("matrixInfo");
+    info.textContent=matrixData ? `${matrixData.products.length} produk tersedia · Sumber: ${matrixData.fileName}` : "Belum ada data matrix yang dimuat.";
+    const body=document.getElementById("matrixHistory");
+    body.innerHTML=matrixHistory.length ? matrixHistory.slice().reverse().map(h=>`<tr><td>${escapeHtml(h.date)}</td><td>${escapeHtml(h.file)}</td><td>${h.count}</td><td>${escapeHtml(h.by)}</td></tr>`).join("") : '<tr><td colspan="4">Belum ada riwayat upload.</td></tr>';
+    updateMatrixResult();
+  }
+  function updateMatrixResult(){
+    const a=document.getElementById("matrixPrev").value, b=document.getElementById("matrixNext").value, el=document.getElementById("matrixResult");
+    if(a===""||b===""){el.className="notice";el.textContent="Pilih kedua produk untuk melihat hasil matrix.";return;}
+    const code=matrixData?.values?.[Number(a)]?.[Number(b)] || "";
+    if(/^L/i.test(code)){el.className="notice ok";el.textContent="LANJUT PROSES";}
+    else {el.className="notice";el.style.background="var(--err-bg)";el.style.borderColor="var(--danger)";el.style.color="var(--err-text)";el.textContent="WAJIB CLEANING";}
+  }
+  document.getElementById("matrixPrev").addEventListener("change",updateMatrixResult);
+  document.getElementById("matrixNext").addEventListener("change",updateMatrixResult);
+  document.getElementById("btnMatrixReset").addEventListener("click",()=>{document.getElementById("matrixPrev").value="";document.getElementById("matrixNext").value="";updateMatrixResult();});
+  document.getElementById("matrixFile").addEventListener("change",async e=>{
+    const file=e.target.files?.[0]; if(!file)return;
+    try{
+      if(!(await confirmYesNo(`Upload file matrix "${file.name}" dan mengganti data matrix aktif?`,"Konfirmasi Upload Matrix"))){e.target.value="";return;}
+      const wb=XLSX.read(await file.arrayBuffer(),{type:"array"});
+      const sheetName="Matriks Cuci Produksi";
+      const ws=wb.Sheets[sheetName];
+      if(!ws) throw new Error(`Sheet "${sheetName}" tidak ditemukan. Pastikan nama sheet sesuai.`);
+      const rows=XLSX.utils.sheet_to_json(ws,{header:1,raw:false,defval:""});
+      // Baris 13-14 adalah header produk tujuan; kolom A-B adalah produk asal.
+      const headers=[]; let group="";
+      for(let c=2;c<(rows[12]||[]).length;c++){
+        if(String(rows[12][c]||"").trim()) group=String(rows[12][c]).trim();
+        const sub=String(rows[13]?.[c]||"").trim();
+        headers.push([group,sub].filter(Boolean).join(" ").replace(/\s+/g," ").trim());
+      }
+      const products=[], values=[]; let sourceGroup="";
+      for(let r=14;r<rows.length;r++){
+        const groupCell=String(rows[r]?.[0]||"").trim(); if(groupCell) sourceGroup=groupCell;
+        const group=sourceGroup, sub=String(rows[r]?.[1]||"").trim();
+        const name=[group,sub].filter(Boolean).join(" ").replace(/\s+/g," ").trim();
+        if(!name) continue;
+        products.push(name);
+        values.push(headers.map((_,j)=>String(rows[r]?.[j+2]||"").trim().toUpperCase()));
+      }
+      if(!products.length||!headers.length) throw new Error("Data produk pada sheet matrix tidak terbaca.");
+      // Hanya produk yang mempunyai pasangan label sumber/tujuan yang cocok yang ditampilkan.
+      const destIndex=new Map(); headers.forEach((h,i)=>{if(h&&!destIndex.has(matrixNorm(h)))destIndex.set(matrixNorm(h),i);});
+      const normalizedProducts=products.map(matrixNorm);
+      const aligned=products.map((_,i)=>normalizedProducts.map(n=>{const j=destIndex.get(n);return j===undefined?"":values[i][j]||"";}));
+      const cleanProducts=products;
+      matrixData={products:cleanProducts,values:aligned,fileName:file.name,uploadedAt:new Date().toISOString()};
+      localStorage.setItem(MATRIX_STORE_KEY,JSON.stringify(matrixData));
+      matrixHistory.push({date:new Date().toLocaleString("id-ID"),file:file.name,count:cleanProducts.length,by:getUploaderName()||"Pengguna"});
+      localStorage.setItem(MATRIX_HISTORY_KEY,JSON.stringify(matrixHistory));
+      renderMatrix();
+      toast(`Matrix berhasil diunggah: ${cleanProducts.length} produk.`);
+    }catch(err){console.error(err);toast("Upload matrix gagal: "+(err.message||err));}
+    finally{e.target.value="";}
+  });
+  document.getElementById("btnMatrixDelete").addEventListener("click",async()=>{
+    if(!matrixData){toast("Data matrix sudah kosong.");return;}
+    if(!(await confirmYesNo("Hapus seluruh data matrix aktif? Riwayat upload tetap disimpan.","Konfirmasi Hapus Matrix")))return;
+    matrixData=null;localStorage.removeItem(MATRIX_STORE_KEY);renderMatrix();
+    toast("Data matrix aktif berhasil dihapus.");
+  });
+  matrixLoadSaved();
+
+</script>
+</body>
+</html>
