@@ -386,12 +386,13 @@
     </div>
     <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
       <button class="btn btn-secondary btn-sm" id="btnThemeToggle" type="button">☀️ Light Mode</button>
-      <div class="badge" id="dbBadge"><span class="dot" id="dbDot"></span><span id="dbStatus">Mode Lokal (Placeholder Config)</span></div>
+      <div class="badge" id="dbBadge"><span class="dot" id="dbDot"></span><span id="dbStatus">Menghubungkan ke Firebase...</span></div>
     </div>
   </div>
 
-  <div id="configNotice" class="notice">
-    <strong>Firebase Config masih placeholder.</strong> Buka file <code>index.html</code> dan isi objek <code>firebaseConfig</code> di bagian atas script agar data tersinkron real-time ke koleksi <code>OEE_GMK_powder_*</code>. Selama masih placeholder, aplikasi otomatis berjalan di mode lokal (<code>localStorage</code>).
+  <div id="configNotice" class="notice hidden">
+    <strong>Koneksi Firebase belum aktif.</strong>
+    <span id="configNoticeText">Periksa koneksi internet, konfigurasi Firebase, dan aturan akses Firestore.</span>
   </div>
 
   <div class="tabs" id="tabBar">
@@ -536,7 +537,14 @@
       </select>
     </div>
   </div>
-    <div class="card">
+    <div class="card" style="margin-bottom:12px;">
+      <h2 style="margin-bottom:10px;">Jenis Input</h2>
+      <div class="toggle-group" style="display:flex;gap:12px;flex-wrap:wrap;">
+        <label class="toggle-card" style="flex:1;min-width:180px;"><span class="toggle-label-text">Input dengan No BOR</span><span class="toggle-switch"><input type="radio" name="jenisInputForeman" id="modeNoBor" value="bor" checked><span class="toggle-slider"></span></span></label>
+        <label class="toggle-card" style="flex:1;min-width:180px;"><span class="toggle-label-text">Cuci mesin</span><span class="toggle-switch"><input type="radio" name="jenisInputForeman" id="modeCuciMesin" value="cuci"><span class="toggle-slider"></span></span></label>
+      </div>
+    </div>
+    <div class="card" id="cardMulaiBatch">
       <h2>1. Mulai Batch</h2>
       <div class="grid-4">
         <div><label>No BOR</label><input type="text" id="inNoPor" placeholder="Input No BOR dari JPT" autocomplete="off" /></div>
@@ -549,7 +557,17 @@
       </div>
     </div>
 
-    <div class="card">
+    <div class="card hidden" id="cardCuciMesin">
+      <h2>Input Cuci Mesin</h2>
+      <div class="grid-3">
+        <div><label>Mesin <span class="req-star">*</span></label><select id="cuciMesin"></select></div>
+        <div><label>Jam Start <span class="req-star">*</span></label><input type="time" id="cuciMulai"></div>
+        <div><label>Jam End <span class="req-star">*</span></label><input type="time" id="cuciSelesai"></div>
+        <div style="grid-column:1/-1;"><label>Keterangan Cuci Mesin <span class="req-star">*</span></label><textarea id="cuciKet" rows="2" placeholder="Contoh: Cuci mesin setelah pergantian produk..."></textarea></div>
+      </div>
+    </div>
+
+    <div class="card" id="cardHasilShift">
       <h2>2. Isi Hasil / Ended Shift</h2>
       <div class="grid-4">
         <div><label>Hasil Shift Ini (kg) <span class="req-star">*</span></label><input type="number" id="hsTotal" min="0" step="10" value="0" /></div>
@@ -578,7 +596,7 @@
       </div>
     </div>
 
-    <div class="card">
+    <div class="card" id="cardDowntimeInput">
       <h2>3. Input Downtime (Opsional)</h2>
       <div class="grid-3">
         <div><label>Kategori</label><select id="dtKategori"></select></div>
@@ -1369,39 +1387,68 @@
   }
 
   async function initFirebase() {
+    const dot = document.getElementById("dbDot");
+    const status = document.getElementById("dbStatus");
+    const notice = document.getElementById("configNotice");
+    const noticeText = document.getElementById("configNoticeText");
+
     if (isPlaceholder) {
+      dot.className = "dot err";
+      status.textContent = "Mode Lokal — Config Firebase kosong";
+      notice.classList.remove("hidden");
+      noticeText.textContent = "Isi konfigurasi Firebase yang benar untuk mengaktifkan sinkronisasi real-time. Data saat ini hanya tersimpan di browser.";
       loadLocal();
       renderAll();
       return;
     }
+
+    status.textContent = "Menghubungkan ke Firebase...";
     try {
       const appMod = await import("https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js");
       fs = await import("https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js");
       const app = appMod.initializeApp(firebaseConfig);
       db = fs.getFirestore(app);
-      useFirebase = true;
-
-      document.getElementById("dbDot").classList.add("live");
-      document.getElementById("dbStatus").textContent = `Live: Firestore (${DB_PREFIX}_*)`;
-      document.getElementById("configNotice").classList.add("hidden");
 
       let renderTimer = null;
+      let firstSnapshotReceived = false;
+      let snapshotErrors = 0;
       const scheduleRender = () => {
         clearTimeout(renderTimer);
         renderTimer = setTimeout(() => renderAll(), 120);
       };
+
       Object.keys(COL).forEach(key => {
         fs.onSnapshot(fs.collection(db, COL[key]), snap => {
           state[key] = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+          snapshotErrors = 0;
+          if (!firstSnapshotReceived) {
+            firstSnapshotReceived = true;
+            useFirebase = true;
+            dot.className = "dot live";
+            status.textContent = `Live: Firestore (${DB_PREFIX}_*)`;
+            notice.classList.add("hidden");
+          }
           scheduleRender();
         }, err => {
-          console.error(err);
-          document.getElementById("dbDot").className = "dot err";
-          document.getElementById("dbStatus").textContent = "Error Koneksi Firestore";
+          console.error(`Firestore ${COL[key]}:`, err);
+          snapshotErrors++;
+          dot.className = "dot err";
+          status.textContent = err.code === "permission-denied"
+            ? "Firestore: Akses ditolak"
+            : "Firestore: Koneksi bermasalah";
+          notice.classList.remove("hidden");
+          noticeText.textContent = err.code === "permission-denied"
+            ? "Firestore menolak akses. Periksa Firestore Database → Rules agar pengguna aplikasi memiliki izin baca/tulis yang sesuai."
+            : `Gagal membaca koleksi ${COL[key]}. Periksa koneksi internet dan konfigurasi Firebase. Detail: ${err.message || err.code || "Unknown error"}`;
         });
       });
     } catch (err) {
-      console.error("Fallback local:", err);
+      console.error("Firebase initialization failed:", err);
+      useFirebase = false;
+      dot.className = "dot err";
+      status.textContent = "Firebase gagal dimuat";
+      notice.classList.remove("hidden");
+      noticeText.textContent = `SDK Firebase tidak berhasil dimuat. Buka aplikasi melalui URL hosting (misalnya GitHub Pages), bukan preview file ChatGPT, dan pastikan koneksi internet aktif. Detail: ${err.message || err}`;
       loadLocal();
       renderAll();
     }
@@ -1692,7 +1739,7 @@
     const tbody = document.querySelector("#batchShiftTable tbody");
     tbody.innerHTML = rows.map(({ b, m, st, valBadge }) => {
       const pill = st === "Ended" ? "pill-ok" : st === "Hold" ? "pill-err" : "pill-warn";
-      return `<tr><td>${fmtDateId(b.tanggal)}</td><td>${b.shift || "-"}</td><td>${b.no_por||"-"}</td><td>${b.no_batch}</td><td>${b.produk}</td><td>${b.mesin}</td><td><span class="pill ${pill}">${st}</span></td><td>${valBadge}</td><td>${b.mulai||"-"}</td><td>${b.selesai||"-"}</td><td class="right">${Number(b.target||0)}</td><td class="right">${Number(b.total||0)}</td><td class="right">${Number(b.waste||0)}</td><td class="right">${m.dt}</td><td class="right">${m.OEE!==null?m.OEE.toFixed(1)+"%":"-"}</td><td>${b.foreman||"-"}</td></tr>`;
+      return `<tr><td>${fmtDateId(b.tanggal)}</td><td>${b.shift || "-"}</td><td>${b.no_por||"-"}</td><td>${b.no_batch||"-"}</td><td>${b.produk||"-"}${b.jenis_input==="cuci_mesin" ? `<br><small>${b.catatan_cuci||""}</small>` : ""}</td><td>${b.mesin}</td><td><span class="pill ${pill}">${st}</span></td><td>${valBadge}</td><td>${b.mulai||"-"}</td><td>${b.selesai||"-"}</td><td class="right">${Number(b.target||0)}</td><td class="right">${Number(b.total||0)}</td><td class="right">${Number(b.waste||0)}</td><td class="right">${m.dt}</td><td class="right">${m.OEE!==null?m.OEE.toFixed(1)+"%":"-"}</td><td>${b.foreman||"-"}</td></tr>`;
     }).join("") || `<tr><td colspan="16" style="text-align:center;color:var(--muted);">Tidak ada batch sesuai filter.</td></tr>`;
   }
 
@@ -1949,6 +1996,20 @@
     document.getElementById("inNoPor").value = "";
   });
 
+  function setJenisInputForeman() {
+    const cuci = document.getElementById("modeCuciMesin")?.checked;
+    document.getElementById("cardMulaiBatch")?.classList.toggle("hidden", cuci);
+    document.getElementById("cardCuciMesin")?.classList.toggle("hidden", !cuci);
+    document.getElementById("cardHasilShift")?.classList.toggle("hidden", cuci);
+    document.getElementById("cardDowntimeInput")?.classList.toggle("hidden", cuci);
+    document.getElementById("btnSimpanHasil").textContent = cuci ? "Simpan Input Cuci Mesin" : "Simpan Hasil Shift";
+  }
+  document.getElementById("modeNoBor")?.addEventListener("change", setJenisInputForeman);
+  document.getElementById("modeCuciMesin")?.addEventListener("change", setJenisInputForeman);
+  const cuciMesinSelect = document.getElementById("cuciMesin");
+  if (cuciMesinSelect) cuciMesinSelect.innerHTML = `<option value="">Pilih mesin</option>` + MESIN.map(m => `<option value="${m}">${m}</option>`).join("");
+  setJenisInputForeman();
+
   // Bersihkan tanda error saat user mengisi ulang kolom
   ["sesiTanggal", "sesiShift", "sesiForeman", "hsTotal", "hsWaste", "hsStatus", "hsSelesai"].forEach(id => {
     const el = document.getElementById(id);
@@ -1958,6 +2019,31 @@
   });
 
   document.getElementById("btnSimpanHasil").addEventListener("click", async () => {
+    if (document.getElementById("modeCuciMesin")?.checked) {
+      const tanggal = document.getElementById("sesiTanggal").value;
+      const shift = Number(document.getElementById("sesiShift").value);
+      const foreman = document.getElementById("sesiForeman").value;
+      const mesin = document.getElementById("cuciMesin").value;
+      const mulai = document.getElementById("cuciMulai").value;
+      const selesai = document.getElementById("cuciSelesai").value;
+      const ket = document.getElementById("cuciKet").value.trim();
+      if (!tanggal || !shift || !foreman || !mesin || !mulai || !selesai || !ket) {
+        return toast("Lengkapi tanggal, shift, foreman, mesin, jam start, jam end, dan keterangan cuci mesin.", true);
+      }
+      await putDoc("batches", {
+        id: uid("cuci"), jenis_input: "cuci_mesin", tanggal, shift, foreman,
+        no_por: "-", no_batch: "CUCI MESIN", produk: "Cuci Mesin", mesin,
+        mulai, selesai, tgl_selesai: tanggal, shift_selesai: shift,
+        cycle: 0, total: 0, waste: 0, waste_pm: 0, target: 0,
+        hasil: "Cuci Mesin", status: "Cuci Mesin", status_hold: "",
+        alasan_hold: ket, catatan_cuci: ket, is_ended: true
+      });
+      document.getElementById("cuciMulai").value = "";
+      document.getElementById("cuciSelesai").value = "";
+      document.getElementById("cuciKet").value = "";
+      toast("Input cuci mesin berhasil disimpan dan masuk Riwayat Input Foreman.");
+      return;
+    }
     // Bersihkan tanda merah sebelumnya
     document.querySelectorAll(".field-invalid").forEach(el => el.classList.remove("field-invalid"));
 
