@@ -171,13 +171,13 @@
     </div>
   </div>
 
-  <div id="configNotice" class="notice">
+  <div id="configNotice" class="notice hidden">
     <strong>Firebase Config masih placeholder.</strong> Buka file <code>index.html</code> dan isi objek <code>firebaseConfig</code> di bagian atas script agar data tersinkron real-time ke koleksi <code>OEE_GMK_powder_*</code>.
   </div>
 
   <div class="tabs" id="tabBar">
-    <button class="tab-btn" data-tab="matrix">🧼 Matrix</button>
-    <button class="tab-btn active" data-tab="jpt">📋 JPT</button>
+    <button class="tab-btn active" data-tab="matrix">🧼 Matrix</button>
+    <button class="tab-btn" data-tab="jpt">📋 JPT</button>
     <button class="tab-btn" data-tab="jpr">📦 JPR</button>
     <button class="tab-btn" data-tab="input">📝 Input Batch</button>
     <button class="tab-btn" data-tab="riwayat-foreman">🗂️ Riwayat Input Foreman</button>
@@ -187,7 +187,7 @@
   </div>
 
   <!-- TAB: MATRIX -->
-  <section id="tab-matrix" class="tab-panel hidden">
+  <section id="tab-matrix" class="tab-panel">
     <div class="card">
       <h2>🧼 Pemeriksaan Matrix Perpindahan Produk</h2>
       <p style="color:var(--muted);margin-top:-4px">Pilih produk sebelumnya dan produk yang akan diproses. Hasil mengikuti sheet <b>Matriks Cuci Produksi</b> dari file Excel yang diunggah.</p>
@@ -213,7 +213,7 @@
   </section>
 
   <!-- TAB: JPT -->
-  <section id="tab-jpt" class="tab-panel">
+  <section id="tab-jpt" class="tab-panel hidden">
     <div class="card">
       <h2>Upload Jadwal JPT (Excel)</h2>
       <div class="grid-3">
@@ -546,10 +546,10 @@
     if (status) status.textContent = text;
     if (notice) {
       if (isOk) {
-        notice.classList.add("ok");
-        notice.innerHTML = `<strong>Firebase Firestore Terhubung.</strong> Sinkronisasi real-time aktif ke koleksi <code>${DB_PREFIX}_*</code>.`;
-      } else {
+        notice.classList.add("hidden");
         notice.classList.remove("ok");
+      } else {
+        notice.classList.remove("hidden", "ok");
         notice.innerHTML = `<strong>Firebase Config masih placeholder / mode lokal.</strong> ${text}`;
       }
     }
@@ -927,6 +927,7 @@
   loadLocal();
   renderAll();
   initFirebase();
+  document.getElementById("matrixPrevSearch")?.focus({ preventScroll: true });
 </script>
 </body>
 </html>
