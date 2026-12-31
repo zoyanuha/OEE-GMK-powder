@@ -397,6 +397,7 @@
     <button class="tab-btn active" data-tab="jpt">📋 JPT</button>
     <button class="tab-btn" data-tab="jpr">📦 JPR</button>
     <button class="tab-btn" data-tab="input">📝 Input Batch</button>
+    <button class="tab-btn" data-tab="riwayat-foreman">🗂️ Riwayat Input Foreman</button>
     <button class="tab-btn" data-tab="downtime">⏱️ Riwayat Downtime</button>
     <button class="tab-btn" data-tab="oee">📊 Hasil OEE</button>
     <button class="tab-btn" data-tab="spv">✅ Validasi SPV</button>
@@ -587,10 +588,71 @@
     <div style="margin-bottom:14px;display:flex;gap:10px;flex-wrap:wrap;align-items:center;">
       <button class="btn" id="btnSimpanHasil">Simpan Hasil Shift</button>
     </div>
+  </section>
+
+  <!-- TAB: RIWAYAT INPUT FOREMAN -->
+  <section id="tab-riwayat-foreman" class="tab-panel hidden">
     <div class="card">
-      <h2>Batch Aktif / Shift Ini</h2>
-      <div class="table-wrap"><table id="batchShiftTable"><thead><tr>
-        <th>No BOR</th><th>No Batch</th><th>Produk</th><th>Mesin</th><th>Status</th><th>Mulai</th><th>Selesai</th>
+      <h2>Filter & Pencarian Riwayat Input Foreman</h2>
+      <div class="grid-4">
+        <div>
+          <label>Tanggal Shift</label>
+          <input type="date" id="rfFilterTgl" />
+        </div>
+        <div>
+          <label>Shift</label>
+          <select id="rfFilterShift">
+            <option value="">Semua shift</option>
+            <option value="1">Shift 1 (06-14)</option>
+            <option value="2">Shift 2 (14-22)</option>
+            <option value="3">Shift 3 (22-06)</option>
+          </select>
+        </div>
+        <div>
+          <label>Foreman</label>
+          <select id="rfFilterForeman">
+            <option value="">Semua foreman</option>
+            <option value="A.Sobari">A.Sobari</option>
+            <option value="Taryono Hamdan">Taryono Hamdan</option>
+            <option value="A.Musnandar">A.Musnandar</option>
+            <option value="Arif">Arif</option>
+          </select>
+        </div>
+        <div>
+          <label>Mesin</label>
+          <select id="rfFilterMesin">
+            <option value="">Semua mesin</option>
+          </select>
+        </div>
+      </div>
+      <div class="grid-3" style="margin-top:10px;">
+        <div>
+          <label>Status</label>
+          <select id="rfFilterStatus">
+            <option value="">Semua status</option>
+            <option value="Belum selesai">Belum selesai</option>
+            <option value="Hold">Hold</option>
+            <option value="Menunggu">Menunggu</option>
+            <option value="Valid">Valid</option>
+          </select>
+        </div>
+        <div style="grid-column: span 2;">
+          <label>Cari No BOR / No Batch / Produk</label>
+          <input type="search" id="rfSearch" placeholder="Ketik No BOR, No Batch, atau nama produk..." autocomplete="off" />
+        </div>
+      </div>
+      <div class="row-actions" style="margin-top:12px;">
+        <button class="btn btn-secondary btn-sm" id="btnRfReset" type="button">↻ Reset Filter</button>
+        <span id="rfSummaryText" style="font-size:0.84rem;color:var(--muted);"></span>
+      </div>
+    </div>
+
+    <div class="kpi-grid" id="rfKpi"></div>
+
+    <div class="card">
+      <h2>Daftar Riwayat Input Foreman</h2>
+      <div class="table-wrap" style="max-height:460px;overflow:auto;"><table id="batchShiftTable"><thead><tr>
+        <th>Tanggal</th><th>Shift</th><th>No BOR</th><th>No Batch</th><th>Produk</th><th>Mesin</th><th>Status</th><th>Mulai</th><th>Selesai</th>
         <th class="right">Target (kg)</th><th class="right">Output (kg)</th><th class="right">Waste (kg)</th>
         <th class="right">DT (mnt)</th><th class="right">OEE %</th><th>Foreman</th>
       </tr></thead><tbody></tbody></table></div>
@@ -1347,7 +1409,7 @@
     renderJpt();
     renderJpr();
     renderInputSelectors();
-    renderBatchShift();
+    renderRiwayatForeman();
     renderDowntime();
     renderOee();
     renderSpv();
@@ -1559,14 +1621,61 @@
     }
   }
 
-  function renderBatchShift() {
+  function renderRiwayatForeman() {
+    const selMesin = document.getElementById("rfFilterMesin");
+    if (selMesin && selMesin.options.length <= 1) {
+      selMesin.innerHTML = `<option value="">Semua mesin</option>` + MESIN.map(m => `<option value="${m}">${m}</option>`).join("");
+    }
+
+    const fTgl = document.getElementById("rfFilterTgl")?.value || "";
+    const fShift = document.getElementById("rfFilterShift")?.value || "";
+    const fForeman = document.getElementById("rfFilterForeman")?.value || "";
+    const fMesin = document.getElementById("rfFilterMesin")?.value || "";
+    const fStatus = document.getElementById("rfFilterStatus")?.value || "";
+    const q = (document.getElementById("rfSearch")?.value || "").trim().toLowerCase();
+
+    const rows = state.batches
+      .map(b => {
+        const m = hitungMetrik(b);
+        const st = b.status_hold || (b.selesai ? b.status : "Belum selesai");
+        return { b, m, st };
+      })
+      .filter(({ b, st }) => {
+        if (fTgl && String(b.tanggal || "").slice(0, 10) !== fTgl) return false;
+        if (fShift && String(b.shift || "") !== fShift) return false;
+        if (fForeman && (b.foreman || "") !== fForeman) return false;
+        if (fMesin && (b.mesin || "") !== fMesin) return false;
+        if (fStatus && st !== fStatus) return false;
+        if (q) {
+          const hay = `${b.no_por || ""} ${b.no_batch || ""} ${b.produk || ""} ${b.mesin || ""} ${b.foreman || ""}`.toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
+        return true;
+      })
+      .sort((x, y) => `${y.b.tanggal || ""}|${y.b.shift || ""}|${y.b.mulai || ""}`.localeCompare(`${x.b.tanggal || ""}|${x.b.shift || ""}|${x.b.mulai || ""}`));
+
+    const totalOut = rows.reduce((s, r) => s + Number(r.b.total || 0), 0);
+    const totalWaste = rows.reduce((s, r) => s + Number(r.b.waste || 0), 0);
+    const totalDt = rows.reduce((s, r) => s + Number(r.m.dt || 0), 0);
+
+    const kpiEl = document.getElementById("rfKpi");
+    if (kpiEl) {
+      kpiEl.innerHTML = [
+        ["Total Batch", rows.length.toLocaleString("id-ID")],
+        ["Total Output (kg)", totalOut.toLocaleString("id-ID")],
+        ["Total Waste (kg)", totalWaste.toLocaleString("id-ID")],
+        ["Total DT (mnt)", totalDt.toLocaleString("id-ID")]
+      ].map(([l, v]) => `<div class="kpi"><div class="lbl">${l}</div><div class="val">${v}</div></div>`).join("");
+    }
+
+    const sumEl = document.getElementById("rfSummaryText");
+    if (sumEl) sumEl.textContent = `Menampilkan ${rows.length} dari ${state.batches.length} batch`;
+
     const tbody = document.querySelector("#batchShiftTable tbody");
-    tbody.innerHTML = state.batches.map(b => {
-      const m = hitungMetrik(b);
-      const st = b.status_hold || (b.selesai ? b.status : "Belum selesai");
+    tbody.innerHTML = rows.map(({ b, m, st }) => {
       const pill = st === "Valid" ? "pill-ok" : (st === "Hold" || st === "Retur RM") ? "pill-err" : "pill-warn";
-      return `<tr><td>${b.no_por||"-"}</td><td>${b.no_batch}</td><td>${b.produk}</td><td>${b.mesin}</td><td><span class="pill ${pill}">${st}</span></td><td>${b.mulai||"-"}</td><td>${b.selesai||"-"}</td><td class="right">${Number(b.target||0)}</td><td class="right">${Number(b.total||0)}</td><td class="right">${Number(b.waste||0)}</td><td class="right">${m.dt}</td><td class="right">${m.OEE!==null?m.OEE.toFixed(1)+"%":"-"}</td><td>${b.foreman||"-"}</td></tr>`;
-    }).join("") || `<tr><td colspan="13" style="text-align:center;color:var(--muted);">Belum ada batch.</td></tr>`;
+      return `<tr><td>${fmtDateId(b.tanggal)}</td><td>${b.shift || "-"}</td><td>${b.no_por||"-"}</td><td>${b.no_batch}</td><td>${b.produk}</td><td>${b.mesin}</td><td><span class="pill ${pill}">${st}</span></td><td>${b.mulai||"-"}</td><td>${b.selesai||"-"}</td><td class="right">${Number(b.target||0)}</td><td class="right">${Number(b.total||0)}</td><td class="right">${Number(b.waste||0)}</td><td class="right">${m.dt}</td><td class="right">${m.OEE!==null?m.OEE.toFixed(1)+"%":"-"}</td><td>${b.foreman||"-"}</td></tr>`;
+    }).join("") || `<tr><td colspan="15" style="text-align:center;color:var(--muted);">Tidak ada batch sesuai filter.</td></tr>`;
   }
 
   function getFilteredDowntimes() {
@@ -2390,6 +2499,19 @@
   guardActionButton("btnSimpanDt", "Simpan data downtime batch ini?", "Konfirmasi Simpan Downtime");
   guardActionButton("btnSimpanStd", "Simpan standar output mesin & produk ini?", "Konfirmasi Simpan Standar");
   guardActionButton("btnExportXlsx", "Unduh file Excel template OEE SPV (.xlsx)?", "Konfirmasi Ekspor Excel");
+
+  // Filter Riwayat Input Foreman
+  ["rfFilterTgl", "rfFilterShift", "rfFilterForeman", "rfFilterMesin", "rfFilterStatus"].forEach(id => {
+    document.getElementById(id)?.addEventListener("change", renderRiwayatForeman);
+  });
+  document.getElementById("rfSearch")?.addEventListener("input", renderRiwayatForeman);
+  document.getElementById("btnRfReset")?.addEventListener("click", () => {
+    ["rfFilterTgl", "rfFilterShift", "rfFilterForeman", "rfFilterMesin", "rfFilterStatus", "rfSearch"].forEach(id => {
+      const el = document.getElementById(id);
+      if (el) el.value = "";
+    });
+    renderRiwayatForeman();
+  });
 
   // Filter Riwayat Downtime
   ["dtFilterDari", "dtFilterSampai", "dtFilterMesin", "dtFilterKategori"].forEach(id => {
