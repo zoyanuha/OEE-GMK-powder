@@ -292,6 +292,80 @@
     .confirm-box h3 { margin: 0 0 8px; font-size: 1.05rem; color: var(--text); }
     .confirm-box p { margin: 0 0 16px; font-size: 0.9rem; color: var(--muted); }
     .confirm-actions { display: flex; justify-content: flex-end; gap: 10px; }
+
+    /* Toggle Switch ERP untuk aksi penentu proses */
+    .toggle-group {
+      margin-top: 12px;
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      gap: 10px;
+    }
+    .toggle-card {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 10px 14px;
+      border-radius: 10px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      cursor: pointer;
+      transition: border-color 0.2s, background 0.2s;
+      margin: 0;
+    }
+    .toggle-card:has(input:checked) {
+      border-color: var(--accent);
+      background: rgba(56, 189, 248, 0.12);
+    }
+    [data-theme="light"] .toggle-card:has(input:checked) {
+      background: rgba(2, 132, 199, 0.1);
+    }
+    .toggle-label-text {
+      font-size: 0.96rem;
+      font-weight: 700;
+      color: var(--text);
+      line-height: 1.3;
+    }
+    .toggle-switch {
+      position: relative;
+      display: inline-block;
+      width: 48px;
+      height: 26px;
+      flex-shrink: 0;
+    }
+    .toggle-switch input {
+      opacity: 0;
+      width: 0;
+      height: 0;
+      position: absolute;
+    }
+    .toggle-slider {
+      position: absolute;
+      inset: 0;
+      background: #475569;
+      border-radius: 999px;
+      transition: 0.22s;
+      border: 1px solid var(--border);
+    }
+    .toggle-slider::before {
+      content: "";
+      position: absolute;
+      height: 20px;
+      width: 20px;
+      left: 2px;
+      bottom: 2px;
+      background: #ffffff;
+      border-radius: 50%;
+      transition: 0.22s;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.35);
+    }
+    .toggle-switch input:checked + .toggle-slider {
+      background: var(--accent-dark);
+      border-color: var(--accent);
+    }
+    .toggle-switch input:checked + .toggle-slider::before {
+      transform: translateX(22px);
+    }
   </style>
 </head>
 <body>
@@ -476,12 +550,20 @@
         <div><label>Jam Selesai <span class="req-star">*</span></label><input type="time" id="hsSelesai" /></div>
         <div><label>Catatan / Alasan Hold</label><input type="text" id="hsCatatan" placeholder="Opsional" /></div>
       </div>
-      <div style="margin-top:10px;display:flex;gap:10px;flex-wrap:wrap;align-items:center;">
-        <label style="display:flex;align-items:center;gap:6px;margin:0;color:var(--text);">
-          <input type="checkbox" id="hsPaksa" style="width:auto;" /> Selesai walau kurang dari target
+      <div class="toggle-group">
+        <label class="toggle-card" for="hsPaksa">
+          <span class="toggle-label-text">Selesai walau kurang dari target</span>
+          <span class="toggle-switch">
+            <input type="checkbox" id="hsPaksa" />
+            <span class="toggle-slider"></span>
+          </span>
         </label>
-        <label style="display:flex;align-items:center;gap:6px;margin:0;color:var(--text);">
-          <input type="checkbox" id="hsLanjutShift" style="width:auto;" /> proses blm selesai (lanjut ke shift berikutnya)
+        <label class="toggle-card" for="hsLanjutShift">
+          <span class="toggle-label-text">Proses blm selesai (lanjut ke shift berikutnya)</span>
+          <span class="toggle-switch">
+            <input type="checkbox" id="hsLanjutShift" />
+            <span class="toggle-slider"></span>
+          </span>
         </label>
       </div>
     </div>
