@@ -2036,7 +2036,8 @@
     const info=document.getElementById("matrixInfo");
     info.textContent=matrixData ? `${matrixData.products.length} produk tersedia · Sumber: ${matrixData.fileName}` : "Belum ada data matrix yang dimuat.";
     const body=document.getElementById("matrixHistory");
-    body.innerHTML=matrixHistory.length ? matrixHistory.slice().reverse().map(h=>`<tr><td>${escapeHtml(h.date)}</td><td>${escapeHtml(h.file)}</td><td>${h.count}</td><td>${escapeHtml(h.by)}</td></tr>`).join("") : '<tr><td colspan="4">Belum ada riwayat upload.</td></tr>';
+    const latestUpload=matrixHistory.length ? matrixHistory[matrixHistory.length-1] : null;
+    body.innerHTML=latestUpload ? `<tr><td>${escapeHtml(latestUpload.date)}</td><td>${escapeHtml(latestUpload.file)}</td><td>${latestUpload.count}</td><td>${escapeHtml(latestUpload.by)}</td></tr>` : '<tr><td colspan="4">Belum ada riwayat upload.</td></tr>';
     updateMatrixResult();
   }
   function updateMatrixResult(){
@@ -2073,11 +2074,14 @@
       for(let r=14;r<rows.length;r++){
         const groupCell=String(rows[r]?.[0]||"").trim(); if(groupCell) sourceGroup=groupCell;
         const group=sourceGroup, sub=String(rows[r]?.[1]||"").trim();
+        // Hentikan pembacaan saat memasuki bagian catatan/simbol/keterangan di bawah daftar produk.
+        const rowMarker=matrixNorm([groupCell,sub].join(" "));
+        if(/\b(catatan|simbol|keterangan|warna)\b/.test(rowMarker) || rowMarker.includes("menunggu hasil trial")) break;
         const name=[group,sub].filter(Boolean).join(" ").replace(/\s+/g," ").trim();
         if(!name) continue;
         products.push(name);
-        // Tampilkan hanya nama produk (kolom B); kelompok/kategori tetap dipakai internal untuk pencocokan matrix.
-        productLabels.push(sub || group);
+        // Tampilkan nama produk lengkap (group + sub-group), bukan inisial atau sub-group saja.
+        productLabels.push(name);
         values.push(headers.map((_,j)=>String(rows[r]?.[j+2]||"").trim().toUpperCase()));
       }
       if(!products.length||!headers.length) throw new Error("Data produk pada sheet matrix tidak terbaca.");
@@ -2088,7 +2092,7 @@
       const cleanProducts=products;
       matrixData={products:cleanProducts,productLabels,values:aligned,fileName:file.name,uploadedAt:new Date().toISOString()};
       localStorage.setItem(MATRIX_STORE_KEY,JSON.stringify(matrixData));
-      matrixHistory.push({date:new Date().toLocaleString("id-ID"),file:file.name,count:cleanProducts.length,by:getUploaderName()||"Pengguna"});
+      matrixHistory=[{date:new Date().toLocaleString("id-ID"),file:file.name,count:cleanProducts.length,by:getUploaderName()||"Pengguna"}];
       localStorage.setItem(MATRIX_HISTORY_KEY,JSON.stringify(matrixHistory));
       renderMatrix();
       toast(`Matrix berhasil diunggah: ${cleanProducts.length} produk.`);
