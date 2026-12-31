@@ -449,8 +449,8 @@
     <div class="card">
       <h2>1. Mulai Batch</h2>
       <div class="grid-4">
-        <div><label>No Batch</label><input type="text" id="inNoBatch" placeholder="Contoh: BN-2612-01" /></div>
-        <div><label>No BOR</label><input type="text" id="inNoPor" placeholder="Otomatis jika ada" /></div>
+        <div><label>No BOR</label><input type="text" id="inNoPor" placeholder="Input No BOR dari JPT" autocomplete="off" /></div>
+        <div><label>No Batch</label><input type="text" id="inNoBatch" placeholder="Otomatis dari JPT" /></div>
         <div><label>Produk</label><input type="text" id="inProduk" placeholder="Contoh: Powder Mix 24 x 250 g" /></div>
         <div><label>Mesin Aktual</label><select id="inMesin"></select></div>
         <div><label>Jam Mulai</label><input type="time" id="inMulai" /></div>
@@ -834,6 +834,34 @@
     if (ref && ref.no_por) return ref.no_por;
     const b = [...state.batches].reverse().find(x => normalizeBatchKey(x.no_batch).toLowerCase() === bn && x.no_por);
     return b ? b.no_por : "";
+  }
+
+  // Cari data JPT berdasarkan No BOR yang diinput pada form Mulai Batch.
+  function cariJptBerdasarkanBor(noBor) {
+    const key = String(noBor ?? "").trim().replace(/\s+/g, " ").toLowerCase();
+    if (!key) return [];
+    return state.jpt_baris.filter(r =>
+      String(r.no_por ?? "").trim().replace(/\s+/g, " ").toLowerCase() === key &&
+      normalizeBatchKey(r.no_batch) && normalizeBatchKey(r.no_batch) !== "-"
+    );
+  }
+
+  function isiBatchDariNoBor(showMessage = false) {
+    const noBor = document.getElementById("inNoPor").value;
+    const matches = cariJptBerdasarkanBor(noBor);
+    if (!matches.length) {
+      if (showMessage && noBor.trim()) toast(`No BOR ${noBor.trim()} tidak ditemukan pada data JPT yang diupload.`);
+      return false;
+    }
+    // Jika No BOR muncul lebih dari sekali, gunakan baris JPT pertama yang memiliki No Batch.
+    const row = matches[0];
+    document.getElementById("inNoBatch").value = normalizeBatchKey(row.no_batch);
+    document.getElementById("inProduk").value = String(row.produk || "").trim();
+    document.getElementById("inKgCtn").value = ekstrakKgDariProduk(row.produk) || "";
+    if (showMessage) {
+      toast(`Data JPT ditemukan: ${row.no_batch} — ${row.produk || "Produk tidak tercantum"}${matches.length > 1 ? ` (dari ${matches.length} baris No BOR yang cocok)` : ""}.`);
+    }
+    return true;
   }
 
   function cariStandar(mesin, produk) {
@@ -1511,7 +1539,11 @@
   const initialTab = hasExistingOeeData ? "jpt" : "matrix";
   document.querySelector(`.tab-btn[data-tab="${initialTab}"]`)?.click();
 
-  // Auto-fill kg/karton & No POR
+  // Auto-fill data batch dan produk dari JPT berdasarkan No BOR.
+  document.getElementById("inNoPor").addEventListener("change", () => isiBatchDariNoBor(true));
+  document.getElementById("inNoPor").addEventListener("keydown", e => {
+    if (e.key === "Enter") { e.preventDefault(); isiBatchDariNoBor(true); }
+  });
   document.getElementById("inProduk").addEventListener("input", e => {
     document.getElementById("inKgCtn").value = ekstrakKgDariProduk(e.target.value) || "";
   });
