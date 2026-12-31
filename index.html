@@ -151,6 +151,12 @@
       font-size: 0.88rem;
     }
     input:focus, select:focus, textarea:focus { outline: 1px solid var(--accent); border-color: var(--accent); }
+    .req-star { color: var(--danger); font-weight: 700; margin-left: 2px; }
+    .field-invalid {
+      border-color: var(--danger) !important;
+      box-shadow: 0 0 0 2px rgba(239, 68, 68, 0.25) !important;
+      background: rgba(239, 68, 68, 0.08) !important;
+    }
 
     .tabs {
       display: flex;
@@ -417,11 +423,11 @@
   <section id="tab-input" class="tab-panel hidden">
   <div class="session-bar">
     <div>
-      <label>Tanggal Shift</label>
+      <label>Tanggal Shift <span class="req-star">*</span></label>
       <input type="date" id="sesiTanggal" />
     </div>
     <div>
-      <label>Shift</label>
+      <label>Shift <span class="req-star">*</span></label>
       <select id="sesiShift">
         <option value="1">Shift 1 (06-14)</option>
         <option value="2">Shift 2 (14-22)</option>
@@ -429,7 +435,7 @@
       </select>
     </div>
     <div>
-      <label>Foreman</label>
+      <label>Foreman <span class="req-star">*</span></label>
       <select id="sesiForeman">
         <option value="">-- Pilih Foreman --</option>
         <option value="A.Sobari">A.Sobari</option>
@@ -463,17 +469,20 @@
     <div class="card">
       <h2>2. Isi Hasil / Ended Shift</h2>
       <div class="grid-4">
-        <div><label>Hasil Shift Ini (kg)</label><input type="number" id="hsTotal" min="0" step="10" value="0" /></div>
-        <div><label>Waste RM/Bulk (kg)</label><input type="number" id="hsWaste" min="0" step="0.1" value="0" /></div>
+        <div><label>Hasil Shift Ini (kg) <span class="req-star">*</span></label><input type="number" id="hsTotal" min="0" step="10" value="0" /></div>
+        <div><label>Waste RM/Bulk (kg) <span class="req-star">*</span></label><input type="number" id="hsWaste" min="0" step="0.1" value="0" /></div>
         <div><label>Waste PM (kg)</label><input type="number" id="hsWastePm" min="0" step="0.1" value="0" /></div>
         <div><label>Istirahat (menit)</label><input type="number" id="hsIstirahat" min="0" max="480" value="0" /></div>
-        <div><label>Status Produk</label><select id="hsStatus"><option value="OK">OK</option><option value="Hold">Hold</option></select></div>
-        <div><label>Jam Selesai (jika Ended)</label><input type="time" id="hsSelesai" /></div>
+        <div><label>Status Produk <span class="req-star">*</span></label><select id="hsStatus"><option value="OK">OK</option><option value="Hold">Hold</option></select></div>
+        <div><label>Jam Selesai (wajib jika Ended) <span class="req-star">*</span></label><input type="time" id="hsSelesai" /></div>
         <div><label>Catatan / Alasan Hold</label><input type="text" id="hsCatatan" placeholder="Opsional" /></div>
       </div>
       <div style="margin-top:10px;display:flex;gap:10px;flex-wrap:wrap;align-items:center;">
         <label style="display:flex;align-items:center;gap:6px;margin:0;color:var(--text);">
           <input type="checkbox" id="hsPaksa" style="width:auto;" /> Selesai walau kurang dari target
+        </label>
+        <label style="display:flex;align-items:center;gap:6px;margin:0;color:var(--text);">
+          <input type="checkbox" id="hsLanjutShift" style="width:auto;" /> proses blm selesai (lanjut ke shift berikutnya)
         </label>
       </div>
     </div>
@@ -1257,7 +1266,11 @@
     state.batches.forEach(b => {
       const k = batchKey(b.no_batch);
       if (!k) return;
-      const st = b.selesai ? (b.hasil === "OK" ? "Ended" : "Not OK") : "Belum selesai";
+      const st = b.lanjut_shift
+        ? "Belum selesai"
+        : (b.is_ended === true || (b.is_ended === undefined && b.selesai && b.hasil === "OK")
+            ? "Ended"
+            : (b.status_hold === "Hold" ? "Not OK" : "Belum selesai"));
       if (!map[k] || (rank[st] ?? 0) >= (rank[map[k]] ?? 0)) {
         map[k] = st;
       }
@@ -1655,6 +1668,12 @@
     toast(`${deleted} data JPR berhasil dihapus.`);
   });
 
+  const hsPaksaEl = document.getElementById("hsPaksa");
+  const hsLanjutEl = document.getElementById("hsLanjutShift");
+  if (hsPaksaEl && hsLanjutEl) {
+    hsPaksaEl.addEventListener("change", () => { if (hsPaksaEl.checked) hsLanjutEl.checked = false; });
+    hsLanjutEl.addEventListener("change", () => { if (hsLanjutEl.checked) hsPaksaEl.checked = false; });
+  }
   document.getElementById("jptFilterTgl").addEventListener("change", renderJpt);
   document.getElementById("jptFilterMesin").addEventListener("change", renderJpt);
   document.getElementById("jprFilterTgl").addEventListener("change", renderJpr);
@@ -1686,7 +1705,52 @@
     document.getElementById("inNoPor").value = "";
   });
 
+  // Bersihkan tanda error saat user mengisi ulang kolom
+  ["sesiTanggal", "sesiShift", "sesiForeman", "hsTotal", "hsWaste", "hsStatus", "hsSelesai"].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) {
+      ["input", "change"].forEach(evt => el.addEventListener(evt, () => el.classList.remove("field-invalid")));
+    }
+  });
+
   document.getElementById("btnSimpanHasil").addEventListener("click", async () => {
+    // Bersihkan tanda merah sebelumnya
+    document.querySelectorAll(".field-invalid").forEach(el => el.classList.remove("field-invalid"));
+
+    const missing = [];
+    const markInvalid = (id, label) => {
+      const el = document.getElementById(id);
+      if (el) el.classList.add("field-invalid");
+      missing.push(label);
+    };
+
+    const tglShift = document.getElementById("sesiTanggal")?.value || "";
+    const shiftVal = document.getElementById("sesiShift")?.value || "";
+    const foremanVal = (document.getElementById("sesiForeman")?.value || "").trim();
+    const hsTotalRaw = document.getElementById("hsTotal")?.value;
+    const hsWasteRaw = document.getElementById("hsWaste")?.value;
+    const hsStatusVal = document.getElementById("hsStatus")?.value || "";
+    const paksaChecked = Boolean(document.getElementById("hsPaksa")?.checked);
+    const lanjutChecked = Boolean(document.getElementById("hsLanjutShift")?.checked);
+    const jamSelesaiVal = document.getElementById("hsSelesai")?.value || "";
+
+    if (!tglShift) markInvalid("sesiTanggal", "Tanggal Shift");
+    if (!shiftVal) markInvalid("sesiShift", "Shift");
+    if (!foremanVal) markInvalid("sesiForeman", "Foreman");
+    if (hsTotalRaw === "" || hsTotalRaw === null || Number.isNaN(Number(hsTotalRaw))) markInvalid("hsTotal", "Hasil Shift Ini (kg)");
+    if (hsWasteRaw === "" || hsWasteRaw === null || Number.isNaN(Number(hsWasteRaw))) markInvalid("hsWaste", "Waste RM/Bulk (kg)");
+    if (!hsStatusVal) markInvalid("hsStatus", "Status Produk");
+    if (paksaChecked && !lanjutChecked && hsStatusVal !== "Hold" && !jamSelesaiVal) {
+      markInvalid("hsSelesai", "Jam Selesai (karena Ended dicentang)");
+    }
+
+    if (missing.length > 0) {
+      const firstInvalid = document.querySelector(".field-invalid");
+      if (firstInvalid) firstInvalid.focus();
+      toast(`Data wajib belum diisi: ${missing.join(", ")}.`);
+      return;
+    }
+
     const dtBid = document.getElementById("dtBatch")?.value || "";
     const hsBid = document.getElementById("hsBatch")?.value || "";
     const aktifList = state.batches.filter(x => !x.selesai && x.status !== "Valid");
@@ -1700,6 +1764,7 @@
     const istirahat = Number(document.getElementById("hsIstirahat").value || 0);
     const stProd = document.getElementById("hsStatus").value;
     const paksa = document.getElementById("hsPaksa").checked;
+    const lanjutShift = Boolean(document.getElementById("hsLanjutShift")?.checked);
     const jamSelesai = document.getElementById("hsSelesai").value;
     const cat = document.getElementById("hsCatatan").value.trim();
 
@@ -1711,15 +1776,24 @@
     await putDoc("hasil_shift", {
       id: uid("hs"), batch_id: bid, tanggal: document.getElementById("sesiTanggal").value,
       shift: Number(document.getElementById("sesiShift").value), foreman: document.getElementById("sesiForeman").value,
-      total: addTot, waste: addWaste, waste_pm: addWastePm, istirahat
+      total: addTot, waste: addWaste, waste_pm: addWastePm, istirahat, lanjut_shift: lanjutShift
     });
 
     const isHold = stProd === "Hold";
-    const isEnded = !isHold && (paksa || (b.target > 0 && newTot >= b.target));
-    const upd = { ...b, total: newTot, waste: newWaste, waste_pm: newWastePm };
+    // Acuan Ended eksplisit dari checkbox "Selesai walau kurang dari target" (#hsPaksa)
+    const isEnded = !isHold && !lanjutShift && paksa;
+    const upd = { ...b, total: newTot, waste: newWaste, waste_pm: newWastePm, lanjut_shift: lanjutShift, is_ended: isEnded };
 
     if (isHold) {
       upd.hasil = "Hold"; upd.status_hold = "Hold"; upd.alasan_hold = cat; upd.status = "Menunggu Hold";
+      upd.is_ended = false;
+    } else if (lanjutShift) {
+      upd.selesai = "";
+      upd.hasil = "";
+      upd.status_hold = "";
+      upd.status = "Belum selesai";
+      upd.alasan_hold = cat || "Lanjut ke shift berikutnya";
+      upd.is_ended = false;
     } else if (isEnded) {
       if (!jamSelesai) return toast("Isi jam selesai untuk batch yang Ended.");
       const [h1, m1] = (b.mulai || "06:00").split(":").map(Number);
@@ -1730,8 +1804,16 @@
       upd.cycle = Math.max(diff - istirahat, 1);
       upd.hasil = "OK";
       upd.status_hold = "";
+      upd.status = "Menunggu";
       upd.tgl_selesai = document.getElementById("sesiTanggal").value;
       upd.shift_selesai = Number(document.getElementById("sesiShift").value);
+    } else {
+      // Belum dicentang Ended -> tetap Belum selesai di JPT/JPR meskipun jam selesai diisi
+      upd.selesai = jamSelesai || "";
+      upd.hasil = "";
+      upd.status_hold = "";
+      upd.status = "Belum selesai";
+      upd.is_ended = false;
     }
     await putDoc("batches", upd);
 
@@ -2049,7 +2131,7 @@
     const bld = document.getElementById("expBuilding").value || "D";
     const grp = document.getElementById("expGroup").value || "-";
 
-    const sub = state.batches.filter(b => b.tanggal === tgl && Number(b.shift) === sh);
+    const hsSub = state.hasil_shift.filter(h => h.tanggal === tgl && Number(h.shift) === sh);
     const aoa = [
       ["Date :", "", fmtDateId(tgl)],
       ["Shift :", "", sh],
@@ -2063,27 +2145,75 @@
         "Hasil cetak (kg)", "Yield", "Status", "Keterangan"
       ]
     ];
-    sub.forEach(b => {
-      const m = hitungMetrik(b);
-      const runH = m.runMin / 60;
-      const kgCtn = Number(b.kg_per_ctn || ekstrakKgDariProduk(b.produk) || 0);
-      const tgtCtn = kgCtn > 0 ? +(b.target / kgCtn).toFixed(2) : null;
-      const tgtRun = kgCtn > 0 && b.std_jam > 0 ? +((b.std_jam * runH) / kgCtn).toFixed(2) : null;
-      const achCtn = kgCtn > 0 ? +(b.total / kgCtn).toFixed(2) : null;
-      const pct = tgtRun ? +(achCtn / tgtRun).toFixed(4) : (b.target > 0 ? +(b.total / b.target).toFixed(4) : null);
-      const yld = b.total > 0 ? +((b.total - b.waste - (b.waste_pm || 0)) / b.total).toFixed(4) : null;
-      const ketDt = state.downtimes.filter(d => d.batch_id === b.id).map(d => `${d.kategori} (${d.durasi}m)`).join("; ");
-      aoa.push([
-        b.no_por || cariPor(b.no_batch), b.no_batch, b.produk, MESIN_KE_LINE[b.mesin] || b.mesin,
-        +runH.toFixed(2), b.target, tgtCtn, tgtRun, achCtn, pct,
-        b.waste, b.waste_pm || 0,
-        m.A !== null ? +(m.A / 100).toFixed(4) : null,
-        m.P !== null ? +(m.P / 100).toFixed(4) : null,
-        m.Q !== null ? +(m.Q / 100).toFixed(4) : null,
-        m.OEE !== null ? +(m.OEE / 100).toFixed(4) : null,
-        b.total, yld, b.status, ketDt || b.validator || ""
-      ]);
-    });
+
+    if (hsSub.length > 0) {
+      hsSub.forEach(h => {
+        const b = state.batches.find(x => x.id === h.batch_id) || {};
+        const tot = Number(h.total || 0);
+        const waste = Number(h.waste || 0);
+        const wastePm = Number(h.waste_pm || 0);
+        const dtMin = state.downtimes
+          .filter(d => d.batch_id === h.batch_id && d.tanggal === tgl && Number(d.shift) === sh)
+          .reduce((s, d) => s + Number(d.durasi || 0), 0);
+        const cycle = Number(b.cycle || 0);
+        const runMin = Math.max(cycle - dtMin, 0);
+        const runH = runMin / 60;
+        const std = Number(b.std_jam || cariStandar(b.mesin, b.produk) || 0);
+        const stdOut = std > 0 ? std * runH : 0;
+        const good = tot - waste;
+        const A = cycle > 0 ? (runMin / cycle) * 100 : null;
+        const P = stdOut > 0 ? (tot / stdOut) * 100 : null;
+        const Q = tot > 0 ? (good / tot) * 100 : null;
+        const OEE = (A !== null && P !== null && Q !== null) ? (A * P * Q) / 10000 : null;
+
+        const kgCtn = Number(b.kg_per_ctn || ekstrakKgDariProduk(b.produk) || 0);
+        const target = Number(b.target || 0);
+        const tgtCtn = kgCtn > 0 && target > 0 ? +(target / kgCtn).toFixed(2) : null;
+        const tgtRun = kgCtn > 0 && std > 0 ? +((std * runH) / kgCtn).toFixed(2) : null;
+        const achCtn = kgCtn > 0 ? +(tot / kgCtn).toFixed(2) : null;
+        const pct = tgtRun ? +(achCtn / tgtRun).toFixed(4) : (target > 0 ? +(tot / target).toFixed(4) : null);
+        const yld = tot > 0 ? +((tot - waste - wastePm) / tot).toFixed(4) : null;
+        const ketDt = state.downtimes
+          .filter(d => d.batch_id === h.batch_id && d.tanggal === tgl && Number(d.shift) === sh)
+          .map(d => `${d.kategori} (${d.durasi}m)`).join("; ");
+        const stRow = h.lanjut_shift ? "Lanjut Shift" : (b.is_ended ? "Ended" : (b.status || "Belum selesai"));
+        const ket = [ketDt, tot === 0 ? "No Output" : "", h.foreman ? `Foreman: ${h.foreman}` : "", b.validator || ""].filter(Boolean).join(" | ");
+
+        aoa.push([
+          b.no_por || cariPor(b.no_batch), b.no_batch || "-", b.produk || "-", MESIN_KE_LINE[b.mesin] || b.mesin || "-",
+          +runH.toFixed(2), target, tgtCtn, tgtRun, achCtn, pct,
+          waste, wastePm,
+          A !== null ? +(A / 100).toFixed(4) : null,
+          P !== null ? +(P / 100).toFixed(4) : null,
+          Q !== null ? +(Q / 100).toFixed(4) : null,
+          OEE !== null ? +(OEE / 100).toFixed(4) : null,
+          tot, yld, stRow, ket
+        ]);
+      });
+    } else {
+      const sub = state.batches.filter(b => b.tanggal === tgl && Number(b.shift) === sh);
+      sub.forEach(b => {
+        const m = hitungMetrik(b);
+        const runH = m.runMin / 60;
+        const kgCtn = Number(b.kg_per_ctn || ekstrakKgDariProduk(b.produk) || 0);
+        const tgtCtn = kgCtn > 0 ? +(b.target / kgCtn).toFixed(2) : null;
+        const tgtRun = kgCtn > 0 && b.std_jam > 0 ? +((b.std_jam * runH) / kgCtn).toFixed(2) : null;
+        const achCtn = kgCtn > 0 ? +(b.total / kgCtn).toFixed(2) : null;
+        const pct = tgtRun ? +(achCtn / tgtRun).toFixed(4) : (b.target > 0 ? +(b.total / b.target).toFixed(4) : null);
+        const yld = b.total > 0 ? +((b.total - b.waste - (b.waste_pm || 0)) / b.total).toFixed(4) : null;
+        const ketDt = state.downtimes.filter(d => d.batch_id === b.id).map(d => `${d.kategori} (${d.durasi}m)`).join("; ");
+        aoa.push([
+          b.no_por || cariPor(b.no_batch), b.no_batch, b.produk, MESIN_KE_LINE[b.mesin] || b.mesin,
+          +runH.toFixed(2), b.target, tgtCtn, tgtRun, achCtn, pct,
+          b.waste, b.waste_pm || 0,
+          m.A !== null ? +(m.A / 100).toFixed(4) : null,
+          m.P !== null ? +(m.P / 100).toFixed(4) : null,
+          m.Q !== null ? +(m.Q / 100).toFixed(4) : null,
+          m.OEE !== null ? +(m.OEE / 100).toFixed(4) : null,
+          b.total, yld, b.status, ketDt || b.validator || ""
+        ]);
+      });
+    }
     const wb = XLSX.utils.book_new();
     const ws = XLSX.utils.aoa_to_sheet(aoa);
     XLSX.utils.book_append_sheet(wb, ws, `OEE_S${sh}`);
