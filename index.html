@@ -463,7 +463,6 @@
     <div class="card">
       <h2>2. Isi Hasil / Ended Shift</h2>
       <div class="grid-4">
-        <div><label>Pilih Batch Aktif</label><select id="hsBatch"></select></div>
         <div><label>Hasil Shift Ini (kg)</label><input type="number" id="hsTotal" min="0" step="10" value="0" /></div>
         <div><label>Waste RM/Bulk (kg)</label><input type="number" id="hsWaste" min="0" step="0.1" value="0" /></div>
         <div><label>Waste PM (kg)</label><input type="number" id="hsWastePm" min="0" step="0.1" value="0" /></div>
@@ -476,19 +475,21 @@
         <label style="display:flex;align-items:center;gap:6px;margin:0;color:var(--text);">
           <input type="checkbox" id="hsPaksa" style="width:auto;" /> Selesai walau kurang dari target
         </label>
-        <button class="btn" id="btnSimpanHasil">Simpan Hasil Shift</button>
       </div>
     </div>
 
     <div class="card">
-      <h2>3. Input Downtime</h2>
+      <h2>3. Input Downtime (Opsional)</h2>
       <div class="grid-4">
         <div><label>Batch</label><select id="dtBatch"></select></div>
         <div><label>Kategori</label><select id="dtKategori"></select></div>
-        <div><label>Durasi (menit)</label><input type="number" id="dtDurasi" min="1" max="480" value="10" /></div>
-        <div><label>Keterangan</label><input type="text" id="dtKet" placeholder="Detail kendala" /></div>
+        <div><label>Durasi (menit)</label><input type="number" id="dtDurasi" min="0" max="480" value="" placeholder="Kosongkan jika tidak ada" /></div>
+        <div><label>Keterangan</label><input type="text" id="dtKet" placeholder="Detail kendala (opsional)" /></div>
       </div>
-      <div style="margin-top:10px;"><button class="btn" id="btnSimpanDt">Simpan Downtime</button></div>
+    </div>
+
+    <div style="margin-bottom:14px;display:flex;gap:10px;flex-wrap:wrap;align-items:center;">
+      <button class="btn" id="btnSimpanHasil">Simpan Hasil Shift</button>
     </div>
     <div class="card">
       <h2>Batch Aktif / Shift Ini</h2>
@@ -1421,14 +1422,20 @@
 
   function renderInputSelectors() {
     const aktif = state.batches.filter(b => !b.selesai && b.status !== "Valid");
-    document.getElementById("hsBatch").innerHTML = aktif.length
-      ? aktif.map(b => `<option value="${b.id}">${b.no_batch} · ${b.mesin} · ${Number(b.total||0)}/${Number(b.target||0)} kg</option>`).join("")
-      : `<option value="">-- Tidak ada batch aktif --</option>`;
+    const hsEl = document.getElementById("hsBatch");
+    if (hsEl) {
+      hsEl.innerHTML = aktif.length
+        ? aktif.map(b => `<option value="${b.id}">${b.no_batch} · ${b.mesin} · ${Number(b.total||0)}/${Number(b.target||0)} kg</option>`).join("")
+        : `<option value="">-- Tidak ada batch aktif --</option>`;
+    }
 
     const forDt = state.batches.filter(b => b.status !== "Valid");
-    document.getElementById("dtBatch").innerHTML = forDt.length
-      ? forDt.map(b => `<option value="${b.id}">${b.no_batch} · ${b.no_por||"-"} · ${b.mesin}</option>`).join("")
-      : `<option value="">-- Tidak ada batch --</option>`;
+    const dtEl = document.getElementById("dtBatch");
+    if (dtEl) {
+      dtEl.innerHTML = forDt.length
+        ? forDt.map(b => `<option value="${b.id}">${b.no_batch} · ${b.no_por||"-"} · ${b.mesin}</option>`).join("")
+        : `<option value="">-- Tidak ada batch --</option>`;
+    }
   }
 
   function renderBatchShift() {
@@ -1681,9 +1688,13 @@
   });
 
   document.getElementById("btnSimpanHasil").addEventListener("click", async () => {
-    const bid = document.getElementById("hsBatch").value;
-    const b = state.batches.find(x => x.id === bid);
-    if (!b) return toast("Pilih batch aktif dulu.");
+    const dtBid = document.getElementById("dtBatch")?.value || "";
+    const hsBid = document.getElementById("hsBatch")?.value || "";
+    const aktifList = state.batches.filter(x => !x.selesai && x.status !== "Valid");
+    let b = state.batches.find(x => x.id === (dtBid || hsBid));
+    if (!b && aktifList.length) b = aktifList[aktifList.length - 1];
+    if (!b) return toast("Tidak ada batch aktif untuk disimpan.");
+    const bid = b.id;
     const addTot = Number(document.getElementById("hsTotal").value || 0);
     const addWaste = Number(document.getElementById("hsWaste").value || 0);
     const addWastePm = Number(document.getElementById("hsWastePm").value || 0);
@@ -1724,10 +1735,31 @@
       upd.shift_selesai = Number(document.getElementById("sesiShift").value);
     }
     await putDoc("batches", upd);
-    toast(`Hasil shift tersimpan untuk ${b.no_batch}.`);
+
+    // Simpan downtime otomatis jika durasi diisi (> 0)
+    const dtDurasiRaw = document.getElementById("dtDurasi")?.value;
+    const dtDurasiVal = Number(dtDurasiRaw || 0);
+    let dtSaved = false;
+    if (dtDurasiRaw !== "" && dtDurasiVal > 0) {
+      await putDoc("downtimes", {
+        id: uid("dt"), batch_id: bid,
+        tanggal: document.getElementById("sesiTanggal").value,
+        shift: Number(document.getElementById("sesiShift").value),
+        kategori: document.getElementById("dtKategori").value,
+        durasi: dtDurasiVal,
+        ket: (document.getElementById("dtKet")?.value || "").trim()
+      });
+      if (document.getElementById("dtDurasi")) document.getElementById("dtDurasi").value = "";
+      if (document.getElementById("dtKet")) document.getElementById("dtKet").value = "";
+      dtSaved = true;
+    }
+
+    toast(dtSaved
+      ? `Hasil shift & downtime (${dtDurasiVal} mnt) tersimpan untuk ${b.no_batch}.`
+      : `Hasil shift tersimpan untuk ${b.no_batch}.`);
   });
 
-  document.getElementById("btnSimpanDt").addEventListener("click", async () => {
+  document.getElementById("btnSimpanDt")?.addEventListener("click", async () => {
     const bid = document.getElementById("dtBatch").value;
     if (!bid) return toast("Pilih batch terlebih dahulu.");
     await putDoc("downtimes", {
