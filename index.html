@@ -256,8 +256,10 @@
       color: #fff;
       border: 1px solid var(--accent);
       border-radius: 10px;
-      padding: 10px 14px;
-      font-size: 0.85rem;
+      padding: 12px 16px;
+      font-size: 0.98rem;
+      font-weight: 600;
+      max-width: 440px;
       z-index: 999;
       display: none;
     }
@@ -586,7 +588,7 @@
     </div>
 
     <div style="margin-bottom:14px;display:flex;gap:10px;flex-wrap:wrap;align-items:center;">
-      <button class="btn" id="btnSimpanHasil">Simpan Hasil Shift</button>
+      <button class="btn" id="btnSimpanHasil" style="padding:11px 20px;font-size:0.98rem;font-weight:700;">Simpan Hasil Shift</button>
     </div>
   </section>
 
@@ -626,9 +628,9 @@
         </div>
       </div>
       <div class="grid-4" style="margin-top:10px;">
-        <div>
+        <div style="max-width:190px;">
           <label>Status</label>
-          <select id="rfFilterStatus">
+          <select id="rfFilterStatus" style="max-width:190px;">
             <option value="">Semua status</option>
             <option value="Belum selesai">Belum selesai</option>
             <option value="Hold">Hold</option>
@@ -879,12 +881,16 @@
     });
   }
 
-  function toast(msg) {
+  function toast(msg, isError = false) {
     const el = document.getElementById("toast");
     el.textContent = msg;
+    el.style.fontSize = isError ? "1.06rem" : "0.98rem";
+    el.style.fontWeight = isError ? "700" : "600";
+    el.style.background = isError ? "#7f1d1d" : "#0f3d5e";
+    el.style.borderColor = isError ? "#f87171" : "var(--accent)";
     el.style.display = "block";
     clearTimeout(toast._t);
-    toast._t = setTimeout(() => { el.style.display = "none"; }, 3500);
+    toast._t = setTimeout(() => { el.style.display = "none"; }, isError ? 5000 : 3500);
   }
 
   function todayStr() {
@@ -1985,7 +1991,7 @@
     if (missing.length > 0) {
       const firstInvalid = document.querySelector(".field-invalid");
       if (firstInvalid) firstInvalid.focus();
-      toast(`Data wajib belum diisi: ${missing.join(", ")}.`);
+      toast(`Data wajib belum diisi: ${missing.join(", ")}.`, true);
       return;
     }
 
