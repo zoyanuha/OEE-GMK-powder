@@ -775,6 +775,28 @@
 
   <!-- TAB: HASIL OEE -->
   <section id="tab-oee" class="tab-panel hidden">
+    <div class="card">
+      <h2>Filter Hasil OEE</h2>
+      <div class="grid-3">
+        <div>
+          <label>Tanggal</label>
+          <input type="date" id="oeeFilterTgl" />
+        </div>
+        <div>
+          <label>Shift</label>
+          <select id="oeeFilterShift">
+            <option value="">Semua shift</option>
+            <option value="1">Shift 1 (06-14)</option>
+            <option value="2">Shift 2 (14-22)</option>
+            <option value="3">Shift 3 (22-06)</option>
+          </select>
+        </div>
+        <div style="display:flex;align-items:flex-end;gap:8px;flex-wrap:wrap;">
+          <button type="button" class="btn btn-secondary btn-sm" id="btnOeeReset">↻ Reset Filter</button>
+          <span id="oeeFilterInfo" style="font-size:0.82rem;color:var(--muted);"></span>
+        </div>
+      </div>
+    </div>
     <div class="kpi-grid" id="oeeKpi"></div>
     <div class="card">
       <h2>Total Downtime per Kategori (menit)</h2>
@@ -1931,7 +1953,24 @@
   }
 
   function renderOee() {
-    const rows = state.batches.filter(b => b.jenis_input !== "cuci_mesin" && (b.hasil === "OK" || Number(b.total || 0) > 0) && (b.selesai || b.status === "Menunggu" || b.is_ended));
+    const fTgl = document.getElementById("oeeFilterTgl")?.value || "";
+    const fShift = document.getElementById("oeeFilterShift")?.value || "";
+
+    const baseRows = state.batches.filter(b => b.jenis_input !== "cuci_mesin" && (b.hasil === "OK" || Number(b.total || 0) > 0) && (b.selesai || b.status === "Menunggu" || b.is_ended));
+    const rows = baseRows.filter(b => {
+      const tgl = String(b.tanggal || "").slice(0, 10);
+      if (fTgl && tgl !== fTgl) return false;
+      if (fShift && String(b.shift || "") !== fShift) return false;
+      return true;
+    });
+
+    const infoEl = document.getElementById("oeeFilterInfo");
+    if (infoEl) {
+      const labelTgl = fTgl ? fmtDateId(fTgl) : "Semua tanggal";
+      const labelShift = fShift ? `Shift ${fShift}` : "Semua shift";
+      infoEl.textContent = `${labelTgl} · ${labelShift} (${rows.length} batch)`;
+    }
+
     let sumRun = 0, sumCyc = 0, sumGood = 0, sumTot = 0, sumStd = 0, sumTotP = 0;
     const dtMap = {};
     rows.forEach(b => {
@@ -1939,7 +1978,12 @@
       sumRun += m.runMin; sumCyc += Number(b.cycle || 0);
       sumGood += m.good; sumTot += Number(b.total || 0);
       if (m.stdOut > 0) { sumStd += m.stdOut; sumTotP += Number(b.total || 0); }
-      state.downtimes.filter(d => d.batch_id === b.id).forEach(d => {
+      state.downtimes.filter(d => {
+        if (d.batch_id !== b.id) return false;
+        if (fTgl && String(d.tanggal || "").slice(0, 10) !== fTgl) return false;
+        if (fShift && String(d.shift || "") !== fShift) return false;
+        return true;
+      }).forEach(d => {
         dtMap[d.kategori] = (dtMap[d.kategori] || 0) + Number(d.durasi || 0);
       });
     });
@@ -2025,7 +2069,14 @@
       document.getElementById(`tab-${btn.dataset.tab}`).classList.remove("hidden");
       if (btn.dataset.tab === "riwayat-foreman") renderRiwayatForeman();
       else if (btn.dataset.tab === "downtime") renderDowntime();
-      else if (btn.dataset.tab === "oee") renderOee();
+      else if (btn.dataset.tab === "oee") {
+        const oeeTglEl = document.getElementById("oeeFilterTgl");
+        if (oeeTglEl && !oeeTglEl.dataset.init && !oeeTglEl.value) {
+          oeeTglEl.value = document.getElementById("sesiTanggal")?.value || todayStr();
+          oeeTglEl.dataset.init = "1";
+        }
+        renderOee();
+      }
       else if (btn.dataset.tab === "spv") renderSpv();
       else if (btn.dataset.tab === "jpt") renderJpt();
       else if (btn.dataset.tab === "jpr") renderJpr();
@@ -3072,6 +3123,17 @@
   guardActionButton("btnSimpanHasil", "Apakah Anda ingin menyimpan data ini?", "Konfirmasi Simpan Data");
   guardActionButton("btnSimpanDt", "Simpan data downtime batch ini?", "Konfirmasi Simpan Downtime");
   guardActionButton("btnExportXlsx", "Ekspor laporan Excel OEE SPV (.xlsx)?", "Konfirmasi Ekspor Excel");
+
+  // Filter Hasil OEE (Tanggal & Shift)
+  document.getElementById("oeeFilterTgl")?.addEventListener("change", renderOee);
+  document.getElementById("oeeFilterShift")?.addEventListener("change", renderOee);
+  document.getElementById("btnOeeReset")?.addEventListener("click", () => {
+    const tglEl = document.getElementById("oeeFilterTgl");
+    const shEl = document.getElementById("oeeFilterShift");
+    if (tglEl) { tglEl.value = ""; tglEl.dataset.init = "1"; }
+    if (shEl) shEl.value = "";
+    renderOee();
+  });
 
   // Filter Riwayat Input Foreman
   ["rfFilterTgl", "rfFilterShift", "rfFilterForeman", "rfFilterMesin", "rfFilterStatus"].forEach(id => {
