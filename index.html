@@ -1131,20 +1131,66 @@
     return r ? Number(r.std_jam) : 0;
   }
 
+  function getRunningMinutesSpv(b, dt) {
+    const logs = state.hasil_shift.filter(h => h.batch_id === b.id);
+    const explicitLogRun = logs.reduce((s, h) => s + Number(h.running_minutes ?? h.run_minutes ?? h.run_min ?? 0), 0);
+    if (explicitLogRun > 0) return Math.max(explicitLogRun - dt, 0);
+    if (b.mulai && b.selesai && String(b.mulai).includes(":") && String(b.selesai).includes(":")) {
+      const [h1, m1] = String(b.mulai).split(":").map(Number);
+      const [h2, m2] = String(b.selesai).split(":").map(Number);
+      if ([h1, m1, h2, m2].every(Number.isFinite)) {
+        let diff = (h2 * 60 + m2) - (h1 * 60 + m1);
+        if (diff <= 0) diff += 1440;
+        const ist = logs.reduce((s, h) => s + Number(h.istirahat || 0), 0);
+        return Math.max(diff - ist - dt, 0);
+      }
+    }
+    const cycle = Number(b.cycle || 0);
+    return cycle > 0 ? Math.max(cycle - dt, 0) : 0;
+  }
+
   function hitungMetrik(b) {
     const dt = state.downtimes.filter(d => d.batch_id === b.id).reduce((s, d) => s + Number(d.durasi || 0), 0);
-    const cycle = Number(b.cycle || 0);
+    const runMin = getRunningMinutesSpv(b, dt);
+    const cycle = Number(b.cycle || 0) > 0 ? Number(b.cycle || 0) : (runMin + dt);
     const total = Number(b.total || 0);
     const waste = Number(b.waste || 0);
+    const wastePm = Number(b.waste_pm || 0);
+    const targetShift = Number(b.target || 0);
     const std = Number(b.std_jam || cariStandar(b.mesin, b.produk) || 0);
-    const runMin = Math.max(cycle - dt, 0);
-    const good = total - waste;
-    const stdOut = std > 0 ? std * (runMin / 60) : 0;
-    const A = cycle > 0 ? (runMin / cycle) * 100 : null;
-    const P = stdOut > 0 ? (total / stdOut) * 100 : null;
-    const Q = total > 0 ? (good / total) * 100 : null;
-    const OEE = (A !== null && P !== null && Q !== null) ? (A * P * Q) / 10000 : null;
-    return { dt, runMin, good, stdOut, A, P, Q, OEE };
+
+    // Ikuti pola existing OEE SPV (sheet 22 Des):
+    // - Target/running (kg) = (Target/Shift / 8 jam / 60 mnt) * runMin  (atau std * runMin/60 jika std_jam tersedia)
+    // - A % = (runMin / cycle) * 100 (fallback 100% jika ada running hour & belum ada cycle/dt)
+    // - P % = total / targetRunning (fallback total / targetShift jika runMin 0)
+    // - Q % = (total - waste) / total (fallback (total - waste - wastePm)/total)
+    // - OEE % = (A * P * Q) / 10000
+    const good = Math.max(total - waste, 0);
+    const stdOut = targetShift > 0
+      ? (targetShift / 8 / 60) * runMin
+      : (std > 0 ? std * (runMin / 60) : 0);
+
+    const A = cycle > 0
+      ? Math.min(Math.max((runMin / cycle) * 100, 0), 100)
+      : (runMin > 0 ? 100 : null);
+
+    let P = null;
+    if (stdOut > 0 && total > 0) {
+      P = (total / stdOut) * 100;
+    } else if (targetShift > 0 && total > 0) {
+      P = (total / targetShift) * 100;
+    }
+
+    const Q = total > 0
+      ? Math.min(Math.max((good / total) * 100, 0), 100)
+      : null;
+
+    const OEE = (A !== null && P !== null && Q !== null)
+      ? (A * P * Q) / 10000
+      : null;
+
+    const yieldPct = total > 0 ? (total - waste - wastePm) / total : null;
+    return { dt, runMin, good, stdOut, A, P, Q, OEE, yieldPct };
   }
 
   // Safe Excel reader: Web Worker anti-freeze + sheetRows limit
@@ -1885,7 +1931,7 @@
   }
 
   function renderOee() {
-    const rows = state.batches.filter(b => b.hasil === "OK" && b.selesai);
+    const rows = state.batches.filter(b => b.jenis_input !== "cuci_mesin" && (b.hasil === "OK" || Number(b.total || 0) > 0) && (b.selesai || b.status === "Menunggu" || b.is_ended));
     let sumRun = 0, sumCyc = 0, sumGood = 0, sumTot = 0, sumStd = 0, sumTotP = 0;
     const dtMap = {};
     rows.forEach(b => {
