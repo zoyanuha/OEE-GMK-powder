@@ -217,6 +217,8 @@
     .btn-sm { padding: 5px 9px; font-size: 0.78rem; }
 
     .table-wrap { overflow-x: auto; border: 1px solid var(--border); border-radius: 10px; }
+    .jpt-estimate-row { background: rgba(148,163,184,.10); }
+    .jpt-estimate-row td { border-top: 1px dashed var(--border); border-bottom: 1px dashed var(--border); }
     table { width: 100%; border-collapse: collapse; font-size: 0.82rem; }
     th, td { padding: 8px 9px; border-bottom: 1px solid var(--border); text-align: left; white-space: nowrap; }
     th { background: var(--th-bg); color: var(--text); position: sticky; top: 0; font-variant-numeric: tabular-nums; }
@@ -426,7 +428,7 @@
   <div class="header">
     <div>
       <h1>Aplikasi OEE — GMK Powder</h1>
-      <p>Input oleh Foreman &middot; Validasi oleh SPV &middot; Firebase Firestore (<code>OEE_GMK_powder_*</code>)</p>
+      <p>Input dan penetapan status oleh Foreman &middot; Monitoring laporan oleh SPV &middot; Firebase Firestore (<code>OEE_GMK_powder_*</code>)</p>
     </div>
     <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
       <button class="btn btn-secondary btn-sm" id="btnThemeToggle" type="button">☀️ Light Mode</button>
@@ -447,7 +449,7 @@
     <button class="tab-btn" data-tab="riwayat-foreman">🗂️ Riwayat Input Foreman</button>
     <button class="tab-btn" data-tab="downtime">⏱️ Riwayat Downtime</button>
     <button class="tab-btn" data-tab="oee">📊 Hasil OEE</button>
-    <button class="tab-btn" data-tab="spv">✅ Validasi SPV</button>
+    <button class="tab-btn" data-tab="spv">📈 Monitoring OEE SPV</button>
   </div>
 
   <!-- TAB: MATRIX -->
@@ -505,7 +507,7 @@
     <div class="card">
       <div class="card" style="margin-top:12px"><h3>Riwayat Upload JPT</h3><div class="table-wrap"><table><thead><tr><th>Tanggal & Jam</th><th>Nama File</th><th>Jumlah Baris</th><th>Diunggah oleh</th></tr></thead><tbody id="jptUploadHistory"><tr><td colspan="4">Belum ada riwayat upload.</td></tr></tbody></table></div></div>
       <div class="table-wrap"><table id="jptTable"><thead><tr>
-        <th>No BOR</th><th>Produk</th><th>No Batch</th><th class="right">Jumlah (Kg)</th><th>Waktu</th><th>Status</th>
+        <th>No BOR</th><th>Aktivitas / Produk</th><th>No Batch</th><th class="right">Jumlah (Kg)</th><th>Waktu</th><th>Status</th>
       </tr></thead><tbody></tbody></table></div>
     </div>
   </section>
@@ -715,7 +717,7 @@
     <div class="card">
       <h2>Daftar Riwayat Input Foreman</h2>
       <div class="table-wrap" style="max-height:460px;overflow:auto;"><table id="batchShiftTable"><thead><tr>
-        <th>Tanggal</th><th>Shift</th><th>No BOR</th><th>No Batch</th><th>Produk</th><th>Mesin</th><th>Status</th><th>Validasi SPV</th><th>Mulai</th><th>Selesai</th>
+        <th>Tanggal</th><th>Shift</th><th>No BOR</th><th>No Batch</th><th>Produk</th><th>Mesin</th><th>Status Batch</th><th>Mulai</th><th>Selesai</th>
         <th class="right">Target (kg)</th><th class="right">Output (kg)</th><th class="right">Waste (kg)</th>
         <th class="right">DT (mnt)</th><th class="right">OEE %</th><th>Foreman</th>
       </tr></thead><tbody></tbody></table></div>
@@ -767,11 +769,6 @@
 
   <!-- TAB: HASIL OEE -->
   <section id="tab-oee" class="tab-panel hidden">
-    <div class="row-actions" style="margin-bottom:12px;">
-      <label style="display:flex;align-items:center;gap:6px;margin:0;color:var(--text);">
-        <input type="checkbox" id="oeeOnlyValid" style="width:auto;" /> Hanya data yang sudah divalidasi SPV
-      </label>
-    </div>
     <div class="kpi-grid" id="oeeKpi"></div>
     <div class="card">
       <h2>Total Downtime per Kategori (menit)</h2>
@@ -787,48 +784,25 @@
     </div>
   </section>
 
-  <!-- TAB: VALIDASI SPV -->
+  <!-- TAB: MONITORING OEE SPV (READ ONLY) -->
   <section id="tab-spv" class="tab-panel hidden">
     <div class="card">
-      <h2>Ekspor Excel Format Template OEE SPV</h2>
-      <div class="grid-4">
+      <h2>Export Excel OEE SPV</h2>
+      <p style="color:var(--muted);margin-top:-4px">Laporan aktual harian yang ditarik dari data Foreman, mencakup Shift 1, Shift 2, dan Shift 3 dalam satu sheet.</p>
+      <div class="grid-3">
         <div><label>Tanggal Laporan</label><input type="date" id="expTgl" /></div>
-        <div><label>Cakupan</label><input type="text" value="Semua shift (1–3) dalam satu sheet" readonly /></div>
         <div><label>Building</label><input type="text" id="expBuilding" value="D" /></div>
-        <div><label>Group / Nama SPV</label><input type="text" id="expGroup" placeholder="Ahmad Sobari" /></div>
+        <div><label>Group / Nama SPV</label><input type="text" id="expGroup" placeholder="Nama SPV" /></div>
       </div>
-      <div style="margin-top:10px;"><button class="btn" id="btnExportXlsx">Unduh Excel Template OEE SPV (.xlsx)</button></div>
+      <div style="margin-top:10px;"><button class="btn" id="btnExportXlsx">📥 Export Excel OEE SPV (.xlsx)</button></div>
     </div>
 
     <div class="card">
-      <h2>Standar Output per Mesin & Produk</h2>
-      <div class="grid-4">
-        <div><label>Mesin</label><select id="stdMesin"></select></div>
-        <div><label>Nama Produk</label><input type="text" id="stdProduk" placeholder="Nama produk" /></div>
-        <div><label>Standar (kg/jam)</label><input type="number" id="stdJam" min="0" step="10" /></div>
-        <div style="display:flex;align-items:end;"><button class="btn" style="width:100%;" id="btnSimpanStd">Simpan Standar</button></div>
-      </div>
-      <div class="table-wrap" style="margin-top:12px;"><table id="stdTable"><thead><tr>
-        <th>Mesin</th><th>Produk</th><th class="right">Standar (kg/jam)</th>
-      </tr></thead><tbody></tbody></table></div>
-    </div>
-
-    <div class="card">
-      <h2>Validasi & Tindak Lanjut Batch SPV</h2>
-      <div class="grid-3" style="margin-bottom:10px;">
-        <div><label>Nama Validator (SPV)</label><input type="text" id="spvNama" placeholder="Nama SPV" /></div>
-        <div><label>Keputusan Hold (jika Hold)</label>
-          <select id="spvHoldAksi">
-            <option value="Rework">Jadwalkan ulang (Rework JPT)</option>
-            <option value="Ended">Ended (Selesai / OK)</option>
-            <option value="Retur RM">Retur RM</option>
-          </select>
-        </div>
-        <div><label>Tanggal Rencana / Retur</label><input type="date" id="spvHoldTgl" /></div>
-      </div>
-      <div class="table-wrap"><table id="spvTable"><thead><tr>
-        <th>No BOR</th><th>No Batch</th><th>Produk</th><th>Mesin</th><th>Status</th><th>Validator</th>
-        <th class="right">Output (kg)</th><th class="right">OEE %</th><th>Aksi</th>
+      <h2>Monitoring Batch dan Hasil Produksi</h2>
+      <div class="kpi-grid" id="spvMonitorKpi"></div>
+      <div class="table-wrap"><table id="spvMonitorTable"><thead><tr>
+        <th>Tanggal</th><th>Shift</th><th>No BOR</th><th>No Batch</th><th>Produk</th><th>Mesin</th><th>Foreman</th><th>Status Batch</th>
+        <th class="right">Output (kg)</th><th class="right">Waste RM (kg)</th><th class="right">Waste PM (kg)</th><th class="right">DT (mnt)</th><th class="right">OEE %</th>
       </tr></thead><tbody></tbody></table></div>
     </div>
   </section>
@@ -1100,6 +1074,7 @@
     const key = String(noBor ?? "").trim().replace(/\s+/g, " ").toLowerCase();
     if (!key) return [];
     return state.jpt_baris.filter(r =>
+      r.jenis_baris !== "estimasi_cuci_mesin" &&
       String(r.no_por ?? "").trim().replace(/\s+/g, " ").toLowerCase() === key &&
       normalizeBatchKey(r.no_batch) && normalizeBatchKey(r.no_batch) !== "-"
     );
@@ -1348,7 +1323,7 @@
         no_por: "POR-2612-001", no_batch: "BN-2612-01", produk: "Powder Mix 24 x 250 g",
         mesin: "Nautamix 1", mulai: "06:30", selesai: "11:00", cycle: 240,
         hasil: "OK", total: 560, waste: 8, waste_pm: 2, std_jam: 150, target: 550,
-        kg_per_ctn: 6, status: "Valid", validator: "SPV Demo", status_hold: "", alasan_hold: ""
+        kg_per_ctn: 6, status: "Menunggu", validator: "", status_hold: "", alasan_hold: ""
       }
     ];
     state.downtimes = [
@@ -1557,6 +1532,8 @@
 
     const counts = { "Belum dikerjakan": 0, "Belum selesai": 0, "Ended": 0 };
     rows.forEach(r => {
+      // Baris Cuci Mesin dari JPT hanya estimasi, bukan transaksi/status produksi.
+      if (r.jenis_baris === "estimasi_cuci_mesin") return;
       const st = statusMap[batchKey(r.no_batch)] || "Belum dikerjakan";
       counts[st] = (counts[st] || 0) + 1;
     });
@@ -1585,6 +1562,11 @@
         lastGrp = grp;
         const lineLabel = MESIN_KE_LINE[r.mesin] || r.mesin || "Line JPT";
         html += `<tr class="grp-row"><td colspan="6">${lineLabel} — ${r.hari_tanggal || fmtDateId(r.tanggal)}</td></tr>`;
+      }
+      if (r.jenis_baris === "estimasi_cuci_mesin") {
+        // Tampilkan sebagai rencana saja: tanpa BOR, batch, KG, waktu, maupun status.
+        html += `<tr class="jpt-estimate-row"><td></td><td><strong>Cuci Mesin</strong><small style="display:block;color:var(--muted);font-size:.75rem;">Estimasi JPT · bukan aktual</small></td><td></td><td class="right"></td><td></td><td></td></tr>`;
+        return;
       }
       const stApp = statusMap[batchKey(r.no_batch)] || "Belum dikerjakan";
       const stLabel = r.status_por ? `${stApp} (${r.status_por})` : stApp;
@@ -1700,7 +1682,7 @@
   }
 
   function renderInputSelectors() {
-    const aktif = state.batches.filter(b => !b.selesai && b.status !== "Valid");
+    const aktif = state.batches.filter(b => !b.selesai);
     const hsEl = document.getElementById("hsBatch");
     if (hsEl) {
       hsEl.innerHTML = aktif.length
@@ -1708,7 +1690,7 @@
         : `<option value="">-- Tidak ada batch aktif --</option>`;
     }
 
-    const forDt = state.batches.filter(b => b.status !== "Valid");
+    const forDt = state.batches.filter(b => !b.is_ended);
     const dtEl = document.getElementById("dtBatch");
     if (dtEl) {
       dtEl.innerHTML = forDt.length
@@ -1736,18 +1718,12 @@
       const isEnded = b.is_ended === true || (b.is_ended === undefined && Boolean(b.selesai) && b.hasil === "OK");
       return isEnded ? "Ended" : "Belum selesai";
     };
-    const getValidasiBadge = (b) => {
-      if (b.status === "Valid") return `<span class="pill pill-ok">Valid</span>`;
-      const isEnded = b.is_ended === true || (b.is_ended === undefined && Boolean(b.selesai) && b.hasil === "OK");
-      return isEnded ? `<span class="pill pill-info">Menunggu</span>` : `<span style="color:var(--muted);">-</span>`;
-    };
 
     const rows = state.batches
       .map(b => {
         const m = hitungMetrik(b);
         const st = getProgresStatus(b);
-        const valBadge = getValidasiBadge(b);
-        return { b, m, st, valBadge };
+        return { b, m, st };
       })
       .filter(({ b, st }) => {
         if (fTgl && String(b.tanggal || "").slice(0, 10) !== fTgl) return false;
@@ -1781,10 +1757,10 @@
     if (sumEl) sumEl.textContent = `Menampilkan ${rows.length} dari ${state.batches.length} batch`;
 
     const tbody = document.querySelector("#batchShiftTable tbody");
-    tbody.innerHTML = rows.map(({ b, m, st, valBadge }) => {
+    tbody.innerHTML = rows.map(({ b, m, st }) => {
       const pill = st === "Ended" ? "pill-ok" : st === "Hold" ? "pill-err" : "pill-warn";
-      return `<tr><td>${fmtDateId(b.tanggal)}</td><td>${b.shift || "-"}</td><td>${b.no_por||"-"}</td><td>${b.jenis_input==="cuci_mesin" ? "-" : (b.no_batch||"-")}</td><td>${b.produk||"-"}${b.jenis_input==="cuci_mesin" ? `<br><span class="cuci-note">${b.catatan_cuci||""}</span>` : ""}</td><td>${b.mesin}</td><td><span class="pill ${pill}">${st}</span></td><td>${valBadge}</td><td>${b.mulai||"-"}</td><td>${b.selesai||"-"}</td><td class="right">${Number(b.target||0)}</td><td class="right">${Number(b.total||0)}</td><td class="right">${Number(b.waste||0)}</td><td class="right">${m.dt}</td><td class="right">${m.OEE!==null?m.OEE.toFixed(1)+"%":"-"}</td><td>${b.foreman||"-"}</td></tr>`;
-    }).join("") || `<tr><td colspan="16" style="text-align:center;color:var(--muted);">Tidak ada batch sesuai filter.</td></tr>`;
+      return `<tr><td>${fmtDateId(b.tanggal)}</td><td>${b.shift || "-"}</td><td>${b.no_por||"-"}</td><td>${b.jenis_input==="cuci_mesin" ? "-" : (b.no_batch||"-")}</td><td>${b.produk||"-"}${b.jenis_input==="cuci_mesin" ? `<br><span class="cuci-note">${b.catatan_cuci||""}</span>` : ""}</td><td>${b.mesin}</td><td><span class="pill ${pill}">${st}</span></td><td>${b.mulai||"-"}</td><td>${b.selesai||"-"}</td><td class="right">${Number(b.target||0)}</td><td class="right">${Number(b.total||0)}</td><td class="right">${Number(b.waste||0)}</td><td class="right">${m.dt}</td><td class="right">${m.OEE!==null?m.OEE.toFixed(1)+"%":"-"}</td><td>${b.foreman||"-"}</td></tr>`;
+    }).join("") || `<tr><td colspan="15" style="text-align:center;color:var(--muted);">Tidak ada batch sesuai filter.</td></tr>`;
   }
 
   function getFilteredDowntimes() {
@@ -1846,8 +1822,7 @@
   }
 
   function renderOee() {
-    const onlyValid = document.getElementById("oeeOnlyValid").checked;
-    const rows = state.batches.filter(b => b.hasil === "OK" && b.selesai && (!onlyValid || b.status === "Valid"));
+    const rows = state.batches.filter(b => b.hasil === "OK" && b.selesai);
     let sumRun = 0, sumCyc = 0, sumGood = 0, sumTot = 0, sumStd = 0, sumTotP = 0;
     const dtMap = {};
     rows.forEach(b => {
@@ -1890,65 +1865,42 @@
   }
 
   function renderSpv() {
-    document.querySelector("#stdTable tbody").innerHTML = state.standar.map(s =>
-      `<tr><td>${s.mesin}</td><td>${s.produk}</td><td class="right">${s.std_jam}</td></tr>`
-    ).join("") || `<tr><td colspan="3" style="text-align:center;color:var(--muted);">Belum ada standar.</td></tr>`;
-
-    document.querySelector("#spvTable tbody").innerHTML = state.batches.map(b => {
+    const rows = state.batches.map(b => {
       const m = hitungMetrik(b);
-      const st = b.status_hold || (b.selesai ? b.status : "Belum selesai");
-      return `<tr><td>${b.no_por||"-"}</td><td>${b.no_batch}</td><td>${b.produk}</td><td>${b.mesin}</td><td>${st}</td><td>${b.validator||"-"}</td><td class="right">${Number(b.total||0)}</td><td class="right">${m.OEE!==null?m.OEE.toFixed(1)+"%":"-"}</td>
-      <td class="row-actions">
-        ${b.selesai && b.status !== "Valid" ? `<button class="btn btn-sm" onclick="window.__validasi('${b.id}')">Validasi</button>` : ""}
-        ${b.status === "Valid" ? `<button class="btn btn-secondary btn-sm" onclick="window.__batalValid('${b.id}')">Batal</button>` : ""}
-        ${b.status_hold === "Hold" ? `<button class="btn btn-warn btn-sm" onclick="window.__putusHold('${b.id}')">Terapkan Hold</button>` : ""}
-        <button class="btn btn-danger btn-sm" onclick="window.__hapusBatch('${b.id}')">Hapus</button>
-      </td></tr>`;
-    }).join("") || `<tr><td colspan="8" style="text-align:center;color:var(--muted);">Belum ada batch.</td></tr>`;
-  }
+      let status = "Belum selesai";
+      if (b.status_hold === "Hold" || b.hasil === "Hold") status = "Hold";
+      else if (b.is_ended === true || (b.is_ended === undefined && Boolean(b.selesai) && b.hasil === "OK")) status = "Ended";
+      else if (b.lanjut_shift) status = "Lanjut shift";
+      return { b, m, status };
+    }).sort((a,b) => `${b.b.tanggal||""}|${b.b.shift||""}`.localeCompare(`${a.b.tanggal||""}|${a.b.shift||""}`));
 
-  // Global action handlers for SPV table buttons
-  window.__validasi = async (id) => {
-    const nama = document.getElementById("spvNama").value.trim() || "SPV";
-    const b = state.batches.find(x => x.id === id);
-    if (!b) return;
-    if (!(await confirmYesNo(`Validasi batch ${b.no_batch} sebagai ${nama}?`, "Konfirmasi Validasi"))) return;
-    await putDoc("batches", { ...b, status: "Valid", validator: nama });
-    toast(`Batch ${b.no_batch} divalidasi oleh ${nama}.`);
-  };
-  window.__batalValid = async (id) => {
-    const b = state.batches.find(x => x.id === id);
-    if (!b) return;
-    if (!(await confirmYesNo(`Batalkan validasi batch ${b.no_batch}?`, "Konfirmasi Batal Validasi"))) return;
-    await putDoc("batches", { ...b, status: "Menunggu", validator: "" });
-    toast(`Validasi batch ${b.no_batch} dibatalkan.`);
-  };
-  window.__putusHold = async (id) => {
-    const b = state.batches.find(x => x.id === id);
-    if (!b) return;
-    const aksi = document.getElementById("spvHoldAksi").value;
-    const tglKep = document.getElementById("spvHoldTgl").value || todayStr();
-    if (!(await confirmYesNo(`Terapkan keputusan Hold (${aksi}) pada batch ${b.no_batch}?`, "Konfirmasi Hold"))) return;
-    if (aksi === "Ended") {
-      await putDoc("batches", { ...b, status_hold: "", hasil: "OK", status: "Menunggu", selesai: b.selesai || "14:00", cycle: b.cycle || 240, tgl_selesai: tglKep });
-    } else {
-      await putDoc("batches", { ...b, status_hold: aksi, jadwal_ulang: tglKep, status: aksi });
-    }
-    toast(`Keputusan Hold (${aksi}) diterapkan pada ${b.no_batch}.`);
-  };
-  window.__hapusBatch = async (id) => {
-    const b = state.batches.find(x => x.id === id);
-    if (!(await confirmYesNo(`Hapus batch ${b ? b.no_batch : id}?`, "Konfirmasi Hapus"))) return;
-    await delDoc("batches", id);
-    toast("Batch dihapus.");
-  };
+    const totalOutput = rows.reduce((n,x) => n + Number(x.b.total || 0), 0);
+    const totalWaste = rows.reduce((n,x) => n + Number(x.b.waste || 0), 0);
+    const totalDt = rows.reduce((n,x) => n + Number(x.m.dt || 0), 0);
+    const ended = rows.filter(x => x.status === "Ended").length;
+    const kpi = document.getElementById("spvMonitorKpi");
+    if (kpi) kpi.innerHTML = [
+      ["Total Batch", rows.length.toLocaleString("id-ID")],
+      ["Batch Ended", ended.toLocaleString("id-ID")],
+      ["Total Output (kg)", totalOutput.toLocaleString("id-ID")],
+      ["Total Waste RM (kg)", totalWaste.toLocaleString("id-ID")],
+      ["Total Downtime (mnt)", totalDt.toLocaleString("id-ID")]
+    ].map(([l,v]) => `<div class="kpi"><div class="lbl">${l}</div><div class="val">${v}</div></div>`).join("");
+
+    const tbody = document.querySelector("#spvMonitorTable tbody");
+    if (!tbody) return;
+    tbody.innerHTML = rows.map(({b,m,status}) => {
+      const pill = status === "Ended" ? "pill-ok" : status === "Hold" ? "pill-err" : "pill-warn";
+      return `<tr><td>${fmtDateId(b.tanggal)}</td><td>${b.shift || "-"}</td><td>${b.no_por || "-"}</td><td>${b.jenis_input === "cuci_mesin" ? "-" : (b.no_batch || "-")}</td><td>${b.produk || "-"}</td><td>${b.mesin || "-"}</td><td>${b.foreman || "-"}</td><td><span class="pill ${pill}">${status}</span></td><td class="right">${Number(b.total || 0).toLocaleString("id-ID")}</td><td class="right">${Number(b.waste || 0).toLocaleString("id-ID")}</td><td class="right">${Number(b.waste_pm || 0).toLocaleString("id-ID")}</td><td class="right">${m.dt}</td><td class="right">${m.OEE !== null ? m.OEE.toFixed(1) + "%" : "-"}</td></tr>`;
+    }).join("") || `<tr><td colspan="13" style="text-align:center;color:var(--muted);">Belum ada data produksi.</td></tr>`;
+  }
 
   // Setup static UI controls
   const today = todayStr();
-  ["sesiTanggal", "jptFilterTgl", "expTgl", "spvHoldTgl"].forEach(id => {
+  ["sesiTanggal", "jptFilterTgl", "expTgl"].forEach(id => {
     document.getElementById(id).value = today;
   });
-  ["inMesin", "stdMesin"].forEach(id => {
+  ["inMesin"].forEach(id => {
     document.getElementById(id).innerHTML = MESIN.map(m => `<option value="${m}">${m}</option>`).join("");
   });
   document.getElementById("dtKategori").innerHTML = KATEGORI.map(k => `<option value="${k}">${k}</option>`).join("");
@@ -2013,7 +1965,6 @@
   document.getElementById("jptFilterMesin").addEventListener("change", renderJpt);
   document.getElementById("jprFilterTgl").addEventListener("change", renderJpr);
   document.getElementById("jprFilterMesin").addEventListener("change", renderJpr);
-  document.getElementById("oeeOnlyValid").addEventListener("change", renderOee);
 
   document.getElementById("btnMulaiBatch")?.addEventListener("click", async () => {
     const foreman = document.getElementById("sesiForeman").value;
@@ -2076,7 +2027,7 @@
       }
       await putDoc("batches", {
         id: uid("cuci"), jenis_input: "cuci_mesin", tanggal, shift, foreman,
-        no_por: "-", no_batch: "-", produk: "Cuci Mesin", mesin,
+        no_por: "", no_batch: "", produk: "Cuci Mesin", mesin,
         mulai, selesai, tgl_selesai: tanggal, shift_selesai: shift,
         cycle: 0, total: 0, waste: 0, waste_pm: 0, target: 0,
         hasil: "Cuci Mesin", status: "Cuci Mesin", status_hold: "",
@@ -2127,7 +2078,7 @@
 
     const dtBid = document.getElementById("dtBatch")?.value || "";
     const hsBid = document.getElementById("hsBatch")?.value || "";
-    const aktifList = state.batches.filter(x => !x.selesai && x.status !== "Valid");
+    const aktifList = state.batches.filter(x => !x.selesai);
     let b = state.batches.find(x => x.id === (dtBid || hsBid));
     if (!b && aktifList.length) b = aktifList[aktifList.length - 1];
     if (!b) return toast("Tidak ada batch aktif untuk disimpan.");
@@ -2233,16 +2184,7 @@
     toast("Downtime tersimpan.");
   });
 
-  document.getElementById("btnSimpanStd").addEventListener("click", async () => {
-    const mesin = document.getElementById("stdMesin").value;
-    const produk = document.getElementById("stdProduk").value.trim();
-    const std_jam = Number(document.getElementById("stdJam").value || 0);
-    if (!produk || std_jam <= 0) return toast("Isi nama produk dan standar > 0.");
-    const id = `std_${mesin}_${produk}`.replace(/[^a-zA-Z0-9_]/g, "_").toLowerCase();
-    await putDoc("standar", { id, mesin, produk, std_jam });
-    toast("Standar tersimpan.");
-    document.getElementById("stdProduk").value = "";
-  });
+
 
   // Upload Excel JPT / JPR (Web Worker + Firestore writeBatch)
   document.getElementById("jptFile").addEventListener("change", async e => {
@@ -2333,7 +2275,20 @@
 
         const mappedLine = normalizeLineName(colC) || normalizeLineName(c0) || normalizeLineName(c1);
         const combinedText = [c0, c1, c2, c3, c6].filter(Boolean).join(" ").trim();
-        if (/cuci\s*mesin/i.test(combinedText) && !bnRaw) continue;
+        if (/cuci\s*mesin/i.test(combinedText)) {
+          // JPT hanya menyimpan baris ini sebagai estimasi. Tidak membuat BOR/BN/KG/status.
+          if (mappedLine) curMesin = mappedLine;
+          docs.push({
+            id: uid("jpt_est_cuci"), jenis_baris: "estimasi_cuci_mesin",
+            tanggal_upload: todayStr(), jam_upload: nowTimeStr(), upload_by: getUploaderName(),
+            uploader_role: document.getElementById("sesiRole")?.value || "SPV",
+            revisi: nextJptRev, tanggal: fallbackTgl,
+            hari_tanggal: curHariTgl || fmtDateId(fallbackTgl),
+            mesin: curMesin || mappedLine || "", no_por: "", no_batch: "",
+            produk: "Cuci Mesin", qty: "", waktu: "", keterangan: "Estimasi JPT", status_por: ""
+          });
+          continue;
+        }
         if (/jadwal\s*produksi/i.test(combinedText) && !bnRaw) { skipSection = false; continue; }
 
         if (/(tidak|belum)\s*terjadwal|batal(\s*loading)?|cancel|gagal\s*jadwal|mundur\s*jadwal/i.test(combinedText) && !bnRaw) {
@@ -2716,8 +2671,7 @@
   guardActionButton("btnMulaiBatch", "Mulai batch baru sesuai data yang diisi?", "Konfirmasi Mulai Batch");
   guardActionButton("btnSimpanHasil", "Apakah Anda ingin menyimpan data ini?", "Konfirmasi Simpan Data");
   guardActionButton("btnSimpanDt", "Simpan data downtime batch ini?", "Konfirmasi Simpan Downtime");
-  guardActionButton("btnSimpanStd", "Simpan standar output mesin & produk ini?", "Konfirmasi Simpan Standar");
-  guardActionButton("btnExportXlsx", "Unduh file Excel template OEE SPV (.xlsx)?", "Konfirmasi Ekspor Excel");
+  guardActionButton("btnExportXlsx", "Ekspor laporan Excel OEE SPV (.xlsx)?", "Konfirmasi Ekspor Excel");
 
   // Filter Riwayat Input Foreman
   ["rfFilterTgl", "rfFilterShift", "rfFilterForeman", "rfFilterMesin", "rfFilterStatus"].forEach(id => {
