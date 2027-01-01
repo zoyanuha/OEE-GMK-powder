@@ -1343,10 +1343,25 @@
     saveLocal();
   }
 
+  function upsertStateDoc(colKey, data) {
+    const idx = state[colKey].findIndex(x => x.id === data.id);
+    if (idx >= 0) state[colKey][idx] = data;
+    else state[colKey].push(data);
+  }
+  function removeStateDoc(colKey, id) {
+    state[colKey] = state[colKey].filter(x => x.id !== id);
+  }
+  function scheduleRenderAll() {
+    clearTimeout(window.__renderTimer);
+    window.__renderTimer = setTimeout(() => renderAll(), 40);
+  }
+
   async function putDoc(colKey, docObj, { skipRender = false } = {}) {
     const id = docObj.id || uid(colKey);
     const data = { ...docObj, id };
     if (useFirebase && db && fs) {
+      upsertStateDoc(colKey, data);
+      if (!skipRender) scheduleRenderAll();
       await fs.setDoc(fs.doc(db, COL[colKey], id), data);
     } else {
       const idx = state[colKey].findIndex(x => x.id === id);
@@ -1383,6 +1398,8 @@
 
     async function delDoc(colKey, id) {
     if (useFirebase && db && fs) {
+      removeStateDoc(colKey, id);
+      scheduleRenderAll();
       await fs.deleteDoc(fs.doc(db, COL[colKey], id));
     } else {
       state[colKey] = state[colKey].filter(x => x.id !== id);
@@ -1440,7 +1457,7 @@
       let snapshotErrors = 0;
       const scheduleRender = () => {
         clearTimeout(renderTimer);
-        renderTimer = setTimeout(() => renderAll(), 120);
+        renderTimer = setTimeout(() => scheduleRenderAll(), 80);
       };
 
       Object.keys(COL).forEach(key => {
@@ -1959,6 +1976,12 @@
       document.querySelectorAll(".tab-panel").forEach(p => p.classList.add("hidden"));
       btn.classList.add("active");
       document.getElementById(`tab-${btn.dataset.tab}`).classList.remove("hidden");
+      if (btn.dataset.tab === "riwayat-foreman") renderRiwayatForeman();
+      else if (btn.dataset.tab === "downtime") renderDowntime();
+      else if (btn.dataset.tab === "oee") renderOee();
+      else if (btn.dataset.tab === "spv") renderSpv();
+      else if (btn.dataset.tab === "jpt") renderJpt();
+      else if (btn.dataset.tab === "jpr") renderJpr();
     });
   });
   // Saat aplikasi dibuka, selalu tampilkan tab Matrix sebagai halaman awal.
@@ -2316,6 +2339,7 @@
     const dtKatEl = document.getElementById("dtKategori");
     if (dtKatEl) dtKatEl.selectedIndex = 0;
 
+    renderAll();
     toast(dtSaved
       ? `Hasil shift & downtime (${dtDurasiVal} mnt) tersimpan untuk ${b.no_batch}.`
       : `Hasil shift tersimpan untuk ${b.no_batch}.`);
