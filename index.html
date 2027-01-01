@@ -505,7 +505,6 @@
     <div id="jptReminder" class="notice hidden"></div>
     <div class="kpi-grid" id="jptKpi"></div>
     <div class="card">
-      <div class="card" style="margin-top:12px"><h3>Riwayat Upload JPT</h3><div class="table-wrap"><table><thead><tr><th>Tanggal & Jam</th><th>Nama File</th><th>Jumlah Baris</th><th>Diunggah oleh</th></tr></thead><tbody id="jptUploadHistory"><tr><td colspan="4">Belum ada riwayat upload.</td></tr></tbody></table></div></div>
       <div class="table-wrap"><table id="jptTable"><thead><tr>
         <th>No BOR</th><th>Aktivitas / Produk</th><th>No Batch</th><th class="right">Jumlah (Kg)</th><th>Waktu</th><th>Status</th>
       </tr></thead><tbody></tbody></table></div>
@@ -543,11 +542,6 @@
     </div>
     <div id="jprReminder" class="notice hidden"></div>
     <div class="kpi-grid" id="jprKpi"></div>
-    <div class="card" style="margin-top:12px">
-      <h3>Riwayat Upload JPR (Terakhir)</h3>
-      <div class="table-wrap"><table><thead><tr><th>Tanggal &amp; Jam</th><th>Nama File</th><th>Jumlah Baris</th><th>Diunggah oleh</th></tr></thead>
-      <tbody id="jprUploadHistory"><tr><td colspan="4">Belum ada riwayat upload.</td></tr></tbody></table></div>
-    </div>
     <div class="card">
       <div class="table-wrap"><table id="jprTable"><thead><tr>
         <th>No BOR</th><th>Mesin / Produk</th><th>No Batch</th><th class="right">Qty (Kg)</th><th class="right">Qty Karton</th><th>Rencana Kemas</th><th>Status</th>
@@ -2388,8 +2382,6 @@
 
       await clearCollectionChunked("jpt_baris", 400);
       await putDocsChunked("jpt_baris", docs, 400);
-      jptUploadHistory.push({date:new Date().toLocaleString("id-ID"),file:file.name,count:docs.length,by:getUploaderName()||"Pengguna"});
-      localStorage.setItem(JPT_HISTORY_KEY,JSON.stringify(jptUploadHistory)); renderJptUploadHistory();
       toast(`${docs.length} baris JPT berhasil diimpor dari "${sheetName}" (A..G)${truncated ? " (terpotong batas aman)" : ""}.`);
     } catch (err) {
       console.error(err);
@@ -2478,9 +2470,6 @@
       docs.forEach(d => { d.revisi = nextJprRev; d.jam_upload = jamJpr; d.upload_by = uploaderJpr; d.uploader_role = roleJpr; });
       await clearCollectionChunked("jpr_baris", 400);
       await putDocsChunked("jpr_baris", docs, 400);
-      jprLatestUpload = { date: new Date().toLocaleString("id-ID"), file: file.name, count: docs.length, by: getUploaderName() || "Pengguna" };
-      localStorage.setItem(JPR_HISTORY_KEY, JSON.stringify(jprLatestUpload));
-      renderJprUploadHistory();
       toast(`${docs.length} baris JPR berhasil diimpor dari "${sheetName}"${truncated ? " (terpotong batas aman)" : ""}.`);
     } catch (err) {
       console.error(err);
@@ -2933,34 +2922,6 @@
 
   const escapeHtml = value => String(value ?? "").replace(/[&<>"']/g, ch => ({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;", "'":"&#39;"}[ch]));
 
-  // Riwayat upload JPT (tersimpan pada browser/perangkat ini)
-  const JPT_HISTORY_KEY = `${DB_PREFIX}_jpt_upload_history_v1`;
-  let jptUploadHistory = [];
-  try { jptUploadHistory = JSON.parse(localStorage.getItem(JPT_HISTORY_KEY) || "[]"); } catch { jptUploadHistory=[]; }
-  function renderJptUploadHistory(){
-    const el=document.getElementById("jptUploadHistory"); if(!el)return;
-    const latestUpload = jptUploadHistory.length ? jptUploadHistory[jptUploadHistory.length - 1] : null;
-    el.innerHTML = latestUpload
-      ? `<tr><td>${escapeHtml(latestUpload.date)}</td><td>${escapeHtml(latestUpload.file)}</td><td>${Number(latestUpload.count || 0)}</td><td>${escapeHtml(latestUpload.by)}</td></tr>`
-      : '<tr><td colspan="4">Belum ada riwayat upload.</td></tr>';
-  }
-  renderJptUploadHistory();
-
-  // Riwayat upload JPR: tampilkan hanya upload terbaru agar halaman tetap ringkas.
-  const JPR_HISTORY_KEY = `${DB_PREFIX}_jpr_upload_history_latest_v1`;
-  let jprLatestUpload = null;
-  try { jprLatestUpload = JSON.parse(localStorage.getItem(JPR_HISTORY_KEY) || "null"); } catch { jprLatestUpload = null; }
-  function renderJprUploadHistory(){
-    const el = document.getElementById("jprUploadHistory");
-    if (!el) return;
-    el.innerHTML = jprLatestUpload
-      ? `<tr><td>${escapeHtml(jprLatestUpload.date)}</td><td>${escapeHtml(jprLatestUpload.file)}</td><td>${Number(jprLatestUpload.count || 0)}</td><td>${escapeHtml(jprLatestUpload.by)}</td></tr>`
-      : '<tr><td colspan="4">Belum ada riwayat upload.</td></tr>';
-  }
-  renderJprUploadHistory();
-
-  // ================= MATRIX CUCI PRODUK ==================
-  const MATRIX_STORE_KEY = `${DB_PREFIX}_matrix_data_v1`;
   const MATRIX_HISTORY_KEY = `${DB_PREFIX}_matrix_history_v1`;
   let matrixData = null;
   let matrixHistory = [];
