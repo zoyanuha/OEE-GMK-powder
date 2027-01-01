@@ -1697,6 +1697,7 @@
         }
         const st = statusMap[batchKey(r.no_batch)] || "Belum dikerjakan";
         const pill = st === "Ended" ? "pill-ok" : st === "Belum selesai" ? "pill-warn" : "pill-info";
+        const revBadge = r.updated_after_recall ? ` <span class="pill pill-info" title="Diperbarui setelah recall">Revisi</span>` : "";
         html += `<tr><td>${r.no_por || cariPor(r.no_batch) || "-"}</td><td>${r.nama_produk}</td><td>${r.no_batch}</td><td class="right">${Number(r.qty_actual || 0).toLocaleString("id-ID")}</td><td class="right">${Number(r.qty_karton || 0).toLocaleString("id-ID")}</td><td>${formatRencanaKemas(r.rencana_kemas)}</td><td><span class="pill ${pill}">${st}</span>${revBadge}</td></tr>`;
       });
 
@@ -2627,8 +2628,8 @@
     }
   }); }
 
-  // Export Excel Format Template OEE SPV: 1 tanggal = 1 sheet, seluruh shift.
-  document.getElementById("btnExportXlsx").addEventListener("click", () => {
+  // Export Excel Format Template OEE SPV: 1 tanggal = 1 sheet, seluruh shift (ExcelJS styled).
+  document.getElementById("btnExportXlsx").addEventListener("click", async () => {
     const tgl = document.getElementById("expTgl").value;
     const bld = document.getElementById("expBuilding").value || "D";
     const grp = document.getElementById("expGroup").value.trim() || "-";
@@ -2637,7 +2638,6 @@
     let hsSub = state.hasil_shift
       .filter(h => String(h.tanggal || "").slice(0, 10) === tgl)
       .sort((a, b) => Number(a.shift || 0) - Number(b.shift || 0));
-    // Backward compatibility: older records may only exist in batches, before hasil_shift was recorded.
     if (!hsSub.length) {
       hsSub = state.batches
         .filter(b => String(b.tanggal || "").slice(0, 10) === tgl && b.jenis_input !== "cuci_mesin")
@@ -2648,25 +2648,11 @@
         }));
     }
 
-    const aoa = [
-      ["DRAFT OEE SPV — LAPORAN HARIAN", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", ""],
-      ["Date :", "", fmtDateId(tgl)],
-      ["Building :", "", bld],
-      ["Group / Nama SPV :", "", grp],
-      [],
-      [
-        "Shift", "No BOR", "BN", "Product Description", "Line", "Running Hour", "Target/Shift",
-        "Target/Shift CTN", "Target/Running", "Achievement (Cartons)", "Percentage",
-        "Waste RM/Bulk", "Waste PM", "AR %", "PR %", "QR %", "OEE %",
-        "Hasil Cetak (kg)", "Yield", "Status", "Keterangan"
-      ]
-    ];
-
-    const detailRows = [];
     const pct = v => (Number.isFinite(v) ? v / 100 : null);
     const getShiftDowntime = (batchId, shift) => state.downtimes
       .filter(d => d.batch_id === batchId && String(d.tanggal || "").slice(0, 10) === tgl && Number(d.shift) === shift);
 
+    const detailRows = [];
     hsSub.forEach(h => {
       const b = state.batches.find(x => x.id === h.batch_id) || {};
       const shift = Number(h.shift || 0);
@@ -2679,8 +2665,6 @@
       const target = Number(b.target || 0);
       const std = Number(b.std_jam || cariStandar(b.mesin, b.produk) || 0);
 
-      // Per-shift runtime is only calculated when the record contains explicit runtime.
-      // The current save handler does not yet store it; never reuse cumulative batch cycle across shifts.
       let runMin = null;
       const explicitRun = h.running_minutes ?? h.run_minutes ?? h.run_min;
       if (explicitRun !== undefined && explicitRun !== null && explicitRun !== "") {
@@ -2720,8 +2704,7 @@
         achievementPct, waste, wastePm, pct(A), pct(P), pct(Q), OEE === null ? null : OEE / 100,
         total, yieldPct, status, ket || (runMin === null ? "Running Hour per shift belum tersedia pada data aplikasi" : "")
       ];
-      detailRows.push({ shift, row, total, waste, wastePm, runH, A, P, Q, OEE, yieldPct });
-      aoa.push(row);
+      detailRows.push({ shift, row, total, waste, wastePm, runH, A, P, Q, OEE, yieldPct, status });
     });
 
     if (!detailRows.length) {
@@ -2729,27 +2712,203 @@
       return;
     }
 
-    aoa.push([]);
-    aoa.push(["REKAPITULASI OEE HARIAN"]);
-    aoa.push(["Indikator", "Shift 1", "Shift 2", "Shift 3", "Harian", "Metode"]);
+    const wb = new ExcelJS.Workbook();
+    wb.creator = "Aplikasi OEE GMK Powder";
+    wb.created = new Date();
+
+    const sheetName = (tgl.replace(/-/g, "_") || "OEE_Harian").slice(0, 31);
+    const ws = wb.addWorksheet(sheetName, {
+      views: [{ state: "frozen", ySplit: 6 }],
+      pageSetup: { orientation: "landscape", fitToPage: true, fitToWidth: 1, fitToHeight: 0 }
+    });
+
+    const thinBorder = {
+      top: { style: "thin", color: { argb: "FFCBD5E1" } },
+      left: { style: "thin", color: { argb: "FFCBD5E1" } },
+      bottom: { style: "thin", color: { argb: "FFCBD5E1" } },
+      right: { style: "thin", color: { argb: "FFCBD5E1" } }
+    };
+
+    // Banner Judul
+    ws.mergeCells("A1:U1");
+    const cTitle = ws.getCell("A1");
+    cTitle.value = "LAPORAN HARIAN OEE SPV — GMK POWDER";
+    cTitle.font = { name: "Calibri", size: 16, bold: true, color: { argb: "FFFFFFFF" } };
+    cTitle.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FF0F2942" } };
+    cTitle.alignment = { vertical: "middle", horizontal: "center" };
+    ws.getRow(1).height = 34;
+
+    // Metadata Bar
+    ws.mergeCells("A2:G2");
+    ws.getCell("A2").value = `Tanggal Laporan : ${fmtDateId(tgl)}`;
+    ws.mergeCells("H2:M2");
+    ws.getCell("H2").value = `Building : ${bld}`;
+    ws.mergeCells("N2:U2");
+    ws.getCell("N2").value = `Group / SPV : ${grp}`;
+    ["A2", "H2", "N2"].forEach(addr => {
+      const c = ws.getCell(addr);
+      c.font = { name: "Calibri", size: 10, bold: true, color: { argb: "FFFFFFFF" } };
+      c.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FF0369A1" } };
+      c.alignment = { vertical: "middle", horizontal: "left", indent: 1 };
+    });
+    ws.getRow(2).height = 22;
+
+    // KPI Summary Strip
     const sumBy = (arr, key) => arr.reduce((sum, x) => sum + (Number(x[key]) || 0), 0);
+    const totalOut = sumBy(detailRows, "total");
+    const totalWasteRm = sumBy(detailRows, "waste");
+    const totalWastePm = sumBy(detailRows, "wastePm");
+    const endedCnt = detailRows.filter(x => x.status === "Ended").length;
+    const holdCnt = detailRows.filter(x => x.status === "Hold").length;
+    const avgOeeVals = detailRows.map(x => x.OEE).filter(v => v !== null && Number.isFinite(Number(v)));
+    const avgOee = avgOeeVals.length ? (avgOeeVals.reduce((a, b) => a + b, 0) / avgOeeVals.length) / 100 : null;
+
+    ws.getRow(3).height = 7;
+    const kpiBlocks = [
+      ["A4:D4", `Total Aktivitas: ${detailRows.length} Shift-Batch`],
+      ["E4:H4", `Ended: ${endedCnt}  |  Hold: ${holdCnt}`],
+      ["I4:M4", `Total Output: ${totalOut.toLocaleString("id-ID")} kg`],
+      ["N4:Q4", `Waste RM/PM: ${totalWasteRm.toLocaleString("id-ID")} / ${totalWastePm.toLocaleString("id-ID")} kg`],
+      ["R4:U4", `Rata-rata OEE: ${avgOee !== null ? (avgOee * 100).toFixed(1) + "%" : "-"}`]
+    ];
+    kpiBlocks.forEach(([rng, txt]) => {
+      ws.mergeCells(rng);
+      const topLeft = rng.split(":")[0];
+      const cell = ws.getCell(topLeft);
+      cell.value = txt;
+      cell.font = { name: "Calibri", size: 10.5, bold: true, color: { argb: "FF0F172A" } };
+      cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFE0F2FE" } };
+      cell.alignment = { vertical: "middle", horizontal: "center" };
+      cell.border = thinBorder;
+    });
+    ws.getRow(4).height = 24;
+    ws.getRow(5).height = 7;
+
+    // Table Header
+    const headers = [
+      "Shift", "No BOR", "BN", "Product Description", "Line", "Running Hour", "Target/Shift",
+      "Target/Shift CTN", "Target/Running", "Achievement (Cartons)", "Percentage",
+      "Waste RM/Bulk", "Waste PM", "AR %", "PR %", "QR %", "OEE %",
+      "Hasil Cetak (kg)", "Yield", "Status", "Keterangan"
+    ];
+    const hRow = ws.getRow(6);
+    headers.forEach((h, i) => {
+      const cell = hRow.getCell(i + 1);
+      cell.value = h;
+      cell.font = { name: "Calibri", size: 10.5, bold: true, color: { argb: "FFFFFFFF" } };
+      cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FF1E3A5F" } };
+      cell.alignment = { vertical: "middle", horizontal: i === 0 || i === 4 ? "center" : (i >= 5 && i <= 18 ? "right" : "left"), wrapText: true };
+      cell.border = thinBorder;
+    });
+    hRow.height = 30;
+
+    const startDataRow = 7;
+    detailRows.forEach((item, idx) => {
+      const r = ws.addRow(item.row);
+      const isEven = idx % 2 === 1;
+      const baseFill = isEven ? "FFF8FAFC" : "FFFFFFFF";
+      r.eachCell((cell, colNum) => {
+        cell.font = { name: "Calibri", size: 10, color: { argb: "FF0F172A" } };
+        cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: baseFill } };
+        cell.border = thinBorder;
+
+        if (colNum === 1 || colNum === 5) cell.alignment = { vertical: "middle", horizontal: "center" };
+        else if (colNum === 4 || colNum === 20 || colNum === 21) cell.alignment = { vertical: "middle", horizontal: "left", wrapText: colNum !== 20 };
+        else cell.alignment = { vertical: "middle", horizontal: "right" };
+
+        if (colNum === 6) cell.numFmt = "0.00";
+        else if ([7, 8, 9, 10, 12, 13, 18].includes(colNum)) cell.numFmt = "#,##0.0";
+        else if ([11, 14, 15, 16, 17, 19].includes(colNum)) cell.numFmt = "0.0%";
+
+        if (colNum === 17 && typeof cell.value === "number") {
+          cell.font = { name: "Calibri", size: 10, bold: true, color: { argb: cell.value >= 0.75 ? "FF15803D" : (cell.value >= 0.5 ? "FFB45309" : "FFB91C1C") } };
+        }
+        if (colNum === 20) {
+          const stVal = String(cell.value || "");
+          cell.font = { name: "Calibri", size: 10, bold: true, color: { argb: stVal === "Ended" ? "FF15803D" : (stVal === "Hold" ? "FFB91C1C" : "FFB45309") } };
+          cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: stVal === "Ended" ? "FFDCFCE7" : (stVal === "Hold" ? "FFFEE2E2" : "FFFEF3C7") } };
+        }
+      });
+      r.height = 22;
+    });
+
+    const endDataRow = startDataRow + detailRows.length - 1;
+
+    // Baris Total Detail
+    const totRow = ws.addRow([
+      "", "", "", "TOTAL HARIAN", "",
+      { formula: `SUM(F${startDataRow}:F${endDataRow})` },
+      { formula: `SUM(G${startDataRow}:G${endDataRow})` },
+      { formula: `SUM(H${startDataRow}:H${endDataRow})` },
+      { formula: `SUM(I${startDataRow}:I${endDataRow})` },
+      { formula: `SUM(J${startDataRow}:J${endDataRow})` },
+      { formula: `AVERAGE(K${startDataRow}:K${endDataRow})` },
+      { formula: `SUM(L${startDataRow}:L${endDataRow})` },
+      { formula: `SUM(M${startDataRow}:M${endDataRow})` },
+      { formula: `AVERAGE(N${startDataRow}:N${endDataRow})` },
+      { formula: `AVERAGE(O${startDataRow}:O${endDataRow})` },
+      { formula: `AVERAGE(P${startDataRow}:P${endDataRow})` },
+      { formula: `AVERAGE(Q${startDataRow}:Q${endDataRow})` },
+      { formula: `SUM(R${startDataRow}:R${endDataRow})` },
+      totalOut > 0 ? (totalOut - totalWasteRm - totalWastePm) / totalOut : null,
+      "", ""
+    ]);
+    totRow.eachCell((cell, colNum) => {
+      cell.font = { name: "Calibri", size: 10.5, bold: true, color: { argb: "FF0F2942" } };
+      cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFFEF08A" } };
+      cell.border = {
+        top: { style: "medium", color: { argb: "FF0F2942" } },
+        bottom: { style: "double", color: { argb: "FF0F2942" } },
+        left: thinBorder.left,
+        right: thinBorder.right
+      };
+      cell.alignment = { vertical: "middle", horizontal: colNum === 4 ? "left" : (colNum >= 6 && colNum <= 19 ? "right" : "center") };
+      if (colNum === 6) cell.numFmt = "0.00";
+      else if ([7, 8, 9, 10, 12, 13, 18].includes(colNum)) cell.numFmt = "#,##0.0";
+      else if ([11, 14, 15, 16, 17, 19].includes(colNum)) cell.numFmt = "0.0%";
+    });
+    totRow.height = 25;
+
+    // Rekapitulasi OEE Harian per Shift
+    const recStart = endDataRow + 3;
+    ws.mergeCells(`A${recStart}:F${recStart}`);
+    const recTitle = ws.getCell(`A${recStart}`);
+    recTitle.value = "REKAPITULASI OEE HARIAN (SHIFT 1 / SHIFT 2 / SHIFT 3)";
+    recTitle.font = { name: "Calibri", size: 12, bold: true, color: { argb: "FFFFFFFF" } };
+    recTitle.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FF0F2942" } };
+    recTitle.alignment = { vertical: "middle", horizontal: "left", indent: 1 };
+    ws.getRow(recStart).height = 26;
+
+    const recHeaders = ["Indikator", "Shift 1", "Shift 2", "Shift 3", "Harian", "Metode Perhitungan"];
+    const rhRow = ws.getRow(recStart + 1);
+    recHeaders.forEach((h, i) => {
+      const c = rhRow.getCell(i + 1);
+      c.value = h;
+      c.font = { name: "Calibri", size: 10.5, bold: true, color: { argb: "FFFFFFFF" } };
+      c.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FF1E3A5F" } };
+      c.alignment = { vertical: "middle", horizontal: i === 0 || i === 5 ? "left" : "right" };
+      c.border = thinBorder;
+    });
+    rhRow.height = 24;
+
     const avgBy = (arr, key) => {
       const vals = arr.map(x => x[key]).filter(v => v !== null && v !== undefined && Number.isFinite(Number(v)));
       return vals.length ? vals.reduce((a, b) => a + Number(b), 0) / vals.length : null;
     };
     const byShift = [1, 2, 3].map(sh => detailRows.filter(x => x.shift === sh));
     const summaryDefs = [
-      ["Running Hour", "runH", "sum", "Total jam yang tercatat"],
-      ["Achievement (cartons)", null, "sumCartons", "Total output ÷ kg/karton"],
-      ["Waste RM/Bulk", "waste", "sum", "Total waste"],
-      ["Waste PM", "wastePm", "sum", "Total waste"],
-      ["AR %", "A", "avg", "Rata-rata data shift yang tersedia"],
-      ["PR %", "P", "avg", "Rata-rata data shift yang tersedia"],
-      ["QR %", "Q", "avg", "Rata-rata data shift yang tersedia"],
-      ["OEE %", "OEE", "avg", "Rata-rata OEE shift yang tersedia"],
-      ["Yield", "yieldPct", "weightedYield", "(Output − Waste RM − Waste PM) ÷ Output"]
+      ["Running Hour (jam)", "runH", "sum", "0.00", "Total jam kerja tercatat"],
+      ["Achievement (cartons)", null, "sumCartons", "#,##0.0", "Total output ÷ kg/karton"],
+      ["Waste RM/Bulk (kg)", "waste", "sum", "#,##0.0", "Total waste RM/Bulk"],
+      ["Waste PM (kg)", "wastePm", "sum", "#,##0.0", "Total waste PM"],
+      ["AR %", "A", "avgPct", "0.0%", "Rata-rata Availability shift tersedia"],
+      ["PR %", "P", "avgPct", "0.0%", "Rata-rata Performance shift tersedia"],
+      ["QR %", "Q", "avgPct", "0.0%", "Rata-rata Quality shift tersedia"],
+      ["OEE %", "OEE", "avgPct", "0.0%", "Rata-rata OEE shift tersedia"],
+      ["Yield", "yieldPct", "weightedYield", "0.0%", "(Output − Waste RM − Waste PM) ÷ Output"]
     ];
-    summaryDefs.forEach(([label, key, method, note]) => {
+
+    summaryDefs.forEach(([label, key, method, fmt, note], idx) => {
       const values = byShift.map(arr => {
         if (method === "sum") {
           const nums = arr.map(x => x[key]).filter(v => v !== null && v !== undefined && Number.isFinite(Number(v)));
@@ -2757,42 +2916,63 @@
         }
         if (method === "sumCartons") {
           const vals = arr.map(x => Number(x.row[9])).filter(Number.isFinite);
-          return vals.length ? vals.reduce((a,b)=>a+b,0) : null;
+          return vals.length ? vals.reduce((a, b) => a + b, 0) : null;
         }
         if (method === "weightedYield") {
           const output = sumBy(arr, "total");
           return output > 0 ? (output - sumBy(arr, "waste") - sumBy(arr, "wastePm")) / output : null;
         }
-        return avgBy(arr, key);
+        const avg = avgBy(arr, key);
+        return avg === null ? null : avg / 100;
       });
       let daily = null;
       if (method === "sum" || method === "sumCartons") {
         const valid = values.filter(v => v !== null);
-        daily = valid.length ? valid.reduce((a,b)=>a+b,0) : null;
+        daily = valid.length ? valid.reduce((a, b) => a + b, 0) : null;
       } else if (method === "weightedYield") {
-        const output = sumBy(detailRows, "total");
-        daily = output > 0 ? (output - sumBy(detailRows, "waste") - sumBy(detailRows, "wastePm")) / output : null;
+        daily = totalOut > 0 ? (totalOut - totalWasteRm - totalWastePm) / totalOut : null;
       } else {
         const valid = values.filter(v => v !== null);
-        daily = valid.length ? valid.reduce((a,b)=>a+b,0) / valid.length : null;
+        daily = valid.length ? valid.reduce((a, b) => a + b, 0) / valid.length : null;
       }
-      aoa.push([label, ...values, daily, note]);
-    });
-    aoa.push([]);
-    aoa.push(["Catatan perhitungan:", "Running Hour, AR, PR, dan OEE per shift hanya dihitung jika data durasi kerja shift tersedia. Versi aplikasi saat ini belum menyimpan durasi kerja per shift; nilai tersebut sengaja dikosongkan agar tidak memakai cycle kumulatif batch dan menghasilkan OEE yang keliru."]);
 
-    const wb = XLSX.utils.book_new();
-    const ws = XLSX.utils.aoa_to_sheet(aoa);
-    ws["!cols"] = [
-      {wch:8},{wch:16},{wch:16},{wch:30},{wch:12},{wch:14},{wch:14},{wch:16},{wch:16},{wch:20},
-      {wch:14},{wch:16},{wch:14},{wch:10},{wch:10},{wch:10},{wch:10},{wch:18},{wch:12},{wch:26},{wch:48}
+      const sr = ws.addRow([label, ...values, daily, note]);
+      const isEven = idx % 2 === 1;
+      sr.eachCell((cell, colNum) => {
+        cell.font = { name: "Calibri", size: 10, bold: colNum === 1 || colNum === 5, color: { argb: "FF0F172A" } };
+        cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: colNum === 5 ? "FFE0F2FE" : (isEven ? "FFF8FAFC" : "FFFFFFFF") } };
+        cell.border = thinBorder;
+        cell.alignment = { vertical: "middle", horizontal: colNum === 1 || colNum === 6 ? "left" : "right" };
+        if (colNum >= 2 && colNum <= 5 && typeof cell.value === "number") cell.numFmt = fmt;
+      });
+      sr.height = 21;
+    });
+
+    const noteRowIdx = recStart + summaryDefs.length + 3;
+    ws.mergeCells(`A${noteRowIdx}:U${noteRowIdx}`);
+    const noteCell = ws.getCell(`A${noteRowIdx}`);
+    noteCell.value = "Catatan: Running Hour, AR, PR, dan OEE per shift hanya dihitung jika durasi kerja shift tersedia (tidak memakai cycle kumulatif batch).";
+    noteCell.font = { name: "Calibri", size: 9.5, italic: true, color: { argb: "FF475569" } };
+    noteCell.alignment = { vertical: "middle", horizontal: "left" };
+
+    ws.autoFilter = { from: `A6`, to: `U${endDataRow}` };
+    ws.columns = [
+      { width: 8 }, { width: 15 }, { width: 15 }, { width: 32 }, { width: 12 }, { width: 13 }, { width: 13 },
+      { width: 15 }, { width: 15 }, { width: 18 }, { width: 12 }, { width: 14 }, { width: 12 }, { width: 9 },
+      { width: 9 }, { width: 9 }, { width: 10 }, { width: 16 }, { width: 10 }, { width: 22 }, { width: 42 }
     ];
-    ws["!freeze"] = {xSplit:0,ySplit:6};
-    ws["!autofilter"] = {ref:`A6:U${6 + detailRows.length}`};
-    const sheetName = tgl.replace(/-/g, "_").slice(0, 31);
-    XLSX.utils.book_append_sheet(wb, ws, sheetName || "OEE_Harian");
+
+    const buffer = await wb.xlsx.writeBuffer();
+    const blob = new Blob([buffer], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
     const safeGroup = grp.replace(/[^a-z0-9_-]+/gi, "_").replace(/^_+|_+$/g, "") || "SPV";
-    XLSX.writeFile(wb, `OEE_SPV_${tgl}_${safeGroup}.xlsx`);
+    a.href = url;
+    a.download = `OEE_SPV_${tgl}_${safeGroup}.xlsx`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
     toast(`Excel OEE SPV tanggal ${fmtDateId(tgl)} berhasil dibuat: ${detailRows.length} baris data dari seluruh shift.`);
   });
 
