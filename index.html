@@ -2233,6 +2233,29 @@
       dtSaved = true;
     }
 
+    // Reset semua kolom Step 1, 2, dan 3 setelah data berhasil disimpan
+    ["inNoPor", "inNoBatch", "inProduk", "inMulai", "inTarget", "inKgCtn", "hsSelesai", "hsCatatan", "dtDurasi", "dtKet"].forEach(id => {
+      const el = document.getElementById(id);
+      if (el) el.value = "";
+    });
+    const inMesinEl = document.getElementById("inMesin");
+    if (inMesinEl) inMesinEl.selectedIndex = 0;
+    const hsTotalEl = document.getElementById("hsTotal");
+    if (hsTotalEl) hsTotalEl.value = "0";
+    const hsWasteEl = document.getElementById("hsWaste");
+    if (hsWasteEl) hsWasteEl.value = "0";
+    const hsWastePmEl = document.getElementById("hsWastePm");
+    if (hsWastePmEl) hsWastePmEl.value = "0";
+    const hsIstirahatEl = document.getElementById("hsIstirahat");
+    if (hsIstirahatEl) hsIstirahatEl.value = "0";
+    const hsStatusEl = document.getElementById("hsStatus");
+    if (hsStatusEl) hsStatusEl.value = "OK";
+    if (document.getElementById("hsPaksa")) document.getElementById("hsPaksa").checked = false;
+    if (document.getElementById("hsLanjutShift")) document.getElementById("hsLanjutShift").checked = false;
+    if (typeof syncToggleCards === "function") syncToggleCards();
+    const dtKatEl = document.getElementById("dtKategori");
+    if (dtKatEl) dtKatEl.selectedIndex = 0;
+
     toast(dtSaved
       ? `Hasil shift & downtime (${dtDurasiVal} mnt) tersimpan untuk ${b.no_batch}.`
       : `Hasil shift tersimpan untuk ${b.no_batch}.`);
