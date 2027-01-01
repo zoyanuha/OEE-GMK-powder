@@ -2736,7 +2736,13 @@
       const dtMin = dtRows.reduce((sum, d) => sum + Number(d.durasi || 0), 0);
       const kgCtn = Number(b.kg_per_ctn || ekstrakKgDariProduk(b.produk) || 0);
       const target = Number(b.target || 0);
-      const std = Number(b.std_jam || cariStandar(b.mesin, b.produk) || 0);
+      const STD_MESIN_DEFAULT = {
+        "Nautamix 1": 500, "Nautamix 2": 500, "Nautamix 3": 500, "Nautamix 4": 500,
+        "SM 4": 400, "Metdec 1": 350, "Metdec 2": 350, "Metdec 3": 350,
+        "FM 11 (Leepack)": 300, "FM 12": 300, "FM 13": 300, "FM 14": 300,
+        "Cartoning": 300, "Manual": 250
+      };
+      const std = Number(b.std_jam || cariStandar(b.mesin, b.produk) || STD_MESIN_DEFAULT[b.mesin] || 0);
 
       let plannedMin = Number(h.planned_minutes || h.cycle_minutes || 0);
       let runMin = null;
@@ -2779,7 +2785,7 @@
           : ((b.tgl_selesai === tgl && Number(b.shift_selesai) === shift && b.is_ended) ? "Ended"
             : (b.status || "Belum Selesai")));
       const ketDt = dtRows.map(d => `${d.kategori || "Downtime"} (${Number(d.durasi || 0)} mnt)`).join("; ");
-      const ket = [ketDt, h.foreman ? `Foreman: ${h.foreman}` : "", b.validator ? `Validator: ${b.validator}` : "", b.alasan_hold || ""]
+      const ket = [ketDt, b.validator ? `Validator: ${b.validator}` : "", b.alasan_hold || ""]
         .filter(Boolean).join(" | ");
 
       const row = [
