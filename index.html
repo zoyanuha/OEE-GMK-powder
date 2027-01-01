@@ -2114,11 +2114,11 @@
     if (!hsStatusVal) markInvalid("hsStatus", "Status Produk");
     const estTarget = Number(document.getElementById("inTarget")?.value || 0);
     const estTot = Number(hsTotalRaw || 0);
-    const outOfTolerance = estTarget > 0 && Math.abs(estTot - estTarget) > 25;
-    if (outOfTolerance && !paksaChecked && !lanjutChecked && hsStatusVal !== "Hold") {
-      markInvalid("hsPaksa", "Toggle 'Selesai walau kurang dari target' wajib ON (selisih > 25 kg)");
+    const shortOfTarget = estTarget > 0 && (estTarget - estTot) > 25;
+    if (shortOfTarget && !paksaChecked && !lanjutChecked && hsStatusVal !== "Hold") {
+      markInvalid("hsPaksa", "Toggle 'Selesai walau kurang dari target' wajib ON (kurang > 25 kg)");
     }
-    const estReached = estTarget > 0 && Math.abs(estTot - estTarget) <= 25;
+    const estReached = estTarget > 0 && estTot >= (estTarget - 25);
     if ((paksaChecked || estReached) && !lanjutChecked && hsStatusVal !== "Hold" && !jamSelesaiVal) {
       markInvalid("hsSelesai", "Jam Selesai (karena Ended dicentang)");
     }
@@ -2139,6 +2139,7 @@
     const kgCtnInput = Number(document.getElementById("inKgCtn")?.value || ekstrakKgDariProduk(produkInput) || 0);
 
     const recallId = window.__recallBatchId || "";
+    const recallDraftMeta = window.__recallDraftMeta || null;
     const aktifList = state.batches.filter(x => !x.is_ended && !x.selesai);
     let b =
       (recallId ? state.batches.find(x => x.id === recallId) : null) ||
@@ -2190,7 +2191,7 @@
     const cat = document.getElementById("hsCatatan").value.trim();
 
     if (addWaste > addTot) return toast("Waste tidak boleh melebihi hasil shift.");
-    const isRecallEdit = Boolean(recallId && b && b.id === recallId);
+    const isRecallEdit = Boolean((recallId && b && b.id === recallId) || recallDraftMeta);
     const newTot = isRecallEdit ? addTot : (Number(b.total || 0) + addTot);
     const newWaste = isRecallEdit ? addWaste : (Number(b.waste || 0) + addWaste);
     const newWastePm = isRecallEdit ? addWastePm : (Number(b.waste_pm || 0) + addWastePm);
@@ -2204,13 +2205,13 @@
     const isHold = stProd === "Hold";
     // Acuan Ended eksplisit dari checkbox "Selesai walau kurang dari target" (#hsPaksa)
     const effectiveTarget = Number(b.target || targetInput || 0);
-    const withinTolerance = effectiveTarget > 0 && Math.abs(newTot - effectiveTarget) <= 25;
-    if (!isHold && !lanjutShift && !withinTolerance && !paksa) {
+    const isShortOver25 = effectiveTarget > 0 && (effectiveTarget - newTot) > 25;
+    if (!isHold && !lanjutShift && isShortOver25 && !paksa) {
       const elPaksa = document.getElementById("hsPaksa");
       if (elPaksa) elPaksa.closest(".toggle-card")?.classList.add("field-invalid");
-      return toast(`Output ${newTot} kg di luar toleransi ±25 kg dari target ${effectiveTarget} kg. Aktifkan toggle 'Selesai walau kurang dari target' untuk menyimpan Ended.`, true);
+      return toast(`Output ${newTot} kg kurang lebih dari 25 kg dari target ${effectiveTarget} kg. Aktifkan toggle 'Selesai walau kurang dari target' untuk menyimpan Ended.`, true);
     }
-    const isEnded = !isHold && !lanjutShift && (paksa || withinTolerance);
+    const isEnded = !isHold && !lanjutShift && (paksa || !isShortOver25);
     const upd = {
       ...b,
       tanggal: tglShift,
@@ -2230,8 +2231,8 @@
       is_ended: isEnded,
       recalled_out: false,
       recalled_prev_snapshot: null,
-      recalled_at: isRecallEdit ? new Date().toISOString() : (b.recalled_at || ""),
-      updated_after_recall: isRecallEdit ? true : Boolean(b.updated_after_recall)
+      recalled_at: recallDraftMeta?.recalled_at || (isRecallEdit ? new Date().toISOString() : (b.recalled_at || "")),
+      updated_after_recall: recallDraftMeta ? true : Boolean(b.updated_after_recall)
     };
 
     if (isHold) {
@@ -2311,6 +2312,7 @@
     if (document.getElementById("hsLanjutShift")) document.getElementById("hsLanjutShift").checked = false;
     if (typeof syncToggleCards === "function") syncToggleCards();
     clearRecallMode();
+    window.__recallDraftMeta = null;
     const dtKatEl = document.getElementById("dtKategori");
     if (dtKatEl) dtKatEl.selectedIndex = 0;
 
@@ -3048,6 +3050,7 @@
     const rid = window.__recallBatchId;
     const prev = rid ? state.batches.find(x => x.id === rid) : null;
     clearRecallMode();
+    window.__recallDraftMeta = null;
     if (prev && prev.recalled_out) {
       const snap = prev.recalled_prev_snapshot || {};
       await putDoc("batches", {
@@ -3083,22 +3086,17 @@
     );
     if (!ok) return;
 
-    window.__recallBatchId = b.id;
-    await putDoc("batches", {
-      ...b,
-      recalled_out: true,
+    window.__recallBatchId = "";
+    window.__recallDraftMeta = {
       recalled_at: new Date().toISOString(),
-      recalled_prev_snapshot: b.recalled_prev_snapshot || {
-        tanggal: b.tanggal, shift: b.shift, foreman: b.foreman,
-        no_por: b.no_por, no_batch: b.no_batch, produk: b.produk,
-        mesin: b.mesin, mulai: b.mulai, selesai: b.selesai,
-        cycle: b.cycle, hasil: b.hasil, total: b.total,
-        waste: b.waste, waste_pm: b.waste_pm, target: b.target,
-        kg_per_ctn: b.kg_per_ctn, status: b.status,
-        status_hold: b.status_hold, alasan_hold: b.alasan_hold,
-        lanjut_shift: b.lanjut_shift, is_ended: b.is_ended
-      }
-    });
+      prev_batch_id: b.id,
+      updated_after_recall: true
+    };
+    const oldHasilShift = state.hasil_shift.filter(h => h.batch_id === b.id);
+    for (const hs of oldHasilShift) {
+      await delDoc("hasil_shift", hs.id);
+    }
+    await delDoc("batches", b.id);
 
     if (b.jenis_input === "cuci_mesin") {
       document.getElementById("modeCuciMesin").checked = true;
