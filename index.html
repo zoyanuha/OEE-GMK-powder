@@ -775,6 +775,36 @@
 
   <!-- TAB: HASIL OEE -->
   <section id="tab-oee" class="tab-panel hidden">
+    <div class="card">
+      <h2>Filter Hasil OEE</h2>
+      <div class="grid-4">
+        <div>
+          <label>Dari Tanggal</label>
+          <input type="date" id="oeeFilterDari" />
+        </div>
+        <div>
+          <label>Sampai Tanggal</label>
+          <input type="date" id="oeeFilterSampai" />
+        </div>
+        <div>
+          <label>Mesin</label>
+          <select id="oeeFilterMesin"><option value="">Semua mesin</option></select>
+        </div>
+        <div>
+          <label>Shift</label>
+          <select id="oeeFilterShift">
+            <option value="">Semua shift</option>
+            <option value="1">Shift 1 (06-14)</option>
+            <option value="2">Shift 2 (14-22)</option>
+            <option value="3">Shift 3 (22-06)</option>
+          </select>
+        </div>
+      </div>
+      <div class="row-actions" style="margin-top:10px;">
+        <button type="button" class="btn btn-secondary btn-sm" id="btnOeeReset">↻ Reset Filter</button>
+        <span id="oeeSummaryText" style="font-size:0.84rem;color:var(--muted);"></span>
+      </div>
+    </div>
     <div class="kpi-grid" id="oeeKpi"></div>
     <div class="card">
       <h2>Total Downtime per Kategori (menit)</h2>
@@ -1136,7 +1166,13 @@
     const cycle = Number(b.cycle || 0);
     const total = Number(b.total || 0);
     const waste = Number(b.waste || 0);
-    const std = Number(b.std_jam || cariStandar(b.mesin, b.produk) || 0);
+    const STD_MESIN_DEFAULT = {
+      "Nautamix 1": 500, "Nautamix 2": 500, "Nautamix 3": 500, "Nautamix 4": 500,
+      "SM 4": 400, "Metdec 1": 350, "Metdec 2": 350, "Metdec 3": 350,
+      "FM 11 (Leepack)": 300, "FM 12": 300, "FM 13": 300, "FM 14": 300,
+      "Cartoning": 300, "Manual": 250
+    };
+    const std = Number(b.std_jam || cariStandar(b.mesin, b.produk) || STD_MESIN_DEFAULT[b.mesin] || 0);
     const runMin = Math.max(cycle - dt, 0);
     const good = total - waste;
     const stdOut = std > 0 ? std * (runMin / 60) : 0;
@@ -1885,7 +1921,26 @@
   }
 
   function renderOee() {
-    const rows = state.batches.filter(b => b.hasil === "OK" && b.selesai);
+    const selMesin = document.getElementById("oeeFilterMesin");
+    if (selMesin && selMesin.options.length <= 1) {
+      selMesin.innerHTML = `<option value="">Semua mesin</option>` + MESIN.map(m => `<option value="${m}">${m}</option>`).join("");
+    }
+    const dari = document.getElementById("oeeFilterDari")?.value || "";
+    const sampai = document.getElementById("oeeFilterSampai")?.value || "";
+    const fMesin = document.getElementById("oeeFilterMesin")?.value || "";
+    const fShift = document.getElementById("oeeFilterShift")?.value || "";
+
+    const rows = state.batches.filter(b => {
+      if (b.jenis_input === "cuci_mesin") return false;
+      if (!(b.hasil === "OK" || b.is_ended === true || Boolean(b.selesai))) return false;
+      const tgl = String(b.tanggal || "").slice(0, 10);
+      if (dari && tgl < dari) return false;
+      if (sampai && tgl > sampai) return false;
+      if (fMesin && (b.mesin || "") !== fMesin) return false;
+      if (fShift && String(b.shift || "") !== fShift) return false;
+      return true;
+    });
+
     let sumRun = 0, sumCyc = 0, sumGood = 0, sumTot = 0, sumStd = 0, sumTotP = 0;
     const dtMap = {};
     rows.forEach(b => {
@@ -1901,6 +1956,9 @@
     const P = sumStd > 0 ? (sumTotP / sumStd) * 100 : null;
     const Q = sumTot > 0 ? (sumGood / sumTot) * 100 : null;
     const OEE = (A !== null && P !== null && Q !== null) ? (A * P * Q) / 10000 : null;
+
+    const sumEl = document.getElementById("oeeSummaryText");
+    if (sumEl) sumEl.textContent = `Menampilkan ${rows.length} batch OK (standar kapasitas otomatis jika master standar kosong)`;
 
     document.getElementById("oeeKpi").innerHTML = [
       ["OEE", OEE], ["Availability", A], ["Productivity", P], ["Quality", Q]
@@ -3053,6 +3111,18 @@
   guardActionButton("btnSimpanHasil", "Apakah Anda ingin menyimpan data ini?", "Konfirmasi Simpan Data");
   guardActionButton("btnSimpanDt", "Simpan data downtime batch ini?", "Konfirmasi Simpan Downtime");
   guardActionButton("btnExportXlsx", "Ekspor laporan Excel OEE SPV (.xlsx)?", "Konfirmasi Ekspor Excel");
+
+  // Filter Hasil OEE
+  ["oeeFilterDari", "oeeFilterSampai", "oeeFilterMesin", "oeeFilterShift"].forEach(id => {
+    document.getElementById(id)?.addEventListener("change", renderOee);
+  });
+  document.getElementById("btnOeeReset")?.addEventListener("click", () => {
+    ["oeeFilterDari", "oeeFilterSampai", "oeeFilterMesin", "oeeFilterShift"].forEach(id => {
+      const el = document.getElementById(id);
+      if (el) el.value = "";
+    });
+    renderOee();
+  });
 
   // Filter Riwayat Input Foreman
   ["rfFilterTgl", "rfFilterShift", "rfFilterForeman", "rfFilterMesin", "rfFilterStatus"].forEach(id => {
