@@ -3173,6 +3173,7 @@
 
   const escapeHtml = value => String(value ?? "").replace(/[&<>"']/g, ch => ({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;", "'":"&#39;"}[ch]));
 
+  const MATRIX_STORE_KEY = `${DB_PREFIX}_matrix_data_v1`;
   const MATRIX_HISTORY_KEY = `${DB_PREFIX}_matrix_history_v1`;
   let matrixData = null;
   let matrixHistory = [];
