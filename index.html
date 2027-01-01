@@ -2105,12 +2105,52 @@
       return;
     }
 
-    const dtBid = document.getElementById("dtBatch")?.value || "";
-    const hsBid = document.getElementById("hsBatch")?.value || "";
-    const aktifList = state.batches.filter(x => !x.selesai);
-    let b = state.batches.find(x => x.id === (dtBid || hsBid));
-    if (!b && aktifList.length) b = aktifList[aktifList.length - 1];
-    if (!b) return toast("Tidak ada batch aktif untuk disimpan.");
+    const noPorInput = (document.getElementById("inNoPor")?.value || "").trim();
+    const noBatchInput = (document.getElementById("inNoBatch")?.value || "").trim();
+    const produkInput = (document.getElementById("inProduk")?.value || "").trim();
+    const mesinInput = document.getElementById("inMesin")?.value || MESIN[0];
+    const mulaiInput = document.getElementById("inMulai")?.value || nowTimeStr();
+    const targetInput = Number(document.getElementById("inTarget")?.value || 0);
+    const kgCtnInput = Number(document.getElementById("inKgCtn")?.value || ekstrakKgDariProduk(produkInput) || 0);
+
+    const aktifList = state.batches.filter(x => !x.is_ended && !x.selesai);
+    let b =
+      state.batches.find(x => noBatchInput && batchKey(x.no_batch) === batchKey(noBatchInput) && !x.is_ended) ||
+      state.batches.find(x => noPorInput && String(x.no_por || "").trim().toLowerCase() === noPorInput.toLowerCase() && !x.is_ended) ||
+      aktifList[aktifList.length - 1];
+
+    // Jika belum ada batch aktif, otomatis buat batch baru dari form "1. Mulai Batch"
+    if (!b) {
+      if (!noBatchInput || !produkInput) {
+        return toast("Isi No Batch dan Produk di bagian '1. Mulai Batch' terlebih dahulu.", true);
+      }
+      b = {
+        id: uid("b"),
+        tanggal: tglShift,
+        shift: Number(shiftVal),
+        foreman: foremanVal,
+        no_por: noPorInput || cariPor(noBatchInput),
+        no_batch: noBatchInput,
+        produk: produkInput,
+        mesin: mesinInput,
+        mulai: mulaiInput,
+        selesai: "",
+        cycle: 0,
+        hasil: "",
+        total: 0,
+        waste: 0,
+        waste_pm: 0,
+        std_jam: cariStandar(mesinInput, produkInput),
+        target: targetInput,
+        kg_per_ctn: kgCtnInput,
+        status: "Menunggu",
+        validator: "",
+        status_hold: "",
+        alasan_hold: "",
+        is_ended: false
+      };
+      await putDoc("batches", b, { skipRender: true });
+    }
     const bid = b.id;
     const addTot = Number(document.getElementById("hsTotal").value || 0);
     const addWaste = Number(document.getElementById("hsWaste").value || 0);
