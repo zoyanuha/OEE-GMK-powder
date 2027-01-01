@@ -1932,7 +1932,7 @@
   ["inMesin"].forEach(id => {
     document.getElementById(id).innerHTML = MESIN.map(m => `<option value="${m}">${m}</option>`).join("");
   });
-  document.getElementById("dtKategori").innerHTML = KATEGORI.map(k => `<option value="${k}">${k}</option>`).join("");
+  document.getElementById("dtKategori").innerHTML = `<option value="">-- Tidak ada downtime --</option>` + KATEGORI.map(k => `<option value="${k}">${k}</option>`).join("");
 
   // Tab navigation
   document.querySelectorAll(".tab-btn").forEach(btn => {
@@ -2215,7 +2215,8 @@
     const dtDurasiRaw = document.getElementById("dtDurasi")?.value;
     const dtDurasiVal = Number(dtDurasiRaw || 0);
     let dtSaved = false;
-    if (dtDurasiRaw !== "" && dtDurasiVal > 0) {
+    const dtKatVal = document.getElementById("dtKategori")?.value || "";
+    if (dtDurasiRaw !== "" && dtDurasiVal > 0 && dtKatVal) {
       await putDoc("downtimes", {
         id: uid("dt"), batch_id: bid,
         no_por: b.no_por || "-",
@@ -2224,7 +2225,7 @@
         mesin: b.mesin || "-",
         tanggal: document.getElementById("sesiTanggal").value,
         shift: Number(document.getElementById("sesiShift").value),
-        kategori: document.getElementById("dtKategori").value,
+        kategori: dtKatVal,
         durasi: dtDurasiVal,
         ket: (document.getElementById("dtKet")?.value || "").trim()
       });
