@@ -9,15 +9,18 @@
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
   <style>
         :root, [data-theme="dark"] {
+      /* Slate Charcoal (lebih lembut, tidak terlalu gelap) */
       --bg: #121826;
       --surface: #1b2434;
       --surface-2: #243044;
       --border: #334155;
       --text: #f8fafc;
       --muted: #cbd5e1;
+      /* 10% Accent */
       --accent: #38bdf8;
       --accent-dark: #0284c7;
       --accent-ink: #07131f;
+      /* Semantic Status (soft tint) */
       --ok: #22c55e;
       --ok-bg: rgba(34, 197, 94, 0.16);
       --ok-text: #4ade80;
@@ -30,6 +33,7 @@
       --info: #38bdf8;
       --info-bg: rgba(56, 189, 248, 0.18);
       --info-text: #7dd3fc;
+      /* Header & Group Row Highlight */
       --header-grad: linear-gradient(120deg, #163a5f, #0369a1);
       --th-bg: #223047;
       --grp-bg: #3b3116;
@@ -37,15 +41,18 @@
       --grp-border: #f59e0b;
     }
         [data-theme="light"] {
+      /* Slate Enterprise ERP */
       --bg: #f1f5f9;
       --surface: #ffffff;
       --surface-2: #e2e8f0;
       --border: #cbd5e1;
       --text: #0f172a;
       --muted: #475569;
+      /* 10% Accent */
       --accent: #0284c7;
       --accent-dark: #0369a1;
       --accent-ink: #ffffff;
+      /* Semantic Status (soft tint) */
       --ok: #16a34a;
       --ok-bg: rgba(22, 163, 74, 0.14);
       --ok-text: #15803d;
@@ -58,46 +65,124 @@
       --info: #0284c7;
       --info-bg: rgba(2, 132, 199, 0.14);
       --info-text: #0369a1;
+      /* Header & Group Row Highlight */
       --header-grad: linear-gradient(120deg, #0f2942, #0284c7);
       --th-bg: #e2e8f0;
       --grp-bg: #fde68a;
       --grp-text: #451a03;
       --grp-border: #d97706;
     }
-    [data-theme="light"] .badge { background: rgba(255, 255, 255, 0.18); color: #ffffff; border-color: rgba(255, 255, 255, 0.35); }
-    [data-theme="light"] .notice { background: #fef3c7; border-color: #d97706; color: #78350f; }
-    [data-theme="light"] .notice strong { color: #451a03; }
-    [data-theme="light"] .notice.ok { background: #dcfce7; border-color: #16a34a; color: #14532d; }
+    [data-theme="light"] .badge {
+      background: rgba(255, 255, 255, 0.18);
+      color: #ffffff;
+      border-color: rgba(255, 255, 255, 0.35);
+    }
+    [data-theme="light"] .notice {
+      background: #fef3c7;
+      border-color: #d97706;
+      color: #78350f;
+    }
+    [data-theme="light"] .notice strong {
+      color: #451a03;
+    }
+    [data-theme="light"] .notice.ok {
+      background: #dcfce7;
+      border-color: #16a34a;
+      color: #14532d;
+    }
 
     * { box-sizing: border-box; }
-    body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: var(--bg); color: var(--text); line-height: 1.4; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.4;
+    }
     .container { max-width: 1280px; margin: 0 auto; padding: 16px; }
-    .header { background: var(--header-grad); color: #ffffff; border-radius: 14px; padding: 18px 22px; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 14px; }
+    .header {
+      background: var(--header-grad);
+      color: #ffffff;
+      border-radius: 14px;
+      padding: 18px 22px;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 14px;
+    }
     .header h1, .header p { color: #ffffff; }
     .header h1 { margin: 0; font-size: 1.45rem; }
     .header p { margin: 4px 0 0; font-size: 0.88rem; opacity: 0.9; }
-    .badge { display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px; border-radius: 999px; font-size: 0.78rem; font-weight: 600; background: rgba(11,15,20,0.55); border: 1px solid rgba(255,255,255,0.2); }
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 10px;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      font-weight: 600;
+      background: rgba(11,15,20,0.55);
+      border: 1px solid rgba(255,255,255,0.2);
+    }
     .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--warn); }
     .dot.live { background: var(--ok); }
     .dot.err { background: var(--danger); }
 
-    .session-bar { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 12px 14px; display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; margin-bottom: 14px; }
+    .session-bar {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px 14px;
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+      gap: 10px;
+      margin-bottom: 14px;
+    }
     label { display: block; font-size: 0.78rem; color: var(--muted); margin-bottom: 4px; }
-    input, select, textarea { width: 100%; background: var(--surface-2); color: var(--text); border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; font-size: 0.88rem; }
+    input, select, textarea {
+      width: 100%;
+      background: var(--surface-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px 10px;
+      font-size: 0.88rem;
+    }
     input:focus, select:focus, textarea:focus { outline: 1px solid var(--accent); border-color: var(--accent); }
     .req-star { color: var(--danger); font-weight: 700; margin-left: 2px; }
-    .field-invalid { border-color: var(--danger) !important; box-shadow: 0 0 0 2px rgba(239, 68, 68, 0.25) !important; background: rgba(239, 68, 68, 0.08) !important; }
+    .field-invalid {
+      border-color: var(--danger) !important;
+      box-shadow: 0 0 0 2px rgba(239, 68, 68, 0.25) !important;
+      background: rgba(239, 68, 68, 0.08) !important;
+    }
 
-    .tabs { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
-    .tab-btn { background: var(--surface); color: var(--text); border: 1px solid var(--border); border-radius: 10px; padding: 9px 14px; font-size: 0.88rem; font-weight: 600; cursor: pointer; }
+    .tabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 14px;
+    }
+    .tab-btn {
+      background: var(--surface);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 9px 14px;
+      font-size: 0.88rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
     .tab-btn.active { background: var(--accent-dark); border-color: var(--accent); color: #fff; }
 
-    .mode-switch-bar { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
-    .mode-btn { flex: 1; min-width: 180px; padding: 10px 14px; border-radius: 10px; border: 1px solid var(--border); background: var(--surface-2); color: var(--text); font-weight: 700; font-size: 0.9rem; cursor: pointer; transition: 0.18s; }
-    .mode-btn.active-batch { background: var(--accent-dark); border-color: var(--accent); color: #fff; }
-    .mode-btn.active-cuci { background: #0f766e; border-color: #2dd4bf; color: #fff; }
-
-    .card { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 16px; margin-bottom: 14px; }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px;
+      margin-bottom: 14px;
+    }
     .card h2 { margin: 0 0 12px; font-size: 1.05rem; }
     .card h3 { margin: 0 0 10px; font-size: 0.95rem; color: var(--accent); }
 
@@ -106,11 +191,25 @@
     .grid-4 { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
 
     .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin-bottom: 12px; }
-    .kpi { background: var(--surface-2); border-left: 4px solid var(--accent); border-radius: 10px; padding: 12px 14px; }
+    .kpi {
+      background: var(--surface-2);
+      border-left: 4px solid var(--accent);
+      border-radius: 10px;
+      padding: 12px 14px;
+    }
     .kpi .lbl { font-size: 0.78rem; color: var(--muted); }
     .kpi .val { font-size: 1.35rem; font-weight: 700; margin-top: 2px; font-variant-numeric: tabular-nums; }
 
-    .btn { background: var(--accent-dark); color: #fff; border: 0; border-radius: 8px; padding: 9px 14px; font-size: 0.86rem; font-weight: 600; cursor: pointer; }
+    .btn {
+      background: var(--accent-dark);
+      color: #fff;
+      border: 0;
+      border-radius: 8px;
+      padding: 9px 14px;
+      font-size: 0.86rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
     .btn:hover { background: var(--accent); color: var(--accent-ink); }
     .btn-secondary { background: var(--surface-2); color: var(--text); border: 1px solid var(--border); }
     .btn-danger { background: #b91c1c; }
@@ -125,38 +224,202 @@
     tr.grp-row td:first-child { box-shadow: inset 3px 0 0 var(--grp-border); }
     .right { text-align: right; font-variant-numeric: tabular-nums; }
 
-    .pill { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 0.74rem; font-weight: 600; }
+    .pill {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 0.74rem;
+      font-weight: 600;
+    }
     .pill-ok { background: var(--ok-bg); color: var(--ok-text); }
     .pill-warn { background: var(--warn-bg); color: var(--warn-text); }
     .pill-err { background: var(--err-bg); color: var(--err-text); }
     .pill-info { background: var(--info-bg); color: var(--info-text); }
-    .pill-cuci { background: rgba(20, 184, 166, 0.2); color: #2dd4bf; }
 
     .hidden { display: none !important; }
-    .notice { padding: 10px 12px; border-radius: 8px; font-size: 0.84rem; margin-bottom: 10px; background: rgba(245,158,11,0.12); border: 1px solid rgba(245,158,11,0.35); color: #fde68a; }
+    .notice {
+      padding: 10px 12px;
+      border-radius: 8px;
+      font-size: 0.84rem;
+      margin-bottom: 10px;
+      background: rgba(245,158,11,0.12);
+      border: 1px solid rgba(245,158,11,0.35);
+      color: #fde68a;
+    }
     .notice.ok { background: #14532d !important; border: 2px solid #22c55e !important; color: #ffffff !important; }
     .row-actions { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
-    #toast { position: fixed; right: 16px; bottom: 16px; background: #0f3d5e; color: #fff; border: 1px solid var(--accent); border-radius: 10px; padding: 12px 16px; font-size: 0.98rem; font-weight: 600; max-width: 440px; z-index: 999; display: none; }
+    #toast {
+      position: fixed;
+      right: 16px;
+      bottom: 16px;
+      background: #0f3d5e;
+      color: #fff;
+      border: 1px solid var(--accent);
+      border-radius: 10px;
+      padding: 12px 16px;
+      font-size: 0.98rem;
+      font-weight: 600;
+      max-width: 440px;
+      z-index: 999;
+      display: none;
+    }
+    @media print {
+      body { background: #fff !important; color: #000 !important; }
+      .header, .session-bar, .tabs, #configNotice, #toast,
+      #tab-jpt .card:first-child, #tab-jpr .card:first-child,
+      .btn, #jptReminder, #jprReminder { display: none !important; }
+      .container { max-width: 100% !important; padding: 0 !important; }
+      .card { border: 1px solid #ccc !important; background: #fff !important; padding: 8px !important; }
+      .table-wrap { border: 1px solid #333 !important; overflow: visible !important; }
+      th { background: #e2e8f0 !important; color: #000 !important; position: static !important; }
+      td, th { border-bottom: 1px solid #94a3b8 !important; color: #000 !important; white-space: normal !important; }
+      tr.grp-row td { background: #fef08a !important; color: #000 !important; }
+      .kpi { border: 1px solid #94a3b8 !important; background: #f8fafc !important; }
+      .kpi .lbl, .kpi .val { color: #000 !important; }
+      body.print-jpt #tab-jpr { display: none !important; }
+      body.print-jpr #tab-jpt { display: none !important; }
+    }
 
-    .confirm-backdrop { position: fixed; inset: 0; background: rgba(2, 6, 23, 0.72); display: none; align-items: center; justify-content: center; z-index: 2000; padding: 16px; }
+    .confirm-backdrop {
+      position: fixed; inset: 0; background: rgba(2, 6, 23, 0.72);
+      display: none; align-items: center; justify-content: center;
+      z-index: 2000; padding: 16px;
+    }
     .confirm-backdrop.open { display: flex; }
-    .confirm-box { width: 100%; max-width: 420px; background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 18px 20px; box-shadow: 0 20px 45px rgba(0,0,0,0.45); }
+    .confirm-box {
+      width: 100%; max-width: 420px; background: var(--surface);
+      border: 1px solid var(--border); border-radius: 14px;
+      padding: 18px 20px; box-shadow: 0 20px 45px rgba(0,0,0,0.45);
+    }
     .confirm-box h3 { margin: 0 0 8px; font-size: 1.05rem; color: var(--text); }
     .confirm-box p { margin: 0 0 16px; font-size: 0.9rem; color: var(--muted); }
     .confirm-actions { display: flex; justify-content: flex-end; gap: 10px; }
 
-    .toggle-group { margin-top: 12px; display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 10px; }
-    .toggle-card { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 14px; border-radius: 10px; background: var(--surface-2); border: 1px solid var(--border); cursor: pointer; transition: border-color 0.2s, background 0.2s; margin: 0; }
-    .toggle-card.is-on, .toggle-card:has(input:checked) { border-color: var(--grp-border); background: var(--grp-bg); }
-    .toggle-card.is-on .toggle-label-text, .toggle-card:has(input:checked) .toggle-label-text { color: var(--grp-text); }
-    .toggle-label-text { font-size: 0.96rem; font-weight: 700; color: var(--text); line-height: 1.3; }
-    .toggle-switch { position: relative; display: inline-block; width: 48px; height: 26px; flex-shrink: 0; }
-    .toggle-switch input { opacity: 0; width: 0; height: 0; position: absolute; }
-    .toggle-slider { position: absolute; inset: 0; background: #475569; border-radius: 999px; transition: 0.22s; border: 1px solid var(--border); }
-    .toggle-slider::before { content: ""; position: absolute; height: 20px; width: 20px; left: 2px; bottom: 2px; background: #ffffff; border-radius: 50%; transition: 0.22s; box-shadow: 0 1px 3px rgba(0,0,0,0.35); }
-    .toggle-switch input:checked + .toggle-slider { background: var(--accent-dark); border-color: var(--accent); }
-    .toggle-switch input:checked + .toggle-slider::before { transform: translateX(22px); }
-  </style>
+    /* Toggle Switch ERP untuk aksi penentu proses */
+    .toggle-group {
+      margin-top: 12px;
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      gap: 10px;
+    }
+    .toggle-card {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 10px 14px;
+      border-radius: 10px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      cursor: pointer;
+      transition: border-color 0.2s, background 0.2s;
+      margin: 0;
+    }
+    .toggle-card.is-on,
+    .toggle-card:has(input:checked) {
+      border-color: var(--grp-border);
+      background: var(--grp-bg);
+    }
+    .toggle-card.is-on .toggle-label-text,
+    .toggle-card:has(input:checked) .toggle-label-text {
+      color: var(--grp-text);
+    }
+    .toggle-card.is-on .toggle-switch input:checked + .toggle-slider,
+    .toggle-card:has(input:checked) .toggle-switch input:checked + .toggle-slider {
+      background: var(--grp-border);
+      border-color: var(--grp-text);
+    }
+    .toggle-label-text {
+      font-size: 0.96rem;
+      font-weight: 700;
+      color: var(--text);
+      line-height: 1.3;
+    }
+    .toggle-switch {
+      position: relative;
+      display: inline-block;
+      width: 48px;
+      height: 26px;
+      flex-shrink: 0;
+    }
+    .toggle-switch input {
+      opacity: 0;
+      width: 0;
+      height: 0;
+      position: absolute;
+    }
+    .toggle-slider {
+      position: absolute;
+      inset: 0;
+      background: #475569;
+      border-radius: 999px;
+      transition: 0.22s;
+      border: 1px solid var(--border);
+    }
+    .toggle-slider::before {
+      content: "";
+      position: absolute;
+      height: 20px;
+      width: 20px;
+      left: 2px;
+      bottom: 2px;
+      background: #ffffff;
+      border-radius: 50%;
+      transition: 0.22s;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.35);
+    }
+    .toggle-switch input:checked + .toggle-slider {
+      background: var(--accent-dark);
+      border-color: var(--accent);
+    }
+    .toggle-switch input:checked + .toggle-slider::before {
+      transform: translateX(22px);
+    }
+    /* Pilihan jenis input dibuat lebih ringkas dan berdekatan */
+    .input-mode-toggle {
+      display: flex;
+      align-items: center;
+      justify-content: flex-start;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-top: 8px;
+    }
+    .input-mode-toggle .toggle-card {
+      flex: 0 1 270px;
+      width: 270px;
+      min-width: 210px;
+      max-width: 270px;
+      padding: 7px 10px;
+      gap: 8px;
+      border-radius: 8px;
+    }
+    .input-mode-toggle .toggle-label-text {
+      font-size: 0.88rem;
+    }
+    .input-mode-toggle .toggle-switch {
+      width: 38px;
+      height: 21px;
+    }
+    .input-mode-toggle .toggle-slider::before {
+      width: 15px;
+      height: 15px;
+      left: 2px;
+      bottom: 2px;
+    }
+    .input-mode-toggle .toggle-switch input:checked + .toggle-slider::before {
+      transform: translateX(17px);
+    }
+    @media (max-width: 560px) {
+      .input-mode-toggle .toggle-card {
+        flex: 1 1 100%;
+        width: 100%;
+        max-width: none;
+      }
+    }
+
+    .cuci-note { display:inline-block; margin-top:3px; font-size:0.92rem; line-height:1.45; font-weight:500; color:var(--text); white-space:normal; min-width:220px; }
+  #batchShiftTable td:nth-child(5) { min-width:260px; }
+</style>
 </head>
 <body>
 <div class="container">
@@ -167,17 +430,18 @@
     </div>
     <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
       <button class="btn btn-secondary btn-sm" id="btnThemeToggle" type="button">☀️ Light Mode</button>
-      <div class="badge" id="dbBadge"><span class="dot" id="dbDot"></span><span id="dbStatus">Mode Lokal (Placeholder Config)</span></div>
+      <div class="badge" id="dbBadge"><span class="dot" id="dbDot"></span><span id="dbStatus">Menghubungkan ke Firebase...</span></div>
     </div>
   </div>
 
   <div id="configNotice" class="notice hidden">
-    <strong>Firebase Config masih placeholder.</strong> Buka file <code>index.html</code> dan isi objek <code>firebaseConfig</code> di bagian atas script agar data tersinkron real-time ke koleksi <code>OEE_GMK_powder_*</code>.
+    <strong>Koneksi Firebase belum aktif.</strong>
+    <span id="configNoticeText">Periksa koneksi internet, konfigurasi Firebase, dan aturan akses Firestore.</span>
   </div>
 
   <div class="tabs" id="tabBar">
-    <button class="tab-btn active" data-tab="matrix">🧼 Matrix</button>
-    <button class="tab-btn" data-tab="jpt">📋 JPT</button>
+    <button class="tab-btn" data-tab="matrix">🧼 Matrix</button>
+    <button class="tab-btn active" data-tab="jpt">📋 JPT</button>
     <button class="tab-btn" data-tab="jpr">📦 JPR</button>
     <button class="tab-btn" data-tab="input">📝 Input Batch</button>
     <button class="tab-btn" data-tab="riwayat-foreman">🗂️ Riwayat Input Foreman</button>
@@ -187,7 +451,7 @@
   </div>
 
   <!-- TAB: MATRIX -->
-  <section id="tab-matrix" class="tab-panel">
+  <section id="tab-matrix" class="tab-panel hidden">
     <div class="card">
       <h2>🧼 Pemeriksaan Matrix Perpindahan Produk</h2>
       <p style="color:var(--muted);margin-top:-4px">Pilih produk sebelumnya dan produk yang akan diproses. Hasil mengikuti sheet <b>Matriks Cuci Produksi</b> dari file Excel yang diunggah.</p>
@@ -213,13 +477,22 @@
   </section>
 
   <!-- TAB: JPT -->
-  <section id="tab-jpt" class="tab-panel hidden">
+  <section id="tab-jpt" class="tab-panel">
     <div class="card">
       <h2>Upload Jadwal JPT (Excel)</h2>
       <div class="grid-3">
-        <div><label>File Excel JPT (.xlsx / .xlsb / .xlsm)</label><input type="file" id="jptFile" accept=".xlsx,.xlsb,.xlsm,.xls" /></div>
-        <div><label>Tanggal JPT</label><input type="date" id="jptFilterTgl" /></div>
-        <div><label>Filter Mesin</label><select id="jptFilterMesin"><option value="">Semua mesin</option></select></div>
+        <div>
+          <label>File Excel JPT (.xlsx / .xlsb / .xlsm)</label>
+          <input type="file" id="jptFile" accept=".xlsx,.xlsb,.xlsm,.xls" />
+        </div>
+        <div>
+          <label>Tanggal JPT</label>
+          <input type="date" id="jptFilterTgl" />
+        </div>
+        <div>
+          <label>Filter Mesin</label>
+          <select id="jptFilterMesin"><option value="">Semua mesin</option></select>
+        </div>
       </div>
       <div class="row-actions" style="margin-top:10px;">
         <button class="btn btn-danger btn-sm" id="btnHapusSemuaJpt">Hapus Semua Data JPT</button>
@@ -231,7 +504,9 @@
     <div class="kpi-grid" id="jptKpi"></div>
     <div class="card">
       <div class="card" style="margin-top:12px"><h3>Riwayat Upload JPT</h3><div class="table-wrap"><table><thead><tr><th>Tanggal & Jam</th><th>Nama File</th><th>Jumlah Baris</th><th>Diunggah oleh</th></tr></thead><tbody id="jptUploadHistory"><tr><td colspan="4">Belum ada riwayat upload.</td></tr></tbody></table></div></div>
-      <div class="table-wrap"><table id="jptTable"><thead><tr><th>No BOR</th><th>Produk</th><th>No Batch</th><th class="right">Jumlah (Kg)</th><th>Waktu</th><th>Status</th></tr></thead><tbody></tbody></table></div>
+      <div class="table-wrap"><table id="jptTable"><thead><tr>
+        <th>No BOR</th><th>Produk</th><th>No Batch</th><th class="right">Jumlah (Kg)</th><th>Waktu</th><th>Status</th>
+      </tr></thead><tbody></tbody></table></div>
     </div>
   </section>
 
@@ -240,9 +515,23 @@
     <div class="card">
       <h2>Upload Jadwal JPR (Repack)</h2>
       <div class="grid-3">
-        <div><label>File Excel JPR (.xlsx / .xlsb / .xlsm)</label><input type="file" id="jprFile" accept=".xlsx,.xlsb,.xlsm,.xls" /></div>
-        <div><label>Tanggal JPR</label><input type="date" id="jprFilterTgl" /></div>
-        <div><label>Filter Mesin JPR</label><select id="jprFilterMesin"><option value="">Semua mesin</option><option value="Manual Kemas">Manual Kemas</option><option value="Leepack">Leepack</option><option value="Masema">Masema</option></select></div>
+        <div>
+          <label>File Excel JPR (.xlsx / .xlsb / .xlsm)</label>
+          <input type="file" id="jprFile" accept=".xlsx,.xlsb,.xlsm,.xls" />
+        </div>
+        <div>
+          <label>Tanggal JPR</label>
+          <input type="date" id="jprFilterTgl" />
+        </div>
+        <div>
+          <label>Filter Mesin JPR</label>
+          <select id="jprFilterMesin">
+            <option value="">Semua mesin</option>
+            <option value="Manual Kemas">Manual Kemas</option>
+            <option value="Leepack">Leepack</option>
+            <option value="Masema">Masema</option>
+          </select>
+        </div>
       </div>
       <div class="row-actions" style="margin-top:10px;">
         <button class="btn btn-danger btn-sm" id="btnHapusSemuaJpr">Hapus Semua Data JPR</button>
@@ -253,85 +542,110 @@
     <div id="jprReminder" class="notice hidden"></div>
     <div class="kpi-grid" id="jprKpi"></div>
     <div class="card">
-      <div class="table-wrap"><table id="jprTable"><thead><tr><th>No BOR</th><th>Mesin / Produk</th><th>No Batch</th><th class="right">Qty (Kg)</th><th class="right">Qty Karton</th><th>Rencana Kemas</th><th>Status</th></tr></thead><tbody></tbody></table></div>
+      <div class="table-wrap"><table id="jprTable"><thead><tr>
+        <th>No BOR</th><th>Mesin / Produk</th><th>No Batch</th><th class="right">Qty (Kg)</th><th class="right">Qty Karton</th><th>Rencana Kemas</th><th>Status</th>
+      </tr></thead><tbody></tbody></table></div>
     </div>
   </section>
 
   <!-- TAB: INPUT BATCH -->
   <section id="tab-input" class="tab-panel hidden">
-    <div class="session-bar">
-      <div><label>Tanggal Shift <span class="req-star">*</span></label><input type="date" id="sesiTanggal" /></div>
-      <div><label>Shift <span class="req-star">*</span></label><select id="sesiShift"><option value="1">Shift 1 (06-14)</option><option value="2">Shift 2 (14-22)</option><option value="3">Shift 3 (22-06)</option></select></div>
-      <div><label>Foreman <span class="req-star">*</span></label><select id="sesiForeman"><option value="">-- Pilih Foreman --</option><option value="A.Sobari">A.Sobari</option><option value="Taryono Hamdan">Taryono Hamdan</option><option value="A.Musnandar">A.Musnandar</option><option value="Arif">Arif</option></select></div>
-      <div><label>Peran Sementara (Uji Coba)</label><select id="sesiRole"><option value="Foreman">Foreman</option><option value="SPV">SPV</option></select></div>
+  <div class="session-bar">
+    <div>
+      <label>Tanggal Shift <span class="req-star">*</span></label>
+      <input type="date" id="sesiTanggal" />
     </div>
-
-    <!-- TOGGLE MODE: BATCH PRODUKSI VS CUCI MESIN -->
-    <div class="mode-switch-bar">
-      <button type="button" id="btnModeBatch" class="mode-btn active-batch">🏭 Batch Produksi (No BOR)</button>
-      <button type="button" id="btnModeCuci" class="mode-btn">🧼 Cuci Mesin / Cleaning (Tanpa No BOR)</button>
-      <input type="hidden" id="inputModeShift" value="batch" />
+    <div>
+      <label>Shift <span class="req-star">*</span></label>
+      <select id="sesiShift">
+        <option value="1">Shift 1 (06-14)</option>
+        <option value="2">Shift 2 (14-22)</option>
+        <option value="3">Shift 3 (22-06)</option>
+      </select>
     </div>
-
-    <!-- KARTU MODE CUCI MESIN -->
-    <div class="card hidden" id="cardCuciMesin" style="border-color: #14b8a6;">
-      <h2>🧼 Input Aktivitas Cuci Mesin (Non-Batch)</h2>
-      <p style="color:var(--muted);margin-top:-6px;font-size:0.84rem;">Tidak perlu mengisi No BOR, No Batch, Output, atau Waste. Cukup pilih <b>Mesin</b>, <b>Jam Start</b>, dan <b>Jam End</b> lalu klik <b>Simpan Hasil Shift</b>.</p>
+    <div>
+      <label>Foreman <span class="req-star">*</span></label>
+      <select id="sesiForeman">
+        <option value="">-- Pilih Foreman --</option>
+        <option value="A.Sobari">A.Sobari</option>
+        <option value="Taryono Hamdan">Taryono Hamdan</option>
+        <option value="A.Musnandar">A.Musnandar</option>
+        <option value="Arif">Arif</option>
+      </select>
+    </div>
+    <div>
+      <label>Peran Sementara (Uji Coba)</label>
+      <select id="sesiRole">
+        <option value="Foreman">Foreman</option>
+        <option value="SPV">SPV</option>
+      </select>
+    </div>
+  </div>
+    <div class="card" style="margin-bottom:12px;">
+      <h2 style="margin-bottom:10px;">Jenis Input</h2>
+      <div class="toggle-group input-mode-toggle">
+        <label class="toggle-card"><span class="toggle-label-text">Input dengan No BOR</span><span class="toggle-switch"><input type="radio" name="jenisInputForeman" id="modeNoBor" value="bor" checked><span class="toggle-slider"></span></span></label>
+        <label class="toggle-card"><span class="toggle-label-text">Cuci mesin</span><span class="toggle-switch"><input type="radio" name="jenisInputForeman" id="modeCuciMesin" value="cuci"><span class="toggle-slider"></span></span></label>
+      </div>
+    </div>
+    <div class="card" id="cardMulaiBatch">
+      <h2>1. Mulai Batch</h2>
       <div class="grid-4">
-        <div><label>Mesin / Line <span class="req-star">*</span></label><select id="cuciMesin"></select></div>
-        <div><label>Jam Start <span class="req-star">*</span></label><input type="time" id="cuciStart" /></div>
-        <div><label>Jam End <span class="req-star">*</span></label><input type="time" id="cuciEnd" /></div>
-        <div><label>Jenis Cuci (Opsional)</label><select id="cuciJenis"><option value="Sesuai JPT">Sesuai JPT</option><option value="Cuci Ringan">Cuci Ringan</option><option value="Cuci Total">Cuci Total</option><option value="Sanitasi">Sanitasi</option></select></div>
-        <div><label>Status Cuci</label><select id="cuciStatus"><option value="Selesai">Selesai</option><option value="Lanjut Shift">Lanjut Shift</option></select></div>
-        <div style="grid-column: span 2;"><label>Catatan / Keterangan</label><input type="text" id="cuciCatatan" placeholder="Contoh: pindah produk dari A ke B" /></div>
+        <div><label>No BOR</label><input type="text" id="inNoPor" placeholder="Input No BOR dari JPT" autocomplete="off" /></div>
+        <div><label>No Batch</label><input type="text" id="inNoBatch" placeholder="Otomatis dari JPT" /></div>
+        <div><label>Produk</label><input type="text" id="inProduk" placeholder="Contoh: Powder Mix 24 x 250 g" /></div>
+        <div><label>Mesin Aktual</label><select id="inMesin"></select></div>
+        <div><label>Jam Mulai</label><input type="time" id="inMulai" /></div>
+        <div><label>Target (kg)</label><input type="number" id="inTarget" min="0" step="10" /></div>
+        <div><label>kg / karton (Auto)</label><input type="number" id="inKgCtn" min="0" step="0.1" readonly /></div>
       </div>
     </div>
 
-    <!-- KARTU MODE BATCH PRODUKSI -->
-    <div id="batchCardsWrap">
-      <div class="card">
-        <h2>1. Mulai Batch</h2>
-        <div class="grid-4">
-          <div><label>No BOR</label><input type="text" id="inNoPor" placeholder="Input No BOR dari JPT" autocomplete="off" /></div>
-          <div><label>No Batch</label><input type="text" id="inNoBatch" placeholder="Otomatis dari JPT" /></div>
-          <div><label>Produk</label><input type="text" id="inProduk" placeholder="Contoh: Powder Mix 24 x 250 g" /></div>
-          <div><label>Mesin Aktual</label><select id="inMesin"></select></div>
-          <div><label>Jam Mulai</label><input type="time" id="inMulai" /></div>
-          <div><label>Target (kg)</label><input type="number" id="inTarget" min="0" step="10" /></div>
-          <div><label>kg / karton (Auto)</label><input type="number" id="inKgCtn" min="0" step="0.1" readonly /></div>
-        </div>
+    <div class="card hidden" id="cardCuciMesin">
+      <h2>Input Cuci Mesin</h2>
+      <div class="grid-3">
+        <div><label>Mesin <span class="req-star">*</span></label><select id="cuciMesin"></select></div>
+        <div><label>Jam Start <span class="req-star">*</span></label><input type="time" id="cuciMulai"></div>
+        <div><label>Jam End <span class="req-star">*</span></label><input type="time" id="cuciSelesai"></div>
+        <div style="grid-column:1/-1;"><label>Keterangan Cuci Mesin <span class="req-star">*</span></label><textarea id="cuciKet" rows="2" placeholder="Contoh: Cuci mesin setelah pergantian produk..."></textarea></div>
       </div>
+    </div>
 
-      <div class="card">
-        <h2>2. Isi Hasil / Ended Shift</h2>
-        <div class="grid-4">
-          <div><label>Hasil Shift Ini (kg) <span class="req-star">*</span></label><input type="number" id="hsTotal" min="0" step="10" value="0" /></div>
-          <div><label>Waste RM/Bulk (kg) <span class="req-star">*</span></label><input type="number" id="hsWaste" min="0" step="0.1" value="0" /></div>
-          <div><label>Waste PM (kg)</label><input type="number" id="hsWastePm" min="0" step="0.1" value="0" /></div>
-          <div><label>Istirahat (menit)</label><input type="number" id="hsIstirahat" min="0" max="480" value="0" /></div>
-          <div><label>Status Produk <span class="req-star">*</span></label><select id="hsStatus"><option value="OK">OK</option><option value="Hold">Hold</option></select></div>
-          <div><label>Jam Selesai <span class="req-star">*</span></label><input type="time" id="hsSelesai" /></div>
-          <div><label>Catatan / Alasan Hold</label><input type="text" id="hsCatatan" placeholder="Opsional" /></div>
-        </div>
-        <div class="toggle-group">
-          <label class="toggle-card" for="hsPaksa">
-            <span class="toggle-label-text">Selesai walau kurang dari target</span>
-            <span class="toggle-switch"><input type="checkbox" id="hsPaksa" /><span class="toggle-slider"></span></span>
-          </label>
-          <label class="toggle-card" for="hsLanjutShift">
-            <span class="toggle-label-text">Proses belum selesai (lanjut ke shift berikutnya)</span>
-            <span class="toggle-switch"><input type="checkbox" id="hsLanjutShift" /><span class="toggle-slider"></span></span>
-          </label>
-        </div>
+    <div class="card" id="cardHasilShift">
+      <h2>2. Isi Hasil / Ended Shift</h2>
+      <div class="grid-4">
+        <div><label>Hasil Shift Ini (kg) <span class="req-star">*</span></label><input type="number" id="hsTotal" min="0" step="10" value="0" /></div>
+        <div><label>Waste RM/Bulk (kg) <span class="req-star">*</span></label><input type="number" id="hsWaste" min="0" step="0.1" value="0" /></div>
+        <div><label>Waste PM (kg)</label><input type="number" id="hsWastePm" min="0" step="0.1" value="0" /></div>
+        <div><label>Istirahat (menit)</label><input type="number" id="hsIstirahat" min="0" max="480" value="0" /></div>
+        <div><label>Status Produk <span class="req-star">*</span></label><select id="hsStatus"><option value="OK">OK</option><option value="Hold">Hold</option></select></div>
+        <div><label>Jam Selesai <span class="req-star">*</span></label><input type="time" id="hsSelesai" /></div>
+        <div><label>Catatan / Alasan Hold</label><input type="text" id="hsCatatan" placeholder="Opsional" /></div>
       </div>
+      <div class="toggle-group">
+        <label class="toggle-card" for="hsPaksa">
+          <span class="toggle-label-text">Selesai walau kurang dari target</span>
+          <span class="toggle-switch">
+            <input type="checkbox" id="hsPaksa" />
+            <span class="toggle-slider"></span>
+          </span>
+        </label>
+        <label class="toggle-card" for="hsLanjutShift">
+          <span class="toggle-label-text">Proses belum selesai (lanjut ke shift berikutnya)</span>
+          <span class="toggle-switch">
+            <input type="checkbox" id="hsLanjutShift" />
+            <span class="toggle-slider"></span>
+          </span>
+        </label>
+      </div>
+    </div>
 
-      <div class="card">
-        <h2>3. Input Downtime (Opsional)</h2>
-        <div class="grid-3">
-          <div><label>Kategori</label><select id="dtKategori"></select></div>
-          <div><label>Durasi (menit)</label><input type="number" id="dtDurasi" min="0" max="480" value="" placeholder="Kosongkan jika tidak ada" /></div>
-          <div><label>Keterangan</label><input type="text" id="dtKet" placeholder="Detail kendala (opsional)" /></div>
-        </div>
+    <div class="card" id="cardDowntimeInput">
+      <h2>3. Input Downtime (Opsional)</h2>
+      <div class="grid-3">
+        <div><label>Kategori</label><select id="dtKategori"></select></div>
+        <div><label>Durasi (menit)</label><input type="number" id="dtDurasi" min="0" max="480" value="" placeholder="Kosongkan jika tidak ada" /></div>
+        <div><label>Keterangan</label><input type="text" id="dtKet" placeholder="Detail kendala (opsional)" /></div>
       </div>
     </div>
 
@@ -345,10 +659,35 @@
     <div class="card">
       <h2>Filter & Pencarian Riwayat Input Foreman</h2>
       <div class="grid-4">
-        <div><label>Tanggal Shift</label><input type="date" id="rfFilterTgl" /></div>
-        <div><label>Shift</label><select id="rfFilterShift"><option value="">Semua shift</option><option value="1">Shift 1 (06-14)</option><option value="2">Shift 2 (14-22)</option><option value="3">Shift 3 (22-06)</option></select></div>
-        <div><label>Foreman</label><select id="rfFilterForeman"><option value="">Semua foreman</option><option value="A.Sobari">A.Sobari</option><option value="Taryono Hamdan">Taryono Hamdan</option><option value="A.Musnandar">A.Musnandar</option><option value="Arif">Arif</option></select></div>
-        <div><label>Mesin</label><select id="rfFilterMesin"><option value="">Semua mesin</option></select></div>
+        <div>
+          <label>Tanggal Shift</label>
+          <input type="date" id="rfFilterTgl" />
+        </div>
+        <div>
+          <label>Shift</label>
+          <select id="rfFilterShift">
+            <option value="">Semua shift</option>
+            <option value="1">Shift 1 (06-14)</option>
+            <option value="2">Shift 2 (14-22)</option>
+            <option value="3">Shift 3 (22-06)</option>
+          </select>
+        </div>
+        <div>
+          <label>Foreman</label>
+          <select id="rfFilterForeman">
+            <option value="">Semua foreman</option>
+            <option value="A.Sobari">A.Sobari</option>
+            <option value="Taryono Hamdan">Taryono Hamdan</option>
+            <option value="A.Musnandar">A.Musnandar</option>
+            <option value="Arif">Arif</option>
+          </select>
+        </div>
+        <div>
+          <label>Mesin</label>
+          <select id="rfFilterMesin">
+            <option value="">Semua mesin</option>
+          </select>
+        </div>
       </div>
       <div style="margin-top:10px;display:flex;flex-wrap:wrap;gap:10px;align-items:end;">
         <div style="width:190px;max-width:100%;">
@@ -358,7 +697,6 @@
             <option value="Belum selesai">Belum selesai</option>
             <option value="Hold">Hold</option>
             <option value="Ended">Ended</option>
-            <option value="Cuci Mesin">Cuci Mesin</option>
           </select>
         </div>
         <div style="width:260px;max-width:100%;">
@@ -389,10 +727,26 @@
     <div class="card">
       <h2>Filter & Export Riwayat Downtime</h2>
       <div class="grid-4">
-        <div><label>Dari Tanggal</label><input type="date" id="dtFilterDari" /></div>
-        <div><label>Sampai Tanggal</label><input type="date" id="dtFilterSampai" /></div>
-        <div><label>Filter Mesin</label><select id="dtFilterMesin"><option value="">Semua mesin</option></select></div>
-        <div><label>Filter Kategori</label><select id="dtFilterKategori"><option value="">Semua kategori</option></select></div>
+        <div>
+          <label>Dari Tanggal</label>
+          <input type="date" id="dtFilterDari" />
+        </div>
+        <div>
+          <label>Sampai Tanggal</label>
+          <input type="date" id="dtFilterSampai" />
+        </div>
+        <div>
+          <label>Filter Mesin</label>
+          <select id="dtFilterMesin">
+            <option value="">Semua mesin</option>
+          </select>
+        </div>
+        <div>
+          <label>Filter Kategori</label>
+          <select id="dtFilterKategori">
+            <option value="">Semua kategori</option>
+          </select>
+        </div>
       </div>
       <div class="row-actions" style="margin-top:12px;">
         <button class="btn btn-secondary btn-sm" id="btnDtResetFilter" type="button">↻ Reset Filter</button>
@@ -493,6 +847,9 @@
 <div id="toast"></div>
 
 <script type="module">
+  // =========================================================================
+  // 1. KONFIGURASI FIREBASE (GANTI DENGAN CONFIG PROJECT FIREBASE KAMU)
+  // =========================================================================
   const firebaseConfig = {
     apiKey: "AIzaSyDkyfR2TthX8hZHP6JF2Y1-Bc2_p1R6rb4",
     authDomain: "oee-gmk-powder.firebaseapp.com",
@@ -503,6 +860,7 @@
     measurementId: "G-CL1FD84P92"
   };
 
+  // Prefiks nama koleksi Firestore sesuai permintaan: OEE_GMK_powder
   const DB_PREFIX = "OEE_GMK_powder";
   const COL = {
     batches: `${DB_PREFIX}_batches`,
@@ -531,93 +889,21 @@
   };
 
   const isPlaceholder = !firebaseConfig.apiKey || firebaseConfig.apiKey.startsWith("GANTI_");
-  let useFirebase = false, db = null, fs = null;
-  const unsubs = [];
+  let useFirebase = false;
+  let db = null;
+  let fs = null;
 
-  function setDbBadge(mode, text, isOk = false) {
-    const dot = document.getElementById("dbDot");
-    const status = document.getElementById("dbStatus");
-    const notice = document.getElementById("configNotice");
-    if (dot) {
-      dot.classList.remove("live", "err");
-      if (mode === "live") dot.classList.add("live");
-      if (mode === "err") dot.classList.add("err");
-    }
-    if (status) status.textContent = text;
-    if (notice) {
-      if (isOk) {
-        notice.classList.add("hidden");
-        notice.classList.remove("ok");
-      } else {
-        notice.classList.remove("hidden", "ok");
-        notice.innerHTML = `<strong>Firebase Config masih placeholder / mode lokal.</strong> ${text}`;
-      }
-    }
-  }
-
-  async function initFirebase() {
-    if (isPlaceholder) {
-      setDbBadge("err", "Mode Lokal (Placeholder Config)", false);
-      return;
-    }
-    try {
-      const [{ initializeApp }, firestoreMod] = await Promise.all([
-        import("https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js"),
-        import("https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js")
-      ]);
-      const app = initializeApp(firebaseConfig);
-      db = firestoreMod.getFirestore(app);
-      fs = {
-        collection: firestoreMod.collection,
-        doc: firestoreMod.doc,
-        setDoc: firestoreMod.setDoc,
-        deleteDoc: firestoreMod.deleteDoc,
-        onSnapshot: firestoreMod.onSnapshot
-      };
-      useFirebase = true;
-      setDbBadge("live", "Firestore Live", true);
-
-      const keys = Object.keys(COL);
-      let readyCount = 0;
-      keys.forEach((key) => {
-        const colName = COL[key];
-        const unsub = fs.onSnapshot(
-          fs.collection(db, colName),
-          (snap) => {
-            const rows = [];
-            snap.forEach((d) => rows.push({ id: d.id, ...d.data() }));
-            state[key] = rows;
-            saveLocal();
-            renderAll();
-            readyCount++;
-            if (readyCount >= 1) {
-              setDbBadge("live", "Firestore Live", true);
-            }
-          },
-          (err) => {
-            console.error("Firestore onSnapshot error:", colName, err);
-            setDbBadge("err", `Firestore Error (${colName})`, false);
-            toast(`Gagal sinkron Firestore (${colName}): ${err.message}`, true);
-          }
-        );
-        unsubs.push(unsub);
-      });
-    } catch (err) {
-      console.error("initFirebase failed:", err);
-      useFirebase = false;
-      setDbBadge("err", "Mode Lokal (Gagal Init Firestore)", false);
-      toast(`Firebase gagal diinisialisasi: ${err.message}`, true);
-    }
-  }
-
+  // In-memory state (tersinkron dengan Firestore atau localStorage)
   const state = {
-    batches: [], hasil_shift: [], downtimes: [],
-    jpt_baris: [], jpr_baris: [], standar: [], por_referensi: [],
-    matrix_data: { products: [], grid: {}, fileName: "", uploadedAt: "", uploadedBy: "" },
-    matrix_history: [],
-    jpt_history: [],
-    jpr_history: []
+    batches: [],
+    hasil_shift: [],
+    downtimes: [],
+    jpt_baris: [],
+    jpr_baris: [],
+    standar: [],
+    por_referensi: []
   };
+
 
   function confirmYesNo(message, title = "Konfirmasi Aksi") {
     return new Promise((resolve) => {
@@ -626,26 +912,42 @@
       const msgEl = document.getElementById("confirmMessage");
       const btnYes = document.getElementById("confirmYes");
       const btnNo = document.getElementById("confirmNo");
-      if (!backdrop || !btnYes || !btnNo) { resolve(window.confirm(message)); return; }
-      titleEl.textContent = title; msgEl.textContent = message; backdrop.classList.add("open");
+      if (!backdrop || !btnYes || !btnNo) {
+        resolve(window.confirm(message));
+        return;
+      }
+      titleEl.textContent = title;
+      msgEl.textContent = message;
+      backdrop.classList.add("open");
+
       const cleanup = (ans) => {
         backdrop.classList.remove("open");
-        btnYes.removeEventListener("click", onYes); btnNo.removeEventListener("click", onNo);
-        backdrop.removeEventListener("click", onBackdrop); document.removeEventListener("keydown", onKey);
+        btnYes.removeEventListener("click", onYes);
+        btnNo.removeEventListener("click", onNo);
+        backdrop.removeEventListener("click", onBackdrop);
+        document.removeEventListener("keydown", onKey);
         resolve(ans);
       };
       const onYes = () => cleanup(true);
       const onNo = () => cleanup(false);
       const onBackdrop = (ev) => { if (ev.target === backdrop) cleanup(false); };
-      const onKey = (ev) => { if (ev.key === "Escape") cleanup(false); if (ev.key === "Enter") cleanup(true); };
-      btnYes.addEventListener("click", onYes); btnNo.addEventListener("click", onNo);
-      backdrop.addEventListener("click", onBackdrop); document.addEventListener("keydown", onKey); btnYes.focus();
+      const onKey = (ev) => {
+        if (ev.key === "Escape") cleanup(false);
+        if (ev.key === "Enter") cleanup(true);
+      };
+      btnYes.addEventListener("click", onYes);
+      btnNo.addEventListener("click", onNo);
+      backdrop.addEventListener("click", onBackdrop);
+      document.addEventListener("keydown", onKey);
+      btnYes.focus();
     });
   }
 
   function toast(msg, isError = false) {
     const el = document.getElementById("toast");
     el.textContent = msg;
+    el.style.fontSize = isError ? "1.06rem" : "0.98rem";
+    el.style.fontWeight = isError ? "700" : "600";
     el.style.background = isError ? "#7f1d1d" : "#0f3d5e";
     el.style.borderColor = isError ? "#f87171" : "var(--accent)";
     el.style.display = "block";
@@ -653,49 +955,193 @@
     toast._t = setTimeout(() => { el.style.display = "none"; }, isError ? 5000 : 3500);
   }
 
-  function todayStr() { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; }
-  function uid(prefix = "id") { return `${prefix}_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`; }
-  function fmtDateId(s) { if (!s) return "-"; const [y, m, d] = String(s).slice(0, 10).split("-"); return (y && m && d) ? `${d}/${m}/${y}` : s; }
-  function hitungDurasiMenit(jamStart, jamEnd) {
-    if (!jamStart || !jamEnd) return 0;
-    const [h1, m1] = jamStart.split(":").map(Number);
-    const [h2, m2] = jamEnd.split(":").map(Number);
-    let diff = (h2 * 60 + m2) - (h1 * 60 + m1);
-    if (diff < 0) diff += 1440;
-    return diff;
+  function todayStr() {
+    const d = new Date();
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
   }
 
-  function setModeInputShift(mode) {
-    const isCuci = mode === "cuci";
-    document.getElementById("inputModeShift").value = mode;
-    document.getElementById("btnModeBatch").className = "mode-btn" + (isCuci ? "" : " active-batch");
-    document.getElementById("btnModeCuci").className = "mode-btn" + (isCuci ? " active-cuci" : "");
-    document.getElementById("batchCardsWrap").classList.toggle("hidden", isCuci);
-    document.getElementById("cardCuciMesin").classList.toggle("hidden", !isCuci);
-  }
-
-  function saveLocal() { localStorage.setItem(`${DB_PREFIX}_local_state`, JSON.stringify(state)); }
-  function loadLocal() {
-    const raw = localStorage.getItem(`${DB_PREFIX}_local_state`);
-    if (raw) { try { Object.assign(state, JSON.parse(raw)); return; } catch {} }
-    saveLocal();
-  }
-
-  async function putDoc(colKey, docObj, { skipRender = false } = {}) {
-    const id = docObj.id || uid(colKey);
-    const data = { ...docObj, id };
-    if (useFirebase && db && fs) { await fs.setDoc(fs.doc(db, COL[colKey], id), data); }
-    else {
-      const idx = state[colKey].findIndex(x => x.id === id);
-      if (idx >= 0) state[colKey][idx] = data; else state[colKey].push(data);
-      if (!skipRender) { saveLocal(); renderAll(); }
+  function getUploaderName() {
+    const authUser = window.__authUser || null;
+    if (authUser && (authUser.displayName || authUser.name || authUser.email)) {
+      return authUser.displayName || authUser.name || authUser.email;
     }
-    return id;
+    const spvInput = (document.getElementById("spvNama")?.value || "").trim();
+    if (spvInput) return spvInput;
+    const role = document.getElementById("sesiRole")?.value || "Foreman";
+    const foreman = (document.getElementById("sesiForeman")?.value || "").trim();
+    if (role === "SPV") return "SPV (Belum login)";
+    return foreman ? `Foreman: ${foreman}` : "SPV (Belum login)";
+  }
+  function nowTimeStr() {
+    const d = new Date();
+    return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
+  }
+  function uid(prefix = "id") {
+    return `${prefix}_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
   }
 
-  async function delDoc(colKey, id) {
-    if (useFirebase && db && fs) { await fs.deleteDoc(fs.doc(db, COL[colKey], id)); }
-    else { state[colKey] = state[colKey].filter(x => x.id !== id); saveLocal(); renderAll(); }
+  function fmtDateId(s) {
+    if (!s) return "-";
+    const [y, m, d] = String(s).slice(0, 10).split("-");
+    return (y && m && d) ? `${d}/${m}/${y}` : s;
+  }
+
+  function formatWaktuExcel(val) {
+    if (val === null || val === undefined || val === "") return "-";
+    if (typeof val === "number" && Number.isFinite(val)) {
+      const frac = val >= 1 ? (val % 1) : val;
+      const totalMin = Math.round(frac * 24 * 60) % (24 * 60);
+      const hh = String(Math.floor(totalMin / 60)).padStart(2, "0");
+      const mm = String(totalMin % 60).padStart(2, "0");
+      return `${hh}:${mm}`;
+    }
+    const s = String(val).trim();
+    if (!s || s === "-") return "-";
+    const m = s.match(/(\d{1,2}):(\d{2})/);
+    if (m) return `${m[1].padStart(2, "0")}:${m[2]}`;
+    const num = Number(s.replace(",", "."));
+    if (Number.isFinite(num) && num >= 0 && num < 10) {
+      const frac = num >= 1 ? (num % 1) : num;
+      const totalMin = Math.round(frac * 24 * 60) % (24 * 60);
+      const hh = String(Math.floor(totalMin / 60)).padStart(2, "0");
+      const mm = String(totalMin % 60).padStart(2, "0");
+      return `${hh}:${mm}`;
+    }
+    return s;
+  }
+
+  function parseExcelDateToIso(val) {
+    if (val === null || val === undefined || val === "") return "";
+    if (typeof val === "number" && Number.isFinite(val) && val > 20000 && val < 90000) {
+      const epoch = new Date(Date.UTC(1899, 11, 30));
+      const d = new Date(epoch.getTime() + Math.round(val) * 86400000);
+      return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, "0")}-${String(d.getUTCDate()).padStart(2, "0")}`;
+    }
+    const s = String(val).replace(/\u00a0/g, " ").trim();
+    if (!s || s === "-") return "";
+    if (/^\d{4}-\d{2}-\d{2}/.test(s)) return s.slice(0, 10);
+    const bulanMap = {
+      jan: "01", januari: "01", feb: "02", februari: "02", mar: "03", maret: "03",
+      apr: "04", april: "04", mei: "05", may: "05", jun: "06", juni: "06",
+      jul: "07", juli: "07", agu: "08", agustus: "08", aug: "08",
+      sep: "09", september: "09", okt: "10", oktober: "10", oct: "10",
+      nov: "11", november: "11", des: "12", desember: "12", dec: "12"
+    };
+    const mMon = s.match(/^(\d{1,2})[\s\-\/]+([a-zA-Z]+)(?:[\s\-\/]+(\d{2,4}))?$/);
+    if (mMon) {
+      const mo = bulanMap[mMon[2].toLowerCase()];
+      if (mo) {
+        let y = mMon[3] || String(new Date().getFullYear());
+        if (y.length === 2) y = "20" + y;
+        return `${y}-${mo}-${mMon[1].padStart(2, "0")}`;
+      }
+    }
+    const m = s.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{2,4})$/);
+    if (m) {
+      const d = m[1].padStart(2, "0");
+      const mo = m[2].padStart(2, "0");
+      const y = m[3].length === 2 ? ("20" + m[3]) : m[3];
+      return `${y}-${mo}-${d}`;
+    }
+    const mId = s.match(/(\d{1,2})\s+([a-zA-Z]+)(?:\s+(\d{4}))?/);
+    if (mId) {
+      const mo = bulanMap[mId[2].toLowerCase()];
+      if (mo) {
+        const y = mId[3] || String(new Date().getFullYear());
+        return `${y}-${mo}-${mId[1].padStart(2, "0")}`;
+      }
+    }
+    return s;
+  }
+
+  function formatRencanaKemas(val) {
+    if (!val) return "-";
+    const s = String(val).trim();
+    if (/^(manual|fm\s*\d+|leepack|masema|kartoning|cartoning)$/i.test(s)) return "-";
+    if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return fmtDateId(s);
+    return s;
+  }
+
+  function normalizeBatchKey(val) {
+    return String(val ?? "").trim().replace(/\.0+$/, "").replace(/\s+/g, " ");
+  }
+  function batchKey(val) {
+    return normalizeBatchKey(val).toLowerCase();
+  }
+
+  function ekstrakKgDariProduk(produk) {
+    if (!produk) return 0;
+    const t = String(produk);
+    const mMult = t.match(/(\d+(?:[.,]\d+)?)\s*[x×*]\s*(\d+(?:[.,]\d+)?)\s*(kg|gram|gr|g)\b/i);
+    if (mMult) {
+      const q = parseFloat(mMult[1].replace(",", "."));
+      const b = parseFloat(mMult[2].replace(",", "."));
+      const sat = mMult[3].toLowerCase();
+      return sat === "kg" ? +(q * b).toFixed(4) : +((q * b) / 1000).toFixed(4);
+    }
+    const mKg = t.match(/(\d+(?:[.,]\d+)?)\s*kg\b/i);
+    if (mKg) return parseFloat(mKg[1].replace(",", "."));
+    const mGr = t.match(/(\d+(?:[.,]\d+)?)\s*(?:gram|gr|g)\b/i);
+    if (mGr) return +(parseFloat(mGr[1].replace(",", ".")) / 1000).toFixed(4);
+    return 0;
+  }
+
+  function cariPor(noBatch) {
+    const bn = normalizeBatchKey(noBatch).toLowerCase();
+    if (!bn) return "";
+    const ref = state.por_referensi.find(r => normalizeBatchKey(r.no_batch).toLowerCase() === bn);
+    if (ref && ref.no_por) return ref.no_por;
+    const b = [...state.batches].reverse().find(x => normalizeBatchKey(x.no_batch).toLowerCase() === bn && x.no_por);
+    return b ? b.no_por : "";
+  }
+
+  // Cari data JPT berdasarkan No BOR yang diinput pada form Mulai Batch.
+  function cariJptBerdasarkanBor(noBor) {
+    const key = String(noBor ?? "").trim().replace(/\s+/g, " ").toLowerCase();
+    if (!key) return [];
+    return state.jpt_baris.filter(r =>
+      String(r.no_por ?? "").trim().replace(/\s+/g, " ").toLowerCase() === key &&
+      normalizeBatchKey(r.no_batch) && normalizeBatchKey(r.no_batch) !== "-"
+    );
+  }
+
+  function cariJprBerdasarkanBor(noBor) {
+    const key = String(noBor ?? "").trim().replace(/\s+/g, " ").toLowerCase();
+    if (!key) return [];
+    return state.jpr_baris.filter(r =>
+      String(r.no_por ?? "").trim().replace(/\s+/g, " ").toLowerCase() === key
+    );
+  }
+
+  function isiBatchDariNoBor(showMessage = false) {
+    const noBor = document.getElementById("inNoPor").value;
+    const jptMatches = cariJptBerdasarkanBor(noBor);
+    const jprMatches = cariJprBerdasarkanBor(noBor);
+    if (!jptMatches.length && !jprMatches.length) {
+      if (showMessage && noBor.trim()) toast(`No BOR ${noBor.trim()} tidak ditemukan pada data JPT/JPR yang diupload.`);
+      return false;
+    }
+    const jptRow = jptMatches[0] || null;
+    const jprRow = jprMatches[0] || null;
+
+    const noBatchVal = normalizeBatchKey((jptRow && jptRow.no_batch) || (jprRow && jprRow.no_batch) || "");
+    const produkVal = String((jptRow && jptRow.produk) || (jprRow && jprRow.nama_produk) || "").trim();
+    const targetKg = jptRow
+      ? Number(jptRow.qty || 0)
+      : Number((jprRow && jprRow.qty_actual) || 0);
+    const kgCtnVal = ekstrakKgDariProduk(produkVal);
+
+    document.getElementById("inNoBatch").value = noBatchVal;
+    document.getElementById("inProduk").value = produkVal;
+    document.getElementById("inTarget").value = targetKg > 0 ? targetKg : "";
+    document.getElementById("inKgCtn").value = kgCtnVal || "";
+
+    if (showMessage) {
+      const sumber = jptRow && jprRow ? "JPT & JPR" : (jptRow ? "JPT" : "JPR");
+      const totalMatches = jptMatches.length + jprMatches.length;
+      toast(`Data ${sumber} ditemukan: ${noBatchVal || "-"} — ${produkVal || "Produk tidak tercantum"} · Target ${targetKg} kg${totalMatches > 1 ? ` (dari ${totalMatches} baris cocok)` : ""}.`);
+    }
+    return true;
   }
 
   function cariStandar(mesin, produk) {
@@ -704,7 +1150,6 @@
   }
 
   function hitungMetrik(b) {
-    if (b.tipe_aktivitas === "CUCI_MESIN") return { dt: 0, runMin: Number(b.cycle || 0), good: 0, stdOut: 0, A: null, P: null, Q: null, OEE: null };
     const dt = state.downtimes.filter(d => d.batch_id === b.id).reduce((s, d) => s + Number(d.durasi || 0), 0);
     const cycle = Number(b.cycle || 0);
     const total = Number(b.total || 0);
@@ -720,11 +1165,556 @@
     return { dt, runMin, good, stdOut, A, P, Q, OEE };
   }
 
+  // Safe Excel reader: Web Worker anti-freeze + sheetRows limit
+  const excelWorkerCode = `
+    importScripts("https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js");
+
+    self.onmessage = function(e) {
+      const { buffer, headerHints, maxRows, maxCols, maxEmptyStreak } = e.data;
+      try {
+        const wb = XLSX.read(buffer, {
+          type: "array",
+          dense: true,
+          sheetRows: maxRows + 100,
+          cellFormula: false,
+          cellHTML: false,
+          cellStyles: false,
+          cellDates: false
+        });
+
+        let sheetName = wb.SheetNames[wb.SheetNames.length - 1];
+        let ws = wb.Sheets[sheetName];
+        let rawMatrix = [];
+        let truncated = false;
+
+        // Pilih sheet dengan cepat: mulai dari sheet terakhir, lalu cek sheet lain hanya jika kosong
+        const order = [...wb.SheetNames].reverse();
+        for (const name of order) {
+          const candidate = wb.Sheets[name];
+          if (!candidate || !candidate["!ref"]) continue;
+          const aoa = XLSX.utils.sheet_to_json(candidate, {
+            header: 1,
+            defval: "",
+            raw: true,
+            blankrows: false
+          });
+          if (aoa.length > 0) {
+            sheetName = name;
+            ws = candidate;
+            rawMatrix = aoa;
+            break;
+          }
+        }
+
+        if (!ws || !rawMatrix.length) {
+          self.postMessage({ ok: true, rows: [], truncated: false, sheetName });
+          return;
+        }
+
+        const matrix = [];
+        let emptyStreak = 0;
+        const limitRows = Math.min(rawMatrix.length, maxRows + 50);
+        if (rawMatrix.length > maxRows) truncated = true;
+
+        for (let r = 0; r < limitRows; r++) {
+          if (matrix.length >= maxRows) {
+            truncated = true;
+            break;
+          }
+          const srcRow = Array.isArray(rawMatrix[r]) ? rawMatrix[r].slice(0, maxCols) : [];
+          const hasValue = srcRow.some(v => v !== null && v !== undefined && String(v).trim() !== "");
+          if (!hasValue) {
+            emptyStreak++;
+            if (emptyStreak >= 200) break;
+            continue;
+          }
+          emptyStreak = 0;
+          matrix.push(srcRow);
+        }
+
+        if (!matrix.length) {
+          self.postMessage({ ok: true, rows: [], truncated });
+          return;
+        }
+
+        const hints = (headerHints || []).map(h => h.toLowerCase());
+        let headerIdx = 0;
+        let bestScore = -1;
+        const scanLimit = Math.min(matrix.length, 25);
+        for (let i = 0; i < scanLimit; i++) {
+          const cells = matrix[i].map(v => String(v || "").trim().toLowerCase());
+          const score = cells.reduce((acc, c) => acc + (hints.some(h => c.includes(h)) ? 1 : 0), 0);
+          if (score > bestScore) {
+            bestScore = score;
+            headerIdx = i;
+          }
+        }
+
+        const rawHeaders = matrix[headerIdx].map((h, idx) => String(h || "").replace(/\s+/g, " ").trim() || ("__col_" + idx));
+        const headers = rawHeaders.map(function(h, idx) { return h + '__' + idx; });
+        const rows = [];
+        for (let i = headerIdx + 1; i < matrix.length; i++) {
+          const obj = { __cells: matrix[i] };
+          let nonEmpty = false;
+          for (let c = 0; c < headers.length; c++) {
+            const v = matrix[i][c] ?? "";
+            if (String(v).trim() !== "") nonEmpty = true;
+            obj[headers[c]] = v;
+          }
+          if (nonEmpty) rows.push(obj);
+        }
+
+        self.postMessage({ ok: true, rows, truncated, sheetName });
+      } catch (err) {
+        self.postMessage({ ok: false, error: err.message || String(err) });
+      }
+    };
+  `;
+
+  function parseExcelSafe(arrayBuffer, headerHints = [], opts = {}) {
+    return new Promise((resolve, reject) => {
+      const blob = new Blob([excelWorkerCode], { type: "application/javascript" });
+      const workerUrl = URL.createObjectURL(blob);
+      const worker = new Worker(workerUrl);
+
+      worker.onmessage = (e) => {
+        worker.terminate();
+        URL.revokeObjectURL(workerUrl);
+        if (e.data.ok) resolve(e.data);
+        else reject(new Error(e.data.error));
+      };
+      worker.onerror = (err) => {
+        worker.terminate();
+        URL.revokeObjectURL(workerUrl);
+        reject(err);
+      };
+
+      worker.postMessage({
+        buffer: arrayBuffer,
+        headerHints,
+        maxRows: opts.maxRows ?? 10000,
+        maxCols: opts.maxCols ?? 35,
+        maxEmptyStreak: opts.maxEmptyStreak ?? 40
+      }, [arrayBuffer]);
+    });
+  }
+
+    function normKey(s) {
+    return String(s ?? "").replace(/\u00a0/g, " ").replace(/\s+/g, " ").toLowerCase().trim();
+  }
+  function pickField(row, keys) {
+    const lowerMap = {};
+    for (const k of Object.keys(row)) {
+      if (k === "__cells") continue;
+      const base = normKey(k.replace(/__\d+$/, ""));
+      if (!(base in lowerMap) && String(row[k] ?? "").trim() !== "") {
+        lowerMap[base] = row[k];
+      }
+    }
+    for (const k of keys) {
+      const lk = normKey(k);
+      if (lk in lowerMap && String(lowerMap[lk] ?? "").trim() !== "") return lowerMap[lk];
+    }
+    return "";
+  }
+
+  function parseNumberSafe(val) {
+    if (typeof val === "number") return Number.isFinite(val) ? val : 0;
+    const clean = String(val ?? "").replace(/[^\d.,-]/g, "").replace(",", ".");
+    const n = parseFloat(clean);
+    return Number.isFinite(n) ? n : 0;
+  }
+
+  // Storage helpers (Firestore / localStorage fallback)
+  function saveLocal() {
+    localStorage.setItem(`${DB_PREFIX}_local_state`, JSON.stringify(state));
+  }
+  function loadLocal() {
+    const raw = localStorage.getItem(`${DB_PREFIX}_local_state`);
+    if (raw) {
+      try {
+        Object.assign(state, JSON.parse(raw));
+        return;
+      } catch {}
+    }
+    const t = todayStr();
+    state.standar = [
+      { id: "std_1", mesin: "Nautamix 1", produk: "Powder Mix 24 x 250 g", std_jam: 150 },
+      { id: "std_2", mesin: "FM 11 (Leepack)", produk: "Sachet Gold 500 gr", std_jam: 120 }
+    ];
+    state.batches = [
+      {
+        id: "b_demo_1", tanggal: t, shift: 1, foreman: "A.Sobari",
+        no_por: "POR-2612-001", no_batch: "BN-2612-01", produk: "Powder Mix 24 x 250 g",
+        mesin: "Nautamix 1", mulai: "06:30", selesai: "11:00", cycle: 240,
+        hasil: "OK", total: 560, waste: 8, waste_pm: 2, std_jam: 150, target: 550,
+        kg_per_ctn: 6, status: "Valid", validator: "SPV Demo", status_hold: "", alasan_hold: ""
+      }
+    ];
+    state.downtimes = [
+      { id: "d_demo_1", batch_id: "b_demo_1", tanggal: t, shift: 1, kategori: "Setup / ganti produk", durasi: 20, ket: "Persiapan awal batch" }
+    ];
+    state.jpt_baris = [
+      { id: "jpt_1", tanggal: t, mesin: "Nautamix 1", no_por: "POR-2612-001", produk: "Powder Mix 24 x 250 g", no_batch: "BN-2612-01", qty: 550 },
+      { id: "jpt_2", tanggal: t, mesin: "FM 11 (Leepack)", no_por: "POR-2612-002", produk: "Sachet Gold 500 gr", no_batch: "BN-2612-02", qty: 400 }
+    ];
+    saveLocal();
+  }
+
+  async function putDoc(colKey, docObj, { skipRender = false } = {}) {
+    const id = docObj.id || uid(colKey);
+    const data = { ...docObj, id };
+    if (useFirebase && db && fs) {
+      await fs.setDoc(fs.doc(db, COL[colKey], id), data);
+    } else {
+      const idx = state[colKey].findIndex(x => x.id === id);
+      if (idx >= 0) state[colKey][idx] = data;
+      else state[colKey].push(data);
+      if (!skipRender) {
+        saveLocal();
+        renderAll();
+      }
+    }
+    return id;
+  }
+
+  async function putDocsChunked(colKey, docs, batchSize = 500) {
+    if (!docs.length) return;
+    if (useFirebase && db && fs && fs.writeBatch) {
+      for (let i = 0; i < docs.length; i += batchSize) {
+        const slice = docs.slice(i, i + batchSize);
+        const batch = fs.writeBatch(db);
+        for (const d of slice) {
+          batch.set(fs.doc(db, COL[colKey], d.id), d);
+        }
+        await batch.commit();
+        toast(`Mengunggah ${colKey.toUpperCase()}: ${Math.min(i + batchSize, docs.length)} / ${docs.length}...`);
+      }
+    } else {
+      const map = new Map(state[colKey].map(x => [x.id, x]));
+      for (const d of docs) map.set(d.id, d);
+      state[colKey] = Array.from(map.values());
+      saveLocal();
+      renderAll();
+    }
+  }
+
+    async function delDoc(colKey, id) {
+    if (useFirebase && db && fs) {
+      await fs.deleteDoc(fs.doc(db, COL[colKey], id));
+    } else {
+      state[colKey] = state[colKey].filter(x => x.id !== id);
+      saveLocal();
+      renderAll();
+    }
+  }
+
+  async function clearCollectionChunked(colKey, batchSize = 500) {
+    const items = [...(state[colKey] || [])];
+    if (!items.length) return 0;
+    if (useFirebase && db && fs && fs.writeBatch) {
+      for (let i = 0; i < items.length; i += batchSize) {
+        const slice = items.slice(i, i + batchSize);
+        const batch = fs.writeBatch(db);
+        for (const d of slice) {
+          batch.delete(fs.doc(db, COL[colKey], d.id));
+        }
+        await batch.commit();
+        toast(`Menghapus ${colKey.toUpperCase()}: ${Math.min(i + batchSize, items.length)} / ${items.length}...`);
+      }
+    } else {
+      state[colKey] = [];
+      saveLocal();
+      renderAll();
+    }
+    return items.length;
+  }
+
+  async function initFirebase() {
+    const dot = document.getElementById("dbDot");
+    const status = document.getElementById("dbStatus");
+    const notice = document.getElementById("configNotice");
+    const noticeText = document.getElementById("configNoticeText");
+
+    if (isPlaceholder) {
+      dot.className = "dot err";
+      status.textContent = "Mode Lokal — Config Firebase kosong";
+      notice.classList.remove("hidden");
+      noticeText.textContent = "Isi konfigurasi Firebase yang benar untuk mengaktifkan sinkronisasi real-time. Data saat ini hanya tersimpan di browser.";
+      loadLocal();
+      renderAll();
+      return;
+    }
+
+    status.textContent = "Menghubungkan ke Firebase...";
+    try {
+      const appMod = await import("https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js");
+      fs = await import("https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js");
+      const app = appMod.initializeApp(firebaseConfig);
+      db = fs.getFirestore(app);
+
+      let renderTimer = null;
+      let firstSnapshotReceived = false;
+      let snapshotErrors = 0;
+      const scheduleRender = () => {
+        clearTimeout(renderTimer);
+        renderTimer = setTimeout(() => renderAll(), 120);
+      };
+
+      Object.keys(COL).forEach(key => {
+        fs.onSnapshot(fs.collection(db, COL[key]), snap => {
+          state[key] = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+          snapshotErrors = 0;
+          if (!firstSnapshotReceived) {
+            firstSnapshotReceived = true;
+            useFirebase = true;
+            dot.className = "dot live";
+            status.textContent = `Live: Firestore (${DB_PREFIX}_*)`;
+            notice.classList.add("hidden");
+          }
+          scheduleRender();
+        }, err => {
+          console.error(`Firestore ${COL[key]}:`, err);
+          snapshotErrors++;
+          dot.className = "dot err";
+          status.textContent = err.code === "permission-denied"
+            ? "Firestore: Akses ditolak"
+            : "Firestore: Koneksi bermasalah";
+          notice.classList.remove("hidden");
+          noticeText.textContent = err.code === "permission-denied"
+            ? "Firestore menolak akses. Periksa Firestore Database → Rules agar pengguna aplikasi memiliki izin baca/tulis yang sesuai."
+            : `Gagal membaca koleksi ${COL[key]}. Periksa koneksi internet dan konfigurasi Firebase. Detail: ${err.message || err.code || "Unknown error"}`;
+        });
+      });
+    } catch (err) {
+      console.error("Firebase initialization failed:", err);
+      useFirebase = false;
+      dot.className = "dot err";
+      status.textContent = "Firebase gagal dimuat";
+      notice.classList.remove("hidden");
+      noticeText.textContent = `SDK Firebase tidak berhasil dimuat. Buka aplikasi melalui URL hosting (misalnya GitHub Pages), bukan preview file ChatGPT, dan pastikan koneksi internet aktif. Detail: ${err.message || err}`;
+      loadLocal();
+      renderAll();
+    }
+  }
+
+  // UI Rendering
   let dtChartInstance = null;
+
   function renderAll() {
+    renderJpt();
+    renderJpr();
+    renderInputSelectors();
     renderRiwayatForeman();
+    renderDowntime();
     renderOee();
     renderSpv();
+  }
+
+  function hariTanggalToKey(r) {
+    const iso = parseExcelDateToIso(r.tanggal || "");
+    const raw = String(r.hari_tanggal || "");
+    const bulanMap = {
+      januari: "01", februari: "02", maret: "03", april: "04", mei: "05", juni: "06",
+      juli: "07", agustus: "08", september: "09", oktober: "10", november: "11", desember: "12"
+    };
+    const m = raw.match(/(\d{1,2})\s+([a-zA-Z]+)\s+(\d{4})/);
+    if (m) {
+      const mo = bulanMap[m[2].toLowerCase()];
+      if (mo) return `${m[3]}${mo}${m[1].padStart(2, "0")}`;
+    }
+    if (/^\d{4}-\d{2}-\d{2}$/.test(iso)) return iso.replace(/-/g, "");
+    return "99999999";
+  }
+
+  function buildBatchStatusMap() {
+    const map = {};
+    const rank = { "Belum dikerjakan": 0, "Belum selesai": 1, "Not OK": 2, "Ended": 3 };
+    state.batches.forEach(b => {
+      const k = batchKey(b.no_batch);
+      if (!k) return;
+      const st = b.lanjut_shift
+        ? "Belum selesai"
+        : (b.is_ended === true || (b.is_ended === undefined && b.selesai && b.hasil === "OK")
+            ? "Ended"
+            : (b.status_hold === "Hold" ? "Not OK" : "Belum selesai"));
+      if (!map[k] || (rank[st] ?? 0) >= (rank[map[k]] ?? 0)) {
+        map[k] = st;
+      }
+    });
+    return map;
+  }
+
+  function renderJpt() {
+    const fTgl = document.getElementById("jptFilterTgl").value;
+    const fMesin = document.getElementById("jptFilterMesin").value;
+    const selMesin = document.getElementById("jptFilterMesin");
+    const mesinUnik = [...new Set(state.jpt_baris.map(x => x.mesin).filter(Boolean))].sort();
+    selMesin.innerHTML = `<option value="">Semua mesin</option>` + mesinUnik.map(m => `<option ${m===fMesin?"selected":""}>${m}</option>`).join("");
+
+    const rows = state.jpt_baris.filter(r => (!fTgl || r.tanggal === fTgl) && (!fMesin || r.mesin === fMesin));
+    const statusMap = buildBatchStatusMap();
+
+    const counts = { "Belum dikerjakan": 0, "Belum selesai": 0, "Ended": 0 };
+    rows.forEach(r => {
+      const st = statusMap[batchKey(r.no_batch)] || "Belum dikerjakan";
+      counts[st] = (counts[st] || 0) + 1;
+    });
+    document.getElementById("jptKpi").innerHTML = Object.entries(counts)
+      .map(([k, v]) => `<div class="kpi"><div class="lbl">${k}</div><div class="val">${v}</div></div>`).join("");
+
+    const tbody = document.querySelector("#jptTable tbody");
+    let html = "", lastGrp = "";
+    const mesinOrder = {
+      "Nautamix 1": 1, "Nautamix 2": 2, "Nautamix 3": 3, "Nautamix 4": 4,
+      "SM 4": 5, "Metdec 1": 6, "Metdec 2": 7, "Metdec 3": 8,
+      "FM 11 (Leepack)": 9, "FM 12": 10, "FM 13": 11, "FM 14": 12,
+      "Cartoning": 13, "Manual": 14
+    };
+    rows.sort((a, b) => {
+      const ka = hariTanggalToKey(a);
+      const kb = hariTanggalToKey(b);
+      if (ka !== kb) return ka.localeCompare(kb);
+      const ma = mesinOrder[a.mesin] ?? 99;
+      const mb = mesinOrder[b.mesin] ?? 99;
+      if (ma !== mb) return ma - mb;
+      return `${a.waktu || ""}|${a.no_batch || ""}`.localeCompare(`${b.waktu || ""}|${b.no_batch || ""}`);
+    }).forEach(r => {
+      const grp = `${r.hari_tanggal || r.tanggal}|${r.mesin}`;
+      if (grp !== lastGrp) {
+        lastGrp = grp;
+        const lineLabel = MESIN_KE_LINE[r.mesin] || r.mesin || "Line JPT";
+        html += `<tr class="grp-row"><td colspan="6">${lineLabel} — ${r.hari_tanggal || fmtDateId(r.tanggal)}</td></tr>`;
+      }
+      const stApp = statusMap[batchKey(r.no_batch)] || "Belum dikerjakan";
+      const stLabel = r.status_por ? `${stApp} (${r.status_por})` : stApp;
+      const pill = stApp === "Ended" ? "pill-ok" : stApp === "Belum selesai" ? "pill-warn" : "pill-info";
+      const porVal = r.no_por || cariPor(r.no_batch) || "-";
+      const waktuVal = formatWaktuExcel(r.waktu);
+      const matchBatch = state.batches.find(b => normalizeBatchKey(b.no_batch) === normalizeBatchKey(r.no_batch) && b.produk);
+      const prodVal = (r.produk && r.produk !== "(Tanpa nama produk)") ? r.produk : (matchBatch ? matchBatch.produk : "-");
+      html += `<tr><td>${porVal}</td><td>${prodVal}</td><td>${r.no_batch}</td><td class="right">${Number(r.qty||0).toLocaleString("id-ID")}</td><td>${waktuVal}</td><td><span class="pill ${pill}">${stLabel}</span></td></tr>`;
+    });
+    if (rows.length > 500) {
+      html += `<tr><td colspan="6" style="text-align:center;color:var(--warn);">Menampilkan ${rows.length} baris JPT (mode cepat).</td></tr>`;
+    }
+    tbody.innerHTML = html || `<tr><td colspan="6" style="text-align:center;color:var(--muted);">Belum ada data JPT.</td></tr>`;
+    const elUpd = document.getElementById("jptLastUpdate");
+    const elRem = document.getElementById("jptReminder");
+    if (state.jpt_baris.length) {
+      const latest = [...state.jpt_baris].sort((a, b) =>
+        `${a.tanggal_upload || ""}|${String(a.revisi||0).padStart(4,"0")}|${a.jam_upload || ""}`
+          .localeCompare(`${b.tanggal_upload || ""}|${String(b.revisi||0).padStart(4,"0")}|${b.jam_upload || ""}`)
+      ).pop();
+      const rev = Number(latest?.revisi || 1);
+      const jam = latest?.jam_upload || "-";
+      const tgl = latest?.tanggal_upload || latest?.tanggal || "";
+      const uploader = latest?.upload_by || "-";
+      if (elUpd) elUpd.textContent = `Rev #${rev} · ${jam} · Upload oleh: ${uploader} · Total: ${state.jpt_baris.length} baris · Ref: ${fmtDateId(tgl)}`;
+      const seenKey = `${DB_PREFIX}_seen_jpt_rev`;
+      const curSig = `${tgl}|${rev}|${jam}|${state.jpt_baris.length}`;
+      const prevSig = localStorage.getItem(seenKey);
+      if (elRem) {
+        if (prevSig && prevSig !== curSig) {
+          elRem.className = "notice";
+          elRem.innerHTML = `<strong>Reminder Jadwal JPT Direvisi (Rev #${rev} · ${jam}):</strong> Cek kembali batch yang sedang diinput foreman. Data batch lama tetap aman, pastikan BN tidak berubah. <button class="btn btn-secondary btn-sm" style="margin-left:8px;" onclick="localStorage.setItem('${seenKey}','${curSig}');this.parentElement.classList.add('hidden');">Mengerti</button>`;
+          elRem.classList.remove("hidden");
+        } else {
+          if (!prevSig) localStorage.setItem(seenKey, curSig);
+          elRem.classList.add("hidden");
+        }
+      }
+    } else {
+      if (elUpd) elUpd.textContent = "";
+      if (elRem) elRem.classList.add("hidden");
+    }
+  }
+
+  function renderJpr() {
+    const fTgl = document.getElementById("jprFilterTgl").value;
+    const fMesin = document.getElementById("jprFilterMesin").value;
+
+    const allowed = ["Manual Kemas", "Masema", "Leepack"];
+    const rows = state.jpr_baris.filter(r =>
+      allowed.includes(r.mesin) &&
+      (!fTgl || r.rencana_kemas === fTgl || r.tanggal === fTgl || r.tanggal_upload === fTgl) &&
+      (!fMesin || r.mesin === fMesin)
+    );
+
+    const statusMap = buildBatchStatusMap();
+
+    const counts = { "Belum dikerjakan": 0, "Belum selesai": 0, "Ended": 0 };
+    rows.forEach(r => {
+      const st = statusMap[batchKey(r.no_batch)] || "Belum dikerjakan";
+      counts[st] = (counts[st] || 0) + 1;
+    });
+    document.getElementById("jprKpi").innerHTML = Object.entries(counts)
+      .map(([k, v]) => `<div class="kpi"><div class="lbl">${k}</div><div class="val">${v}</div></div>`).join("");
+
+    const tbody = document.querySelector("#jprTable tbody");
+    let html = "", lastGrp = "";
+    rows
+      .sort((a, b) => `${a.mesin}|${a.rencana_kemas || ""}|${a.no_batch}`.localeCompare(`${b.mesin}|${b.rencana_kemas || ""}|${b.no_batch}`))
+      .forEach(r => {
+        const grp = `${r.mesin}`;
+        if (grp !== lastGrp) {
+          lastGrp = grp;
+          const tglLabel = r.tanggal_upload ? ` — Upload ${fmtDateId(r.tanggal_upload)}` : "";
+          html += `<tr class="grp-row"><td colspan="7">${r.mesin.toUpperCase()}${tglLabel}</td></tr>`;
+        }
+        const st = statusMap[batchKey(r.no_batch)] || "Belum dikerjakan";
+        const pill = st === "Ended" ? "pill-ok" : st === "Belum selesai" ? "pill-warn" : "pill-info";
+        html += `<tr><td>${r.no_por || cariPor(r.no_batch) || "-"}</td><td>${r.nama_produk}</td><td>${r.no_batch}</td><td class="right">${Number(r.qty_actual || 0).toLocaleString("id-ID")}</td><td class="right">${Number(r.qty_karton || 0).toLocaleString("id-ID")}</td><td>${formatRencanaKemas(r.rencana_kemas)}</td><td><span class="pill ${pill}">${st}</span></td></tr>`;
+      });
+
+    tbody.innerHTML = html || `<tr><td colspan="7" style="text-align:center;color:var(--muted);">Belum ada data JPR (Manual Kemas / Masema / Leepack).</td></tr>`;
+    const elUpd = document.getElementById("jprLastUpdate");
+    const elRem = document.getElementById("jprReminder");
+    if (state.jpr_baris.length) {
+      const latest = [...state.jpr_baris].sort((a, b) =>
+        `${a.tanggal_upload || ""}|${String(a.revisi||0).padStart(4,"0")}|${a.jam_upload || ""}`
+          .localeCompare(`${b.tanggal_upload || ""}|${String(b.revisi||0).padStart(4,"0")}|${b.jam_upload || ""}`)
+      ).pop();
+      const rev = Number(latest?.revisi || 1);
+      const jam = latest?.jam_upload || "-";
+      const tgl = latest?.tanggal_upload || latest?.tanggal || "";
+      const uploader = latest?.upload_by || "-";
+      if (elUpd) elUpd.textContent = `Rev #${rev} · ${jam} · Upload oleh: ${uploader} · Total: ${state.jpr_baris.length} baris · Upload: ${fmtDateId(tgl)}`;
+      const seenKey = `${DB_PREFIX}_seen_jpr_rev`;
+      const curSig = `${tgl}|${rev}|${jam}|${state.jpr_baris.length}`;
+      const prevSig = localStorage.getItem(seenKey);
+      if (elRem) {
+        if (prevSig && prevSig !== curSig) {
+          elRem.className = "notice";
+          elRem.innerHTML = `<strong>Reminder Jadwal JPR Direvisi (Rev #${rev} · ${jam}):</strong> Cek kembali batch repack yang sedang berjalan. <button class="btn btn-secondary btn-sm" style="margin-left:8px;" onclick="localStorage.setItem('${seenKey}','${curSig}');this.parentElement.classList.add('hidden');">Mengerti</button>`;
+          elRem.classList.remove("hidden");
+        } else {
+          if (!prevSig) localStorage.setItem(seenKey, curSig);
+          elRem.classList.add("hidden");
+        }
+      }
+    } else {
+      if (elUpd) elUpd.textContent = "";
+      if (elRem) elRem.classList.add("hidden");
+    }
+  }
+
+  function renderInputSelectors() {
+    const aktif = state.batches.filter(b => !b.selesai && b.status !== "Valid");
+    const hsEl = document.getElementById("hsBatch");
+    if (hsEl) {
+      hsEl.innerHTML = aktif.length
+        ? aktif.map(b => `<option value="${b.id}">${b.no_batch} · ${b.mesin} · ${Number(b.total||0)}/${Number(b.target||0)} kg</option>`).join("")
+        : `<option value="">-- Tidak ada batch aktif --</option>`;
+    }
+
+    const forDt = state.batches.filter(b => b.status !== "Valid");
+    const dtEl = document.getElementById("dtBatch");
+    if (dtEl) {
+      dtEl.innerHTML = forDt.length
+        ? forDt.map(b => `<option value="${b.id}">${b.no_batch} · ${b.no_por||"-"} · ${b.mesin}</option>`).join("")
+        : `<option value="">-- Tidak ada batch --</option>`;
+    }
   }
 
   function renderRiwayatForeman() {
@@ -732,6 +1722,7 @@
     if (selMesin && selMesin.options.length <= 1) {
       selMesin.innerHTML = `<option value="">Semua mesin</option>` + MESIN.map(m => `<option value="${m}">${m}</option>`).join("");
     }
+
     const fTgl = document.getElementById("rfFilterTgl")?.value || "";
     const fShift = document.getElementById("rfFilterShift")?.value || "";
     const fForeman = document.getElementById("rfFilterForeman")?.value || "";
@@ -740,15 +1731,24 @@
     const q = (document.getElementById("rfSearch")?.value || "").trim().toLowerCase();
 
     const getProgresStatus = (b) => {
-      if (b.tipe_aktivitas === "CUCI_MESIN") return "Cuci Mesin";
       if (b.status_hold === "Hold" || b.status_hold === "Retur RM" || b.hasil === "Hold") return "Hold";
       if (b.lanjut_shift) return "Belum selesai";
       const isEnded = b.is_ended === true || (b.is_ended === undefined && Boolean(b.selesai) && b.hasil === "OK");
       return isEnded ? "Ended" : "Belum selesai";
     };
+    const getValidasiBadge = (b) => {
+      if (b.status === "Valid") return `<span class="pill pill-ok">Valid</span>`;
+      const isEnded = b.is_ended === true || (b.is_ended === undefined && Boolean(b.selesai) && b.hasil === "OK");
+      return isEnded ? `<span class="pill pill-info">Menunggu</span>` : `<span style="color:var(--muted);">-</span>`;
+    };
 
     const rows = state.batches
-      .map(b => ({ b, m: hitungMetrik(b), st: getProgresStatus(b) }))
+      .map(b => {
+        const m = hitungMetrik(b);
+        const st = getProgresStatus(b);
+        const valBadge = getValidasiBadge(b);
+        return { b, m, st, valBadge };
+      })
       .filter(({ b, st }) => {
         if (fTgl && String(b.tanggal || "").slice(0, 10) !== fTgl) return false;
         if (fShift && String(b.shift || "") !== fShift) return false;
@@ -763,18 +1763,91 @@
       })
       .sort((x, y) => `${y.b.tanggal || ""}|${y.b.shift || ""}|${y.b.mulai || ""}`.localeCompare(`${x.b.tanggal || ""}|${x.b.shift || ""}|${x.b.mulai || ""}`));
 
+    const totalOut = rows.reduce((s, r) => s + Number(r.b.total || 0), 0);
+    const totalWaste = rows.reduce((s, r) => s + Number(r.b.waste || 0), 0);
+    const totalDt = rows.reduce((s, r) => s + Number(r.m.dt || 0), 0);
+
+    const kpiEl = document.getElementById("rfKpi");
+    if (kpiEl) {
+      kpiEl.innerHTML = [
+        ["Total Batch", rows.length.toLocaleString("id-ID")],
+        ["Total Output (kg)", totalOut.toLocaleString("id-ID")],
+        ["Total Waste (kg)", totalWaste.toLocaleString("id-ID")],
+        ["Total DT (mnt)", totalDt.toLocaleString("id-ID")]
+      ].map(([l, v]) => `<div class="kpi"><div class="lbl">${l}</div><div class="val">${v}</div></div>`).join("");
+    }
+
+    const sumEl = document.getElementById("rfSummaryText");
+    if (sumEl) sumEl.textContent = `Menampilkan ${rows.length} dari ${state.batches.length} batch`;
+
     const tbody = document.querySelector("#batchShiftTable tbody");
-    tbody.innerHTML = rows.map(({ b, m, st }) => {
-      const pill = st === "Ended" ? "pill-ok" : st === "Hold" ? "pill-err" : st === "Cuci Mesin" ? "pill-cuci" : "pill-warn";
-      const valBadge = b.tipe_aktivitas === "CUCI_MESIN" ? `<span class="pill pill-cuci">Non-OEE</span>` : (b.status === "Valid" ? `<span class="pill pill-ok">Valid</span>` : `-`);
-      return `<tr><td>${fmtDateId(b.tanggal)}</td><td>${b.shift || "-"}</td><td>${b.no_por||"-"}</td><td>${b.no_batch||"-"}</td><td>${b.produk||"-"}</td><td>${b.mesin}</td><td><span class="pill ${pill}">${st}</span></td><td>${valBadge}</td><td>${b.mulai||"-"}</td><td>${b.selesai||"-"}</td><td class="right">${b.tipe_aktivitas==="CUCI_MESIN"?"-":Number(b.target||0)}</td><td class="right">${b.tipe_aktivitas==="CUCI_MESIN"?"-":Number(b.total||0)}</td><td class="right">${b.tipe_aktivitas==="CUCI_MESIN"?"-":Number(b.waste||0)}</td><td class="right">${b.tipe_aktivitas==="CUCI_MESIN"?`${b.cycle||0} mnt`:m.dt}</td><td class="right">${m.OEE!==null?m.OEE.toFixed(1)+"%":"-"}</td><td>${b.foreman||"-"}</td></tr>`;
-    }).join("") || `<tr><td colspan="16" style="text-align:center;color:var(--muted);">Tidak ada data sesuai filter.</td></tr>`;
+    tbody.innerHTML = rows.map(({ b, m, st, valBadge }) => {
+      const pill = st === "Ended" ? "pill-ok" : st === "Hold" ? "pill-err" : "pill-warn";
+      return `<tr><td>${fmtDateId(b.tanggal)}</td><td>${b.shift || "-"}</td><td>${b.no_por||"-"}</td><td>${b.jenis_input==="cuci_mesin" ? "-" : (b.no_batch||"-")}</td><td>${b.produk||"-"}${b.jenis_input==="cuci_mesin" ? `<br><span class="cuci-note">${b.catatan_cuci||""}</span>` : ""}</td><td>${b.mesin}</td><td><span class="pill ${pill}">${st}</span></td><td>${valBadge}</td><td>${b.mulai||"-"}</td><td>${b.selesai||"-"}</td><td class="right">${Number(b.target||0)}</td><td class="right">${Number(b.total||0)}</td><td class="right">${Number(b.waste||0)}</td><td class="right">${m.dt}</td><td class="right">${m.OEE!==null?m.OEE.toFixed(1)+"%":"-"}</td><td>${b.foreman||"-"}</td></tr>`;
+    }).join("") || `<tr><td colspan="16" style="text-align:center;color:var(--muted);">Tidak ada batch sesuai filter.</td></tr>`;
+  }
+
+  function getFilteredDowntimes() {
+    const dari = document.getElementById("dtFilterDari")?.value || "";
+    const sampai = document.getElementById("dtFilterSampai")?.value || "";
+    const fMesin = document.getElementById("dtFilterMesin")?.value || "";
+    const fKat = document.getElementById("dtFilterKategori")?.value || "";
+
+    return state.downtimes
+      .map(d => {
+        const b = state.batches.find(x => x.id === d.batch_id) || {};
+        return { ...d, _batch: b, _mesin: d.mesin || b.mesin || "-", _no_por: d.no_por || b.no_por || "-", _no_batch: d.no_batch || b.no_batch || "-", _produk: d.produk || b.produk || "-" };
+      })
+      .filter(d => {
+        const tgl = String(d.tanggal || "").slice(0, 10);
+        if (dari && tgl < dari) return false;
+        if (sampai && tgl > sampai) return false;
+        if (fMesin && d._mesin !== fMesin) return false;
+        if (fKat && d.kategori !== fKat) return false;
+        return true;
+      })
+      .sort((a, b) => `${b.tanggal || ""}|${b.shift || ""}`.localeCompare(`${a.tanggal || ""}|${a.shift || ""}`));
+  }
+
+  function renderDowntime() {
+    const selMesin = document.getElementById("dtFilterMesin");
+    const selKat = document.getElementById("dtFilterKategori");
+    if (selMesin && selMesin.options.length <= 1) {
+      selMesin.innerHTML = `<option value="">Semua mesin</option>` + MESIN.map(m => `<option value="${m}">${m}</option>`).join("");
+    }
+    if (selKat && selKat.options.length <= 1) {
+      selKat.innerHTML = `<option value="">Semua kategori</option>` + KATEGORI.map(k => `<option value="${k}">${k}</option>`).join("");
+    }
+
+    const rows = getFilteredDowntimes();
+    const totalMenit = rows.reduce((s, d) => s + Number(d.durasi || 0), 0);
+    const totalJam = (totalMenit / 60).toFixed(2);
+    const katCount = {};
+    rows.forEach(d => { katCount[d.kategori] = (katCount[d.kategori] || 0) + Number(d.durasi || 0); });
+    const topKat = Object.entries(katCount).sort((a, b) => b[1] - a[1])[0];
+
+    const kpiEl = document.getElementById("dtKpi");
+    if (kpiEl) {
+      kpiEl.innerHTML = [
+        ["Total Kejadian", rows.length],
+        ["Total Durasi (mnt)", totalMenit.toLocaleString("id-ID")],
+        ["Total Durasi (jam)", totalJam],
+        ["Kategori Terbesar", topKat ? `${topKat[0]} (${topKat[1]} mnt)` : "-"]
+      ].map(([l, v]) => `<div class="kpi"><div class="lbl">${l}</div><div class="val" style="font-size:${String(v).length > 12 ? "1rem" : "1.35rem"}">${v}</div></div>`).join("");
+    }
+
+    const sumEl = document.getElementById("dtSummaryText");
+    if (sumEl) sumEl.textContent = `Menampilkan ${rows.length} data (${totalMenit} menit)`;
+
+    const tbody = document.querySelector("#dtTable tbody");
+    tbody.innerHTML = rows.map(d => {
+      return `<tr><td>${d._no_por}</td><td>${d._no_batch}</td><td>${d._produk}</td><td>${d._mesin}</td><td>${fmtDateId(d.tanggal)}</td><td>${d.shift || "-"}</td><td>${d.kategori}</td><td class="right">${d.durasi}</td><td>${d.ket || "-"}</td></tr>`;
+    }).join("") || `<tr><td colspan="9" style="text-align:center;color:var(--muted);">Tidak ada data downtime sesuai filter.</td></tr>`;
   }
 
   function renderOee() {
     const onlyValid = document.getElementById("oeeOnlyValid").checked;
-    // Kecualikan aktivitas CUCI_MESIN dari perhitungan KPI & Rekap OEE
-    const rows = state.batches.filter(b => b.tipe_aktivitas !== "CUCI_MESIN" && b.hasil === "OK" && b.selesai && (!onlyValid || b.status === "Valid"));
+    const rows = state.batches.filter(b => b.hasil === "OK" && b.selesai && (!onlyValid || b.status === "Valid"));
     let sumRun = 0, sumCyc = 0, sumGood = 0, sumTot = 0, sumStd = 0, sumTotP = 0;
     const dtMap = {};
     rows.forEach(b => {
@@ -782,15 +1855,18 @@
       sumRun += m.runMin; sumCyc += Number(b.cycle || 0);
       sumGood += m.good; sumTot += Number(b.total || 0);
       if (m.stdOut > 0) { sumStd += m.stdOut; sumTotP += Number(b.total || 0); }
-      state.downtimes.filter(d => d.batch_id === b.id).forEach(d => { dtMap[d.kategori] = (dtMap[d.kategori] || 0) + Number(d.durasi || 0); });
+      state.downtimes.filter(d => d.batch_id === b.id).forEach(d => {
+        dtMap[d.kategori] = (dtMap[d.kategori] || 0) + Number(d.durasi || 0);
+      });
     });
     const A = sumCyc > 0 ? (sumRun / sumCyc) * 100 : null;
     const P = sumStd > 0 ? (sumTotP / sumStd) * 100 : null;
     const Q = sumTot > 0 ? (sumGood / sumTot) * 100 : null;
     const OEE = (A !== null && P !== null && Q !== null) ? (A * P * Q) / 10000 : null;
 
-    document.getElementById("oeeKpi").innerHTML = [["OEE", OEE], ["Availability", A], ["Productivity", P], ["Quality", Q]]
-      .map(([l, v]) => `<div class="kpi"><div class="lbl">${l}</div><div class="val">${v!==null?v.toFixed(1)+"%":"-"}</div></div>`).join("");
+    document.getElementById("oeeKpi").innerHTML = [
+      ["OEE", OEE], ["Availability", A], ["Productivity", P], ["Quality", Q]
+    ].map(([l, v]) => `<div class="kpi"><div class="lbl">${l}</div><div class="val">${v!==null?v.toFixed(1)+"%":"-"}</div></div>`).join("");
 
     document.querySelector("#oeeTable tbody").innerHTML = rows.map(b => {
       const m = hitungMetrik(b);
@@ -799,54 +1875,85 @@
 
     const ctx = document.getElementById("dtChart");
     if (dtChartInstance) dtChartInstance.destroy();
+    const labels = Object.keys(dtMap);
+    const data = Object.values(dtMap);
     dtChartInstance = new Chart(ctx, {
       type: "bar",
-      data: { labels: Object.keys(dtMap), datasets: [{ label: "Durasi (menit)", data: Object.values(dtMap), backgroundColor: "#14b8a6" }] },
-      options: { indexAxis: "y", responsive: true, plugins: { legend: { display: false } } }
+      data: { labels, datasets: [{ label: "Durasi (menit)", data, backgroundColor: "#14b8a6" }] },
+      options: {
+        indexAxis: "y",
+        responsive: true,
+        plugins: { legend: { display: false } },
+        scales: { x: { ticks: { color: getComputedStyle(document.documentElement).getPropertyValue("--muted").trim() || "#94a3b8" }, grid: { color: getComputedStyle(document.documentElement).getPropertyValue("--border").trim() || "#1f2937" } }, y: { ticks: { color: getComputedStyle(document.documentElement).getPropertyValue("--text").trim() || "#f1f5f9" }, grid: { display: false } } }
+      }
     });
   }
 
   function renderSpv() {
-    document.querySelector("#spvTable tbody").innerHTML = state.batches
-      .filter(b => b.tipe_aktivitas !== "CUCI_MESIN")
-      .map(b => {
-        const m = hitungMetrik(b);
-        const st = b.status_hold || (b.selesai ? b.status : "Belum selesai");
-        return `<tr><td>${b.no_por||"-"}</td><td>${b.no_batch}</td><td>${b.produk}</td><td>${b.mesin}</td><td>${st}</td><td>${b.validator||"-"}</td><td class="right">${Number(b.total||0)}</td><td class="right">${m.OEE!==null?m.OEE.toFixed(1)+"%":"-"}</td>
-        <td class="row-actions">
-          ${b.selesai && b.status !== "Valid" ? `<button class="btn btn-sm" onclick="window.__validasi('${b.id}')">Validasi</button>` : ""}
-          ${b.status === "Valid" ? `<button class="btn btn-secondary btn-sm" onclick="window.__batalValid('${b.id}')">Batal</button>` : ""}
-          <button class="btn btn-danger btn-sm" onclick="window.__hapusBatch('${b.id}')">Hapus</button>
-        </td></tr>`;
-      }).join("") || `<tr><td colspan="9" style="text-align:center;color:var(--muted);">Belum ada batch.</td></tr>`;
+    document.querySelector("#stdTable tbody").innerHTML = state.standar.map(s =>
+      `<tr><td>${s.mesin}</td><td>${s.produk}</td><td class="right">${s.std_jam}</td></tr>`
+    ).join("") || `<tr><td colspan="3" style="text-align:center;color:var(--muted);">Belum ada standar.</td></tr>`;
+
+    document.querySelector("#spvTable tbody").innerHTML = state.batches.map(b => {
+      const m = hitungMetrik(b);
+      const st = b.status_hold || (b.selesai ? b.status : "Belum selesai");
+      return `<tr><td>${b.no_por||"-"}</td><td>${b.no_batch}</td><td>${b.produk}</td><td>${b.mesin}</td><td>${st}</td><td>${b.validator||"-"}</td><td class="right">${Number(b.total||0)}</td><td class="right">${m.OEE!==null?m.OEE.toFixed(1)+"%":"-"}</td>
+      <td class="row-actions">
+        ${b.selesai && b.status !== "Valid" ? `<button class="btn btn-sm" onclick="window.__validasi('${b.id}')">Validasi</button>` : ""}
+        ${b.status === "Valid" ? `<button class="btn btn-secondary btn-sm" onclick="window.__batalValid('${b.id}')">Batal</button>` : ""}
+        ${b.status_hold === "Hold" ? `<button class="btn btn-warn btn-sm" onclick="window.__putusHold('${b.id}')">Terapkan Hold</button>` : ""}
+        <button class="btn btn-danger btn-sm" onclick="window.__hapusBatch('${b.id}')">Hapus</button>
+      </td></tr>`;
+    }).join("") || `<tr><td colspan="8" style="text-align:center;color:var(--muted);">Belum ada batch.</td></tr>`;
   }
 
+  // Global action handlers for SPV table buttons
   window.__validasi = async (id) => {
     const nama = document.getElementById("spvNama").value.trim() || "SPV";
-    const b = state.batches.find(x => x.id === id); if (!b) return;
+    const b = state.batches.find(x => x.id === id);
+    if (!b) return;
     if (!(await confirmYesNo(`Validasi batch ${b.no_batch} sebagai ${nama}?`, "Konfirmasi Validasi"))) return;
-    await putDoc("batches", { ...b, status: "Valid", validator: nama }); toast(`Batch ${b.no_batch} divalidasi.`);
+    await putDoc("batches", { ...b, status: "Valid", validator: nama });
+    toast(`Batch ${b.no_batch} divalidasi oleh ${nama}.`);
   };
   window.__batalValid = async (id) => {
-    const b = state.batches.find(x => x.id === id); if (!b) return;
+    const b = state.batches.find(x => x.id === id);
+    if (!b) return;
     if (!(await confirmYesNo(`Batalkan validasi batch ${b.no_batch}?`, "Konfirmasi Batal Validasi"))) return;
-    await putDoc("batches", { ...b, status: "Menunggu", validator: "" }); toast(`Validasi dibatalkan.`);
+    await putDoc("batches", { ...b, status: "Menunggu", validator: "" });
+    toast(`Validasi batch ${b.no_batch} dibatalkan.`);
+  };
+  window.__putusHold = async (id) => {
+    const b = state.batches.find(x => x.id === id);
+    if (!b) return;
+    const aksi = document.getElementById("spvHoldAksi").value;
+    const tglKep = document.getElementById("spvHoldTgl").value || todayStr();
+    if (!(await confirmYesNo(`Terapkan keputusan Hold (${aksi}) pada batch ${b.no_batch}?`, "Konfirmasi Hold"))) return;
+    if (aksi === "Ended") {
+      await putDoc("batches", { ...b, status_hold: "", hasil: "OK", status: "Menunggu", selesai: b.selesai || "14:00", cycle: b.cycle || 240, tgl_selesai: tglKep });
+    } else {
+      await putDoc("batches", { ...b, status_hold: aksi, jadwal_ulang: tglKep, status: aksi });
+    }
+    toast(`Keputusan Hold (${aksi}) diterapkan pada ${b.no_batch}.`);
   };
   window.__hapusBatch = async (id) => {
     const b = state.batches.find(x => x.id === id);
-    if (!(await confirmYesNo(`Hapus data ${b ? b.no_batch : id}?`, "Konfirmasi Hapus"))) return;
-    await delDoc("batches", id); toast("Data dihapus.");
+    if (!(await confirmYesNo(`Hapus batch ${b ? b.no_batch : id}?`, "Konfirmasi Hapus"))) return;
+    await delDoc("batches", id);
+    toast("Batch dihapus.");
   };
 
-  // Init controls
+  // Setup static UI controls
   const today = todayStr();
-  ["sesiTanggal", "jptFilterTgl", "expTgl", "spvHoldTgl"].forEach(id => { const el = document.getElementById(id); if (el) el.value = today; });
-  ["inMesin", "stdMesin", "cuciMesin"].forEach(id => { const el = document.getElementById(id); if (el) el.innerHTML = MESIN.map(m => `<option value="${m}">${m}</option>`).join(""); });
+  ["sesiTanggal", "jptFilterTgl", "expTgl", "spvHoldTgl"].forEach(id => {
+    document.getElementById(id).value = today;
+  });
+  ["inMesin", "stdMesin"].forEach(id => {
+    document.getElementById(id).innerHTML = MESIN.map(m => `<option value="${m}">${m}</option>`).join("");
+  });
   document.getElementById("dtKategori").innerHTML = KATEGORI.map(k => `<option value="${k}">${k}</option>`).join("");
 
-  document.getElementById("btnModeBatch").addEventListener("click", () => setModeInputShift("batch"));
-  document.getElementById("btnModeCuci").addEventListener("click", () => setModeInputShift("cuci"));
-
+  // Tab navigation
   document.querySelectorAll(".tab-btn").forEach(btn => {
     btn.addEventListener("click", () => {
       document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
@@ -855,65 +1962,653 @@
       document.getElementById(`tab-${btn.dataset.tab}`).classList.remove("hidden");
     });
   });
+  // Saat aplikasi dibuka, selalu tampilkan tab Matrix sebagai halaman awal.
+  // Tidak bergantung pada ada/tidaknya data lokal di browser.
+  document.querySelector('.tab-btn[data-tab="matrix"]')?.click();
+
+  document.getElementById("inNoPor").addEventListener("change", () => isiBatchDariNoBor(true));
+  document.getElementById("inNoPor").addEventListener("keydown", e => {
+    if (e.key === "Enter") { e.preventDefault(); isiBatchDariNoBor(true); }
+  });
+  document.getElementById("inProduk").addEventListener("input", e => {
+    document.getElementById("inKgCtn").value = ekstrakKgDariProduk(e.target.value) || "";
+  });
+  document.getElementById("inNoBatch").addEventListener("blur", e => {
+    if (!document.getElementById("inNoPor").value.trim()) {
+      document.getElementById("inNoPor").value = cariPor(e.target.value);
+    }
+  });
+
+  // Form listeners
+  document.getElementById("btnHapusSemuaJpt").addEventListener("click", async () => {
+    const total = state.jpt_baris.length;
+    if (!total) return toast("Data JPT sudah kosong.");
+    if (!(await confirmYesNo(`Hapus semua ${total} data JPT?`, "Konfirmasi Hapus JPT"))) return;
+    const deleted = await clearCollectionChunked("jpt_baris", 400);
+    toast(`${deleted} data JPT berhasil dihapus.`);
+  });
+  document.getElementById("btnHapusSemuaJpr").addEventListener("click", async () => {
+    const total = state.jpr_baris.length;
+    if (!total) return toast("Data JPR sudah kosong.");
+    if (!(await confirmYesNo(`Hapus semua ${total} data JPR?`, "Konfirmasi Hapus JPR"))) return;
+    const deleted = await clearCollectionChunked("jpr_baris", 400);
+    toast(`${deleted} data JPR berhasil dihapus.`);
+  });
+
+  const hsPaksaEl = document.getElementById("hsPaksa");
+  const hsLanjutEl = document.getElementById("hsLanjutShift");
+  const syncToggleCards = () => {
+    [hsPaksaEl, hsLanjutEl].forEach(inp => {
+      if (!inp) return;
+      const card = inp.closest(".toggle-card");
+      if (card) card.classList.toggle("is-on", inp.checked);
+    });
+  };
+  if (hsPaksaEl && hsLanjutEl) {
+    hsPaksaEl.addEventListener("change", () => { if (hsPaksaEl.checked) hsLanjutEl.checked = false; syncToggleCards(); });
+    hsLanjutEl.addEventListener("change", () => { if (hsLanjutEl.checked) hsPaksaEl.checked = false; syncToggleCards(); });
+    syncToggleCards();
+  }
+  document.getElementById("jptFilterTgl").addEventListener("change", renderJpt);
+  document.getElementById("jptFilterMesin").addEventListener("change", renderJpt);
+  document.getElementById("jprFilterTgl").addEventListener("change", renderJpr);
+  document.getElementById("jprFilterMesin").addEventListener("change", renderJpr);
+  document.getElementById("oeeOnlyValid").addEventListener("change", renderOee);
+
+  document.getElementById("btnMulaiBatch")?.addEventListener("click", async () => {
+    const foreman = document.getElementById("sesiForeman").value;
+    const no_batch = document.getElementById("inNoBatch").value.trim();
+    const produk = document.getElementById("inProduk").value.trim();
+    const mesin = document.getElementById("inMesin").value;
+    const mulai = document.getElementById("inMulai").value;
+    const target = Number(document.getElementById("inTarget").value || 0);
+    if (!foreman || !no_batch || !produk || !mulai || !target) {
+      toast("Lengkapi foreman, no batch, produk, jam mulai, dan target.");
+      return;
+    }
+    const no_por = document.getElementById("inNoPor").value.trim() || cariPor(no_batch);
+    const kg_per_ctn = Number(document.getElementById("inKgCtn").value || ekstrakKgDariProduk(produk) || 0);
+    await putDoc("batches", {
+      id: uid("b"), tanggal: document.getElementById("sesiTanggal").value,
+      shift: Number(document.getElementById("sesiShift").value), foreman,
+      no_por, no_batch, produk, mesin, mulai, selesai: "", cycle: 0,
+      hasil: "", total: 0, waste: 0, waste_pm: 0, std_jam: cariStandar(mesin, produk),
+      target, kg_per_ctn, status: "Menunggu", validator: "", status_hold: "", alasan_hold: ""
+    });
+    toast(`Batch ${no_batch} dimulai.`);
+    document.getElementById("inNoBatch").value = "";
+    document.getElementById("inNoPor").value = "";
+  });
+
+  function setJenisInputForeman() {
+    const cuci = document.getElementById("modeCuciMesin")?.checked;
+    document.getElementById("cardMulaiBatch")?.classList.toggle("hidden", cuci);
+    document.getElementById("cardCuciMesin")?.classList.toggle("hidden", !cuci);
+    document.getElementById("cardHasilShift")?.classList.toggle("hidden", cuci);
+    document.getElementById("cardDowntimeInput")?.classList.toggle("hidden", cuci);
+    document.getElementById("btnSimpanHasil").textContent = "Save";
+  }
+  document.getElementById("modeNoBor")?.addEventListener("change", setJenisInputForeman);
+  document.getElementById("modeCuciMesin")?.addEventListener("change", setJenisInputForeman);
+  const cuciMesinSelect = document.getElementById("cuciMesin");
+  if (cuciMesinSelect) cuciMesinSelect.innerHTML = `<option value="">Pilih mesin</option>` + MESIN.map(m => `<option value="${m}">${m}</option>`).join("");
+  setJenisInputForeman();
+
+  // Bersihkan tanda error saat user mengisi ulang kolom
+  ["sesiTanggal", "sesiShift", "sesiForeman", "hsTotal", "hsWaste", "hsStatus", "hsSelesai"].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) {
+      ["input", "change"].forEach(evt => el.addEventListener(evt, () => el.classList.remove("field-invalid")));
+    }
+  });
 
   document.getElementById("btnSimpanHasil").addEventListener("click", async () => {
-    const mode = document.getElementById("inputModeShift").value;
-    const tglShift = document.getElementById("sesiTanggal")?.value || "";
-    const shiftVal = Number(document.getElementById("sesiShift")?.value || 1);
-    const foremanVal = (document.getElementById("sesiForeman")?.value || "").trim();
-
-    if (!tglShift || !foremanVal) {
-      toast("Tanggal Shift dan Foreman wajib dipilih.", true);
-      return;
-    }
-
-    if (mode === "cuci") {
+    if (document.getElementById("modeCuciMesin")?.checked) {
+      const tanggal = document.getElementById("sesiTanggal").value;
+      const shift = Number(document.getElementById("sesiShift").value);
+      const foreman = document.getElementById("sesiForeman").value;
       const mesin = document.getElementById("cuciMesin").value;
-      const start = document.getElementById("cuciStart").value;
-      const end = document.getElementById("cuciEnd").value;
-      const jenis = document.getElementById("cuciJenis").value;
-      const status = document.getElementById("cuciStatus").value;
-      const cat = document.getElementById("cuciCatatan").value.trim();
-
-      if (!mesin || !start || !end) {
-        toast("Untuk Cuci Mesin, wajib isi Mesin, Jam Start, dan Jam End.", true);
-        return;
+      const mulai = document.getElementById("cuciMulai").value;
+      const selesai = document.getElementById("cuciSelesai").value;
+      const ket = document.getElementById("cuciKet").value.trim();
+      if (!tanggal || !shift || !foreman || !mesin || !mulai || !selesai || !ket) {
+        return toast("Lengkapi tanggal, shift, foreman, mesin, jam start, jam end, dan keterangan cuci mesin.", true);
       }
-      if (!(await confirmYesNo(`Simpan aktivitas Cuci Mesin di ${mesin} (${start} - ${end})?`, "Konfirmasi Cuci Mesin"))) return;
-
-      const durasiMnt = hitungDurasiMenit(start, end);
       await putDoc("batches", {
-        id: uid("cuci"),
-        tipe_aktivitas: "CUCI_MESIN",
-        tanggal: tglShift,
-        shift: shiftVal,
-        foreman: foremanVal,
-        no_por: "",
-        no_batch: "",
-        produk: `Cuci Mesin (${jenis})`,
-        mesin,
-        mulai: start,
-        selesai: end,
-        cycle: durasiMnt,
-        hasil: status,
-        total: 0,
-        waste: 0,
-        waste_pm: 0,
-        target: 0,
-        status: status,
-        alasan_hold: cat,
-        is_ended: status === "Selesai"
+        id: uid("cuci"), jenis_input: "cuci_mesin", tanggal, shift, foreman,
+        no_por: "-", no_batch: "-", produk: "Cuci Mesin", mesin,
+        mulai, selesai, tgl_selesai: tanggal, shift_selesai: shift,
+        cycle: 0, total: 0, waste: 0, waste_pm: 0, target: 0,
+        hasil: "Cuci Mesin", status: "Cuci Mesin", status_hold: "",
+        alasan_hold: ket, catatan_cuci: ket, is_ended: true
       });
-      document.getElementById("cuciStart").value = "";
-      document.getElementById("cuciEnd").value = "";
-      document.getElementById("cuciCatatan").value = "";
-      toast(`Cuci Mesin (${mesin}, ${durasiMnt} menit) berhasil disimpan.`);
+      document.getElementById("cuciMulai").value = "";
+      document.getElementById("cuciSelesai").value = "";
+      document.getElementById("cuciKet").value = "";
+      toast("Input cuci mesin berhasil disimpan dan masuk Riwayat Input Foreman.");
+      return;
+    }
+    // Bersihkan tanda merah sebelumnya
+    document.querySelectorAll(".field-invalid").forEach(el => el.classList.remove("field-invalid"));
+
+    const missing = [];
+    const markInvalid = (id, label) => {
+      const el = document.getElementById(id);
+      if (el) el.classList.add("field-invalid");
+      missing.push(label);
+    };
+
+    const tglShift = document.getElementById("sesiTanggal")?.value || "";
+    const shiftVal = document.getElementById("sesiShift")?.value || "";
+    const foremanVal = (document.getElementById("sesiForeman")?.value || "").trim();
+    const hsTotalRaw = document.getElementById("hsTotal")?.value;
+    const hsWasteRaw = document.getElementById("hsWaste")?.value;
+    const hsStatusVal = document.getElementById("hsStatus")?.value || "";
+    const paksaChecked = Boolean(document.getElementById("hsPaksa")?.checked);
+    const lanjutChecked = Boolean(document.getElementById("hsLanjutShift")?.checked);
+    const jamSelesaiVal = document.getElementById("hsSelesai")?.value || "";
+
+    if (!tglShift) markInvalid("sesiTanggal", "Tanggal Shift");
+    if (!shiftVal) markInvalid("sesiShift", "Shift");
+    if (!foremanVal) markInvalid("sesiForeman", "Foreman");
+    if (hsTotalRaw === "" || hsTotalRaw === null || Number.isNaN(Number(hsTotalRaw))) markInvalid("hsTotal", "Hasil Shift Ini (kg)");
+    if (hsWasteRaw === "" || hsWasteRaw === null || Number.isNaN(Number(hsWasteRaw))) markInvalid("hsWaste", "Waste RM/Bulk (kg)");
+    if (!hsStatusVal) markInvalid("hsStatus", "Status Produk");
+    if (paksaChecked && !lanjutChecked && hsStatusVal !== "Hold" && !jamSelesaiVal) {
+      markInvalid("hsSelesai", "Jam Selesai (karena Ended dicentang)");
+    }
+
+    if (missing.length > 0) {
+      const firstInvalid = document.querySelector(".field-invalid");
+      if (firstInvalid) firstInvalid.focus();
+      toast(`Data wajib belum diisi: ${missing.join(", ")}.`, true);
       return;
     }
 
-    // Mode Batch Produksi
-    toast("Simpan Batch Produksi dijalankan (gunakan data form batch aktif).");
+    const dtBid = document.getElementById("dtBatch")?.value || "";
+    const hsBid = document.getElementById("hsBatch")?.value || "";
+    const aktifList = state.batches.filter(x => !x.selesai && x.status !== "Valid");
+    let b = state.batches.find(x => x.id === (dtBid || hsBid));
+    if (!b && aktifList.length) b = aktifList[aktifList.length - 1];
+    if (!b) return toast("Tidak ada batch aktif untuk disimpan.");
+    const bid = b.id;
+    const addTot = Number(document.getElementById("hsTotal").value || 0);
+    const addWaste = Number(document.getElementById("hsWaste").value || 0);
+    const addWastePm = Number(document.getElementById("hsWastePm").value || 0);
+    const istirahat = Number(document.getElementById("hsIstirahat").value || 0);
+    const stProd = document.getElementById("hsStatus").value;
+    const paksa = document.getElementById("hsPaksa").checked;
+    const lanjutShift = Boolean(document.getElementById("hsLanjutShift")?.checked);
+    const jamSelesai = document.getElementById("hsSelesai").value;
+    const cat = document.getElementById("hsCatatan").value.trim();
+
+    if (addWaste > addTot) return toast("Waste tidak boleh melebihi hasil shift.");
+    const newTot = Number(b.total || 0) + addTot;
+    const newWaste = Number(b.waste || 0) + addWaste;
+    const newWastePm = Number(b.waste_pm || 0) + addWastePm;
+
+    await putDoc("hasil_shift", {
+      id: uid("hs"), batch_id: bid, tanggal: document.getElementById("sesiTanggal").value,
+      shift: Number(document.getElementById("sesiShift").value), foreman: document.getElementById("sesiForeman").value,
+      total: addTot, waste: addWaste, waste_pm: addWastePm, istirahat, lanjut_shift: lanjutShift
+    });
+
+    const isHold = stProd === "Hold";
+    // Acuan Ended eksplisit dari checkbox "Selesai walau kurang dari target" (#hsPaksa)
+    const isEnded = !isHold && !lanjutShift && paksa;
+    const upd = { ...b, total: newTot, waste: newWaste, waste_pm: newWastePm, lanjut_shift: lanjutShift, is_ended: isEnded };
+
+    if (isHold) {
+      upd.hasil = "Hold"; upd.status_hold = "Hold"; upd.alasan_hold = cat; upd.status = "Menunggu Hold";
+      upd.is_ended = false;
+    } else if (lanjutShift) {
+      upd.selesai = "";
+      upd.hasil = "";
+      upd.status_hold = "";
+      upd.status = "Belum selesai";
+      upd.alasan_hold = cat || "Lanjut ke shift berikutnya";
+      upd.is_ended = false;
+    } else if (isEnded) {
+      if (!jamSelesai) return toast("Isi jam selesai untuk batch yang Ended.");
+      const [h1, m1] = (b.mulai || "06:00").split(":").map(Number);
+      const [h2, m2] = jamSelesai.split(":").map(Number);
+      let diff = (h2 * 60 + m2) - (h1 * 60 + m1);
+      if (diff <= 0) diff += 1440;
+      upd.selesai = jamSelesai;
+      upd.cycle = Math.max(diff - istirahat, 1);
+      upd.hasil = "OK";
+      upd.status_hold = "";
+      upd.status = "Menunggu";
+      upd.tgl_selesai = document.getElementById("sesiTanggal").value;
+      upd.shift_selesai = Number(document.getElementById("sesiShift").value);
+    } else {
+      // Belum dicentang Ended -> tetap Belum selesai di JPT/JPR meskipun jam selesai diisi
+      upd.selesai = jamSelesai || "";
+      upd.hasil = "";
+      upd.status_hold = "";
+      upd.status = "Belum selesai";
+      upd.is_ended = false;
+    }
+    await putDoc("batches", upd);
+
+    // Simpan downtime otomatis jika durasi diisi (> 0)
+    const dtDurasiRaw = document.getElementById("dtDurasi")?.value;
+    const dtDurasiVal = Number(dtDurasiRaw || 0);
+    let dtSaved = false;
+    if (dtDurasiRaw !== "" && dtDurasiVal > 0) {
+      await putDoc("downtimes", {
+        id: uid("dt"), batch_id: bid,
+        no_por: b.no_por || "-",
+        no_batch: b.no_batch || "-",
+        produk: b.produk || "-",
+        mesin: b.mesin || "-",
+        tanggal: document.getElementById("sesiTanggal").value,
+        shift: Number(document.getElementById("sesiShift").value),
+        kategori: document.getElementById("dtKategori").value,
+        durasi: dtDurasiVal,
+        ket: (document.getElementById("dtKet")?.value || "").trim()
+      });
+      if (document.getElementById("dtDurasi")) document.getElementById("dtDurasi").value = "";
+      if (document.getElementById("dtKet")) document.getElementById("dtKet").value = "";
+      dtSaved = true;
+    }
+
+    toast(dtSaved
+      ? `Hasil shift & downtime (${dtDurasiVal} mnt) tersimpan untuk ${b.no_batch}.`
+      : `Hasil shift tersimpan untuk ${b.no_batch}.`);
   });
+
+  document.getElementById("btnSimpanDt")?.addEventListener("click", async () => {
+    const bid = document.getElementById("dtBatch").value;
+    if (!bid) return toast("Pilih batch terlebih dahulu.");
+    await putDoc("downtimes", {
+      id: uid("dt"), batch_id: bid,
+      tanggal: document.getElementById("sesiTanggal").value,
+      shift: Number(document.getElementById("sesiShift").value),
+      kategori: document.getElementById("dtKategori").value,
+      durasi: Number(document.getElementById("dtDurasi").value || 0),
+      ket: document.getElementById("dtKet").value.trim()
+    });
+    document.getElementById("dtKet").value = "";
+    toast("Downtime tersimpan.");
+  });
+
+  document.getElementById("btnSimpanStd").addEventListener("click", async () => {
+    const mesin = document.getElementById("stdMesin").value;
+    const produk = document.getElementById("stdProduk").value.trim();
+    const std_jam = Number(document.getElementById("stdJam").value || 0);
+    if (!produk || std_jam <= 0) return toast("Isi nama produk dan standar > 0.");
+    const id = `std_${mesin}_${produk}`.replace(/[^a-zA-Z0-9_]/g, "_").toLowerCase();
+    await putDoc("standar", { id, mesin, produk, std_jam });
+    toast("Standar tersimpan.");
+    document.getElementById("stdProduk").value = "";
+  });
+
+  // Upload Excel JPT / JPR (Web Worker + Firestore writeBatch)
+  document.getElementById("jptFile").addEventListener("change", async e => {
+    const file = e.target.files[0];
+    if (!file) return;
+    if (!(await confirmYesNo(`Upload file JPT "${file.name}"? Data JPT aktif akan diganti dengan isi file ini.`, "Konfirmasi Upload JPT"))) { e.target.value=""; return; }
+    e.target.disabled = true;
+    toast("Membaca JPT di background (anti-freeze)...");
+    try {
+      const buf = await file.arrayBuffer();
+      const { rows, truncated, sheetName } = await parseExcelSafe(
+        buf,
+        ["hari/tanggal", "no por", "no bor", "product", "no batch", "jumlah", "waktu", "keterangan"],
+        { maxRows: 15000, maxCols: 7, maxEmptyStreak: 80 }
+      );
+      console.log("JPT sheet:", sheetName, "raw rows:", rows.length, "headers:", Object.keys(rows[0] || {}), "sample:", rows[0]);
+
+      const fallbackTgl = document.getElementById("jptFilterTgl").value || todayStr();
+      const lineMap = {
+        "N1": "Nautamix 1", "N2": "Nautamix 2", "N3": "Nautamix 3", "N4": "Nautamix 4",
+        "SM4": "SM 4", "METDEC 1": "Metdec 1", "METDEC 2": "Metdec 2", "METDEC 3": "Metdec 3",
+        "FM11": "FM 11 (Leepack)", "FM12": "FM 12", "FM13": "FM 13", "FM14": "FM 14",
+        "KARTONING": "Cartoning", "CARTONING": "Cartoning", "MANUAL": "Manual"
+      };
+
+      function normalizeLineName(raw) {
+        const s = String(raw || "").toUpperCase().replace(/\s+/g, " ").trim();
+        if (!s) return "";
+        if (lineMap[s]) return lineMap[s];
+        if (/^N\s*1$|^NAUTAMIX\s*1$/i.test(s)) return "Nautamix 1";
+        if (/^N\s*2$|^NAUTAMIX\s*2$/i.test(s)) return "Nautamix 2";
+        if (/^N\s*3$|^NAUTAMIX\s*3$/i.test(s)) return "Nautamix 3";
+        if (/^N\s*4$|^NAUTAMIX\s*4$/i.test(s)) return "Nautamix 4";
+        if (/^SM\s*4$/i.test(s)) return "SM 4";
+        if (/^METDEC\s*1$/i.test(s)) return "Metdec 1";
+        if (/^METDEC\s*2$/i.test(s)) return "Metdec 2";
+        if (/^METDEC\s*3$/i.test(s)) return "Metdec 3";
+        if (/FM\s*11|LEEPACK/i.test(s)) return "FM 11 (Leepack)";
+        if (/^FM\s*12$/i.test(s)) return "FM 12";
+        if (/^FM\s*13$/i.test(s)) return "FM 13";
+        if (/^FM\s*14$/i.test(s)) return "FM 14";
+        if (/KARTONING|CARTONING/i.test(s)) return "Cartoning";
+        if (/MANUAL/i.test(s)) return "Manual";
+        return "";
+      }
+
+      const prevJptRevs = state.jpt_baris
+        .filter(x => x.tanggal_upload === todayStr())
+        .map(x => Number(x.revisi || 0));
+      const nextJptRev = (prevJptRevs.length ? Math.max(...prevJptRevs) : 0) + 1;
+
+      let curHariTgl = "";
+      let curMesin = "";
+      let curProdukGroup = "";
+      let skipSection = false;
+      const docs = [];
+
+      for (const r of rows) {
+        const vals = Array.isArray(r.__cells) ? r.__cells : [];
+        const c0 = String(vals[0] ?? "").replace(/\u00a0/g, " ").trim();
+        const c1 = String(vals[1] ?? "").replace(/\u00a0/g, " ").trim();
+        const c2 = String(vals[2] ?? "").replace(/\u00a0/g, " ").trim();
+        const c3 = String(vals[3] ?? "").replace(/\u00a0/g, " ").trim();
+        const c4 = vals[4] ?? "";
+        const c5 = vals[5] ?? "";
+        const c6 = String(vals[6] ?? "").replace(/\u00a0/g, " ").trim();
+
+        const pHari = String(pickField(r, ["Hari/Tanggal", "Hari / Tanggal", "Tanggal"])).trim();
+        const pPor = String(pickField(r, ["No BOR", "BOR", "No Por", "No POR", "POR"])).trim();
+        const pProd = String(pickField(r, ["Product Description", "Product", "Produk", "Nama Produk"])).trim();
+        const pBn = normalizeBatchKey(pickField(r, ["No Batch", "BN", "Batch"]));
+        const pQty = pickField(r, ["Jumlah (Kg)", "Jumlah Kg", "Qty"]);
+        const pWaktu = pickField(r, ["Waktu", "Jam"]);
+
+        const shifted = !pHari && (/^\d{6,}/.test(c2) || (c1 && /[a-zA-Z]{3,}/.test(c1) && /^\d/.test(c2)));
+        const hariRaw = pHari || (shifted ? "" : c0);
+        const porRaw = pPor || (shifted ? c0 : c1);
+        const colC = pProd || (shifted ? c1 : c2);
+        const bnRaw = pBn || normalizeBatchKey(shifted ? c2 : c3);
+        const qtyRaw = parseNumberSafe(pQty !== "" ? pQty : (shifted ? c3 : c4));
+        const waktuRaw = formatWaktuExcel(pWaktu !== "" ? pWaktu : (shifted ? c4 : c5));
+
+        if (hariRaw && !/^(senin|selasa|rabu|kamis|jumat|sabtu|minggu),/i.test(hariRaw) === false) {
+          curHariTgl = hariRaw;
+        } else if (hariRaw && !bnRaw && !qtyRaw && !colC) {
+          curHariTgl = hariRaw;
+        }
+
+        const mappedLine = normalizeLineName(colC) || normalizeLineName(c0) || normalizeLineName(c1);
+        const combinedText = [c0, c1, c2, c3, c6].filter(Boolean).join(" ").trim();
+        if (/cuci\s*mesin/i.test(combinedText) && !bnRaw) continue;
+        if (/jadwal\s*produksi/i.test(combinedText) && !bnRaw) { skipSection = false; continue; }
+
+        if (/(tidak|belum)\s*terjadwal|batal(\s*loading)?|cancel|gagal\s*jadwal|mundur\s*jadwal/i.test(combinedText) && !bnRaw) {
+          skipSection = true;
+          continue;
+        }
+        if (mappedLine && !bnRaw && !qtyRaw) {
+          skipSection = false;
+          curMesin = mappedLine;
+          continue;
+        }
+        if (mappedLine) curMesin = mappedLine;
+        if (skipSection) continue;
+        if (/(batal\s*loading|tidak\s*terjadwal|gagal\s*jadwal|kendala\s*sti[ck]er?)/i.test(`${c6} ${colC}`)) {
+          continue;
+        }
+
+        if (!bnRaw && !qtyRaw) {
+          const mTgl = combinedText.match(/((?:senin|selasa|rabu|kamis|jumat|sabtu|minggu),\s*\d{1,2}\s+\w+\s+\d{4})/i);
+          if (mTgl) curHariTgl = mTgl[1];
+          if (colC && !mappedLine && !/^(senin|selasa|rabu|kamis|jumat|sabtu|minggu)/i.test(colC)) {
+            curProdukGroup = colC;
+          }
+          continue;
+        }
+
+        let prodFinal = colC;
+        if (!prodFinal || normalizeLineName(prodFinal) || normalizeBatchKey(prodFinal) === bnRaw) {
+          prodFinal = curProdukGroup || "";
+        } else {
+          curProdukGroup = prodFinal;
+        }
+
+        let porClean = String(porRaw || "").trim();
+        if (porClean && (normalizeBatchKey(porClean) === bnRaw && !/^POR/i.test(porClean))) {
+          porClean = "";
+        }
+        if (porClean && porClean === prodFinal) {
+          porClean = "";
+        }
+
+        docs.push({
+          id: uid("jpt"),
+          tanggal_upload: todayStr(),
+          jam_upload: nowTimeStr(),
+          upload_by: getUploaderName(),
+          uploader_role: document.getElementById("sesiRole")?.value || "SPV",
+          revisi: nextJptRev,
+          tanggal: fallbackTgl,
+          hari_tanggal: curHariTgl || fmtDateId(fallbackTgl),
+          no_por: porClean || "",
+          mesin: curMesin || "Nautamix 1",
+          produk: prodFinal || "(Tanpa nama produk)",
+          no_batch: bnRaw || "-",
+          qty: qtyRaw,
+          waktu: waktuRaw,
+          keterangan: c6,
+          status_por: ""
+        });
+      }
+
+
+      await clearCollectionChunked("jpt_baris", 400);
+      await putDocsChunked("jpt_baris", docs, 400);
+      jptUploadHistory.push({date:new Date().toLocaleString("id-ID"),file:file.name,count:docs.length,by:getUploaderName()||"Pengguna"});
+      localStorage.setItem(JPT_HISTORY_KEY,JSON.stringify(jptUploadHistory)); renderJptUploadHistory();
+      toast(`${docs.length} baris JPT berhasil diimpor dari "${sheetName}" (A..G)${truncated ? " (terpotong batas aman)" : ""}.`);
+    } catch (err) {
+      console.error(err);
+      toast("Gagal memproses file JPT: " + (err.message || ""));
+    } finally {
+      e.target.value = "";
+      e.target.disabled = false;
+    }
+  });
+
+  const jprInputEl = document.getElementById("jprFile");
+  if (!jprInputEl.dataset.bound) { jprInputEl.dataset.bound = "1"; jprInputEl.addEventListener("change", async e => {
+    const file = e.target.files[0];
+    if (!file) return;
+    e.target.disabled = true;
+    toast("Membaca JPR di background (anti-freeze)...");
+    try {
+      const buf = await file.arrayBuffer();
+      const { rows, truncated, sheetName } = await parseExcelSafe(
+        buf,
+        ["no batch", "batch", "bn", "nama product", "produk", "product", "qty", "rencana kemas", "por"],
+        { maxRows: 15000, maxEmptyStreak: 80 }
+      );
+      console.log("JPR sheet:", sheetName, "raw rows:", rows.length, "sample:", rows[0]);
+
+      const tglUpload = document.getElementById("jprFilterTgl").value || todayStr();
+      let curMesinJpr = "";
+      let curRencanaKemas = "";
+      const docs = [];
+      for (let i = 0; i < rows.length; i++) {
+        const r = rows[i];
+        const vals = Array.isArray(r.__cells) ? r.__cells : [];
+        const prod = String(pickField(r, ["NAMA PRODUCT", "Nama Product", "Nama Produk", "nama_produk", "Product Description", "Product", "Produk"]) || vals[1] || "").replace(/\u00a0/g, " ").trim();
+        const bn = normalizeBatchKey(pickField(r, ["NO BATCH", "No Batch", "Batch No", "Batch", "BN", "no_batch"]) || vals[2] || "");
+        const qtyActual = parseNumberSafe(pickField(r, ["Qty Actual (Kg)", "Qty Actual", "Qty", "Jumlah (Kg)", "Kg"]) || vals[6] || 0);
+        const qtyKarton = parseNumberSafe(pickField(r, ["Qty Karton", "Qty Carton", "Karton", "Carton"]) || vals[7] || 0);
+        const prodUp = prod.toUpperCase();
+
+        if (/MANUAL\s*KEMAS/i.test(prodUp)) { curMesinJpr = "Manual Kemas"; continue; }
+        if (/MASEMA/i.test(prodUp)) { curMesinJpr = "Masema"; continue; }
+        if (/LEEPACK|FM\s*11/i.test(prodUp)) { curMesinJpr = "Leepack"; continue; }
+        if (/TOLL\s*OUT|BULKY/i.test(prodUp)) { curMesinJpr = "SKIP"; continue; }
+
+        let rawRk = pickField(r, [
+          "Rencana Kemas", "Rencana kemas", "Tgl Rencana Kemas", "Tanggal Rencana Kemas",
+          "Tgl Kemas", "Tanggal Kemas", "Schedule Kemas", "Jadwal Kemas"
+        ]);
+        if (rawRk === "" || rawRk === null || rawRk === undefined) {
+          const cand = vals[9];
+          const sCand = String(cand ?? "").trim();
+          const isLineName = /^(manual|fm\s*\d+|leepack|masema|kartoning|cartoning)$/i.test(sCand);
+          rawRk = isLineName ? "" : (cand ?? "");
+        }
+        const rkIso = parseExcelDateToIso(rawRk);
+
+        if (!curMesinJpr || curMesinJpr === "SKIP") {
+          if (rkIso) curRencanaKemas = rkIso;
+          continue;
+        }
+        if (!bn && !prod && !qtyActual && !qtyKarton) {
+          if (rkIso) curRencanaKemas = rkIso;
+          continue;
+        }
+
+        const rkFinal = rkIso || curRencanaKemas || "";
+        docs.push({
+          id: `jpr_${i}_${bn || "row"}`.replace(/[^a-zA-Z0-9_-]/g, "_"),
+          tanggal_upload: tglUpload,
+          tanggal: rkFinal || tglUpload,
+          mesin: curMesinJpr,
+          no_por: cariPor(bn) || "",
+          nama_produk: prod || "(Tanpa nama produk)",
+          no_batch: bn || "-",
+          qty_actual: qtyActual,
+          qty_karton: qtyKarton,
+          rencana_kemas: rkFinal
+        });
+      }
+      const prevJprRevs = state.jpr_baris
+        .filter(x => x.tanggal_upload === todayStr())
+        .map(x => Number(x.revisi || 0));
+      const nextJprRev = (prevJprRevs.length ? Math.max(...prevJprRevs) : 0) + 1;
+      const jamJpr = nowTimeStr();
+      const uploaderJpr = getUploaderName();
+      const roleJpr = document.getElementById("sesiRole")?.value || "SPV";
+      docs.forEach(d => { d.revisi = nextJprRev; d.jam_upload = jamJpr; d.upload_by = uploaderJpr; d.uploader_role = roleJpr; });
+      await clearCollectionChunked("jpr_baris", 400);
+      await putDocsChunked("jpr_baris", docs, 400);
+      toast(`${docs.length} baris JPR berhasil diimpor dari "${sheetName}"${truncated ? " (terpotong batas aman)" : ""}.`);
+    } catch (err) {
+      console.error(err);
+      toast("Gagal memproses file JPR: " + (err.message || ""));
+    } finally {
+      e.target.value = "";
+      e.target.disabled = false;
+    }
+  }); }
+
+  // Export Excel Format Template OEE SPV (20 kolom)
+  document.getElementById("btnExportXlsx").addEventListener("click", () => {
+    const tgl = document.getElementById("expTgl").value;
+    const sh = Number(document.getElementById("expShift").value);
+    const bld = document.getElementById("expBuilding").value || "D";
+    const grp = document.getElementById("expGroup").value || "-";
+
+    const hsSub = state.hasil_shift.filter(h => h.tanggal === tgl && Number(h.shift) === sh);
+    const aoa = [
+      ["Date :", "", fmtDateId(tgl)],
+      ["Shift :", "", sh],
+      ["Building :", "", bld],
+      ["Group :", "", grp],
+      [],
+      [
+        "BOR No", "BN", "Product Description", "line", "Running Hour", "Target/shift",
+        "Target/shift ctn", "Target / running", "Achievement (cartons)", "Percentage",
+        "Waste RM/Bulk", "Waste PM", "AR %", "PR %", "QR %", "OEE %",
+        "Hasil cetak (kg)", "Yield", "Status", "Keterangan"
+      ]
+    ];
+
+    if (hsSub.length > 0) {
+      hsSub.forEach(h => {
+        const b = state.batches.find(x => x.id === h.batch_id) || {};
+        const tot = Number(h.total || 0);
+        const waste = Number(h.waste || 0);
+        const wastePm = Number(h.waste_pm || 0);
+        const dtMin = state.downtimes
+          .filter(d => d.batch_id === h.batch_id && d.tanggal === tgl && Number(d.shift) === sh)
+          .reduce((s, d) => s + Number(d.durasi || 0), 0);
+        const cycle = Number(b.cycle || 0);
+        const runMin = Math.max(cycle - dtMin, 0);
+        const runH = runMin / 60;
+        const std = Number(b.std_jam || cariStandar(b.mesin, b.produk) || 0);
+        const stdOut = std > 0 ? std * runH : 0;
+        const good = tot - waste;
+        const A = cycle > 0 ? (runMin / cycle) * 100 : null;
+        const P = stdOut > 0 ? (tot / stdOut) * 100 : null;
+        const Q = tot > 0 ? (good / tot) * 100 : null;
+        const OEE = (A !== null && P !== null && Q !== null) ? (A * P * Q) / 10000 : null;
+
+        const kgCtn = Number(b.kg_per_ctn || ekstrakKgDariProduk(b.produk) || 0);
+        const target = Number(b.target || 0);
+        const tgtCtn = kgCtn > 0 && target > 0 ? +(target / kgCtn).toFixed(2) : null;
+        const tgtRun = kgCtn > 0 && std > 0 ? +((std * runH) / kgCtn).toFixed(2) : null;
+        const achCtn = kgCtn > 0 ? +(tot / kgCtn).toFixed(2) : null;
+        const pct = tgtRun ? +(achCtn / tgtRun).toFixed(4) : (target > 0 ? +(tot / target).toFixed(4) : null);
+        const yld = tot > 0 ? +((tot - waste - wastePm) / tot).toFixed(4) : null;
+        const ketDt = state.downtimes
+          .filter(d => d.batch_id === h.batch_id && d.tanggal === tgl && Number(d.shift) === sh)
+          .map(d => `${d.kategori} (${d.durasi}m)`).join("; ");
+        const stRow = h.lanjut_shift ? "Lanjut Shift" : (b.is_ended ? "Ended" : (b.status || "Belum selesai"));
+        const ket = [ketDt, tot === 0 ? "No Output" : "", h.foreman ? `Foreman: ${h.foreman}` : "", b.validator || ""].filter(Boolean).join(" | ");
+
+        aoa.push([
+          b.no_por || cariPor(b.no_batch), b.no_batch || "-", b.produk || "-", MESIN_KE_LINE[b.mesin] || b.mesin || "-",
+          +runH.toFixed(2), target, tgtCtn, tgtRun, achCtn, pct,
+          waste, wastePm,
+          A !== null ? +(A / 100).toFixed(4) : null,
+          P !== null ? +(P / 100).toFixed(4) : null,
+          Q !== null ? +(Q / 100).toFixed(4) : null,
+          OEE !== null ? +(OEE / 100).toFixed(4) : null,
+          tot, yld, stRow, ket
+        ]);
+      });
+    } else {
+      const sub = state.batches.filter(b => b.tanggal === tgl && Number(b.shift) === sh);
+      sub.forEach(b => {
+        const m = hitungMetrik(b);
+        const runH = m.runMin / 60;
+        const kgCtn = Number(b.kg_per_ctn || ekstrakKgDariProduk(b.produk) || 0);
+        const tgtCtn = kgCtn > 0 ? +(b.target / kgCtn).toFixed(2) : null;
+        const tgtRun = kgCtn > 0 && b.std_jam > 0 ? +((b.std_jam * runH) / kgCtn).toFixed(2) : null;
+        const achCtn = kgCtn > 0 ? +(b.total / kgCtn).toFixed(2) : null;
+        const pct = tgtRun ? +(achCtn / tgtRun).toFixed(4) : (b.target > 0 ? +(b.total / b.target).toFixed(4) : null);
+        const yld = b.total > 0 ? +((b.total - b.waste - (b.waste_pm || 0)) / b.total).toFixed(4) : null;
+        const ketDt = state.downtimes.filter(d => d.batch_id === b.id).map(d => `${d.kategori} (${d.durasi}m)`).join("; ");
+        aoa.push([
+          b.no_por || cariPor(b.no_batch), b.no_batch, b.produk, MESIN_KE_LINE[b.mesin] || b.mesin,
+          +runH.toFixed(2), b.target, tgtCtn, tgtRun, achCtn, pct,
+          b.waste, b.waste_pm || 0,
+          m.A !== null ? +(m.A / 100).toFixed(4) : null,
+          m.P !== null ? +(m.P / 100).toFixed(4) : null,
+          m.Q !== null ? +(m.Q / 100).toFixed(4) : null,
+          m.OEE !== null ? +(m.OEE / 100).toFixed(4) : null,
+          b.total, yld, b.status, ketDt || b.validator || ""
+        ]);
+      });
+    }
+    const wb = XLSX.utils.book_new();
+    const ws = XLSX.utils.aoa_to_sheet(aoa);
+    XLSX.utils.book_append_sheet(wb, ws, `OEE_S${sh}`);
+    XLSX.writeFile(wb, `OEE_GMK_powder_${tgl}_S${sh}.xlsx`);
+    toast("File Excel berhasil diunduh.");
+  });
+
+
+  function triggerPrintTab(tabName) {
+    document.body.classList.remove("print-jpt", "print-jpr");
+    document.body.classList.add(`print-${tabName}`);
+    const cleanup = () => {
+      document.body.classList.remove("print-jpt", "print-jpr");
+      window.removeEventListener("afterprint", cleanup);
+    };
+    window.addEventListener("afterprint", cleanup);
+    window.print();
+  }
+  document.getElementById("btnPrintJpt")?.addEventListener("click", () => triggerPrintTab("jpt"));
+  document.getElementById("btnPrintJpr")?.addEventListener("click", () => triggerPrintTab("jpr"));
+
 
   function applyErpTheme(theme) {
     const next = theme === "light" ? "light" : "dark";
@@ -924,422 +2619,83 @@
   }
   applyErpTheme(localStorage.getItem(`${DB_PREFIX}_theme`) || "dark");
   document.getElementById("btnThemeToggle")?.addEventListener("click", () => {
-    applyErpTheme((document.documentElement.getAttribute("data-theme") || "dark") === "dark" ? "light" : "dark");
+    const cur = document.documentElement.getAttribute("data-theme") || "dark";
+    applyErpTheme(cur === "dark" ? "light" : "dark");
     renderOee();
   });
 
 
-  function normKey(s) {
-    return String(s || "").replace(/\s+/g, " ").trim().toLowerCase();
-  }
-
-  function readWorkbookFromFile(file) {
-    return new Promise((resolve, reject) => {
-      const reader = new FileReader();
-      reader.onload = (e) => {
-        try {
-          const data = new Uint8Array(e.target.result);
-          const wb = XLSX.read(data, { type: "array" });
-          resolve(wb);
-        } catch (err) {
-          reject(err);
-        }
-      };
-      reader.onerror = () => reject(reader.error || new Error("Gagal membaca file Excel."));
-      reader.readAsArrayBuffer(file);
-    });
-  }
-
-  function findSheetName(wb, preferredList) {
-    const names = wb.SheetNames || [];
-    for (const pref of preferredList) {
-      const hit = names.find(n => normKey(n).includes(normKey(pref)));
-      if (hit) return hit;
-    }
-    return names[0];
-  }
-
-  function parseMatrixWorkbook(wb) {
-    const sheetName = findSheetName(wb, ["Matriks Cuci Produksi", "Matrix", "Cuci"]);
-    const ws = wb.Sheets[sheetName];
-    const rows = XLSX.utils.sheet_to_json(ws, { header: 1, defval: "" });
-    let headerRowIdx = -1;
-    let products = [];
-
-    for (let r = 0; r < Math.min(rows.length, 20); r++) {
-      const row = rows[r];
-      const nonEmpty = row.map((v, c) => ({ c, v: String(v || "").trim() })).filter(x => x.v);
-      if (nonEmpty.length >= 3) {
-        headerRowIdx = r;
-        products = nonEmpty.slice(1).map(x => ({ col: x.c, name: x.v }));
-        break;
+  function guardActionButton(btnId, message, title) {
+    const btn = document.getElementById(btnId);
+    if (!btn || btn.dataset.guarded) return;
+    btn.dataset.guarded = "1";
+    btn.addEventListener("click", async (ev) => {
+      if (btn.dataset.confirmed === "1") {
+        btn.dataset.confirmed = "";
+        return;
       }
-    }
-    if (headerRowIdx < 0 || products.length === 0) {
-      throw new Error("Header produk tidak ditemukan di sheet Matrix.");
-    }
-
-    const grid = {};
-    const names = products.map(p => p.name);
-    names.forEach(p => { grid[p] = {}; });
-
-    for (let r = headerRowIdx + 1; r < rows.length; r++) {
-      const row = rows[r];
-      const prevName = String(row[0] || "").trim();
-      if (!prevName) continue;
-      if (!grid[prevName]) grid[prevName] = {};
-      if (!names.includes(prevName)) names.push(prevName);
-      products.forEach(p => {
-        const val = String(row[p.col] ?? "").trim();
-        if (val) grid[prevName][p.name] = val;
-      });
-    }
-    return { products: names, grid, sheetName };
+      ev.preventDefault();
+      ev.stopImmediatePropagation();
+      const ok = await confirmYesNo(message, title);
+      if (!ok) return;
+      btn.dataset.confirmed = "1";
+      btn.click();
+    }, true);
   }
+  guardActionButton("btnMulaiBatch", "Mulai batch baru sesuai data yang diisi?", "Konfirmasi Mulai Batch");
+  guardActionButton("btnSimpanHasil", "Apakah Anda ingin menyimpan data ini?", "Konfirmasi Simpan Data");
+  guardActionButton("btnSimpanDt", "Simpan data downtime batch ini?", "Konfirmasi Simpan Downtime");
+  guardActionButton("btnSimpanStd", "Simpan standar output mesin & produk ini?", "Konfirmasi Simpan Standar");
+  guardActionButton("btnExportXlsx", "Unduh file Excel template OEE SPV (.xlsx)?", "Konfirmasi Ekspor Excel");
 
-  function populateMatrixSelects(filterPrev = "", filterNext = "") {
-    const prevSel = document.getElementById("matrixPrev");
-    const nextSel = document.getElementById("matrixNext");
-    const prods = state.matrix_data?.products || [];
-    const curPrev = prevSel.value;
-    const curNext = nextSel.value;
+  // Filter Riwayat Input Foreman
+  ["rfFilterTgl", "rfFilterShift", "rfFilterForeman", "rfFilterMesin", "rfFilterStatus"].forEach(id => {
+    document.getElementById(id)?.addEventListener("change", renderRiwayatForeman);
+  });
+  document.getElementById("rfSearch")?.addEventListener("input", renderRiwayatForeman);
+  document.getElementById("btnRfReset")?.addEventListener("click", () => {
+    ["rfFilterTgl", "rfFilterShift", "rfFilterForeman", "rfFilterMesin", "rfFilterStatus", "rfSearch"].forEach(id => {
+      const el = document.getElementById(id);
+      if (el) el.value = "";
+    });
+    renderRiwayatForeman();
+  });
 
-    const prevList = prods.filter(p => !filterPrev || p.toLowerCase().includes(filterPrev.toLowerCase()));
-    const nextList = prods.filter(p => !filterNext || p.toLowerCase().includes(filterNext.toLowerCase()));
+  // Filter Riwayat Downtime
+  ["dtFilterDari", "dtFilterSampai", "dtFilterMesin", "dtFilterKategori"].forEach(id => {
+    document.getElementById(id)?.addEventListener("change", renderDowntime);
+  });
+  document.getElementById("btnDtResetFilter")?.addEventListener("click", () => {
+    document.getElementById("dtFilterDari").value = "";
+    document.getElementById("dtFilterSampai").value = "";
+    document.getElementById("dtFilterMesin").value = "";
+    document.getElementById("dtFilterKategori").value = "";
+    renderDowntime();
+  });
 
-    prevSel.innerHTML = `<option value="">-- Pilih produk sebelumnya --</option>` + prevList.map(p => `<option value="${p}">${p}</option>`).join("");
-    nextSel.innerHTML = `<option value="">-- Pilih produk berikutnya --</option>` + nextList.map(p => `<option value="${p}">${p}</option>`).join("");
-
-    if (prevList.includes(curPrev)) prevSel.value = curPrev;
-    if (nextList.includes(curNext)) nextSel.value = curNext;
-  }
-
-  function evaluateMatrixResult() {
-    const prev = document.getElementById("matrixPrev")?.value || "";
-    const next = document.getElementById("matrixNext")?.value || "";
-    const box = document.getElementById("matrixResult");
-    if (!box) return;
-    if (!prev || !next) {
-      box.className = "notice";
-      box.textContent = "Pilih kedua produk untuk melihat hasil matrix.";
+  // Export Excel Riwayat Downtime dengan tampilan profesional (ExcelJS)
+  document.getElementById("btnExportDtXlsx")?.addEventListener("click", async () => {
+    const rows = getFilteredDowntimes();
+    if (!rows.length) {
+      toast("Tidak ada data downtime untuk diekspor.");
       return;
     }
-    const grid = state.matrix_data?.grid || {};
-    const val = (grid[prev] && grid[prev][next]) || (prev === next ? "Sama produk (cek instruksi)" : "Tidak ada aturan khusus");
-    const isOk = /tanpa cuci|aman|ok|lanjut/i.test(val);
-    box.className = isOk ? "notice ok" : "notice";
-    box.textContent = `${prev} → ${next} : ${val}`;
-  }
 
-  function renderMatrixTab() {
-    const md = state.matrix_data || {};
-    const info = document.getElementById("matrixInfo");
-    if (info) {
-      if (md.products && md.products.length > 0) {
-        info.className = "notice ok";
-        info.innerHTML = `Aktif: <b>${md.fileName || "Excel Matrix"}</b> (${md.products.length} produk, sheet <code>${md.sheetName || "-"}</code>) &middot; ${md.uploadedAt || ""}`;
-      } else {
-        info.className = "notice";
-        info.textContent = "Belum ada data matrix yang dimuat.";
-      }
-    }
-    populateMatrixSelects(
-      document.getElementById("matrixPrevSearch")?.value || "",
-      document.getElementById("matrixNextSearch")?.value || ""
-    );
-    evaluateMatrixResult();
-
-    const hist = state.matrix_history || [];
-    const hBody = document.getElementById("matrixHistory");
-    if (hBody) {
-      hBody.innerHTML = hist.length
-        ? hist.slice().reverse().map(h => `<tr><td>${h.at || "-"}</td><td>${h.fileName || "-"}</td><td>${h.count ?? 0}</td><td>${h.by || "-"}</td></tr>`).join("")
-        : `<tr><td colspan="4">Belum ada riwayat upload.</td></tr>`;
-    }
-  }
-
-  function parseScheduleRows(wb, kind) {
-    const ws = wb.Sheets[wb.SheetNames[0]];
-    const rows = XLSX.utils.sheet_to_json(ws, { header: 1, defval: "" });
-    const items = [];
-    for (let i = 0; i < rows.length; i++) {
-      const r = rows[i];
-      const cells = r.map(v => String(v ?? "").trim());
-      if (cells.every(c => !c)) continue;
-      const firstLower = cells[0].toLowerCase();
-      if (i === 0 && (firstLower.includes("bor") || firstLower.includes("no") || firstLower.includes("order"))) continue;
-      const noPor = cells[0] || "";
-      const produk = cells[1] || cells[2] || "";
-      const noBatch = cells[2] || cells[1] || "";
-      const qtyNum = Number(String(cells[3] || cells[4] || "0").replace(/[^0-9.-]/g, "")) || 0;
-      const qtyCtn = Number(String(cells[4] || "0").replace(/[^0-9.-]/g, "")) || 0;
-      const waktu = cells[5] || cells[6] || "-";
-      const mesin = cells[6] || (kind === "jpr" ? "Manual Kemas" : "Nautamix 1");
-      if (!noPor && !produk && !noBatch) continue;
-      items.push({
-        id: uid(kind),
-        no_por: noPor,
-        produk,
-        no_batch: noBatch,
-        qty_kg: qtyNum,
-        qty_ctn: qtyCtn,
-        waktu,
-        mesin,
-        tanggal: document.getElementById(kind === "jpt" ? "jptFilterTgl" : "jprFilterTgl")?.value || todayStr(),
-        status: "Terjadwal"
-      });
-    }
-    return items;
-  }
-
-  function renderJptTab() {
-    const fTgl = document.getElementById("jptFilterTgl")?.value || "";
-    const fMesin = document.getElementById("jptFilterMesin")?.value || "";
-    const selMesin = document.getElementById("jptFilterMesin");
-    if (selMesin) {
-      const cur = selMesin.value;
-      const machines = Array.from(new Set([...MESIN, ...state.jpt_baris.map(x => x.mesin).filter(Boolean)]));
-      selMesin.innerHTML = `<option value="">Semua mesin</option>` + machines.map(m => `<option value="${m}">${m}</option>`).join("");
-      selMesin.value = cur;
-    }
-    const rows = state.jpt_baris.filter(r => (!fTgl || r.tanggal === fTgl) && (!fMesin || r.mesin === fMesin));
-    const totalKg = rows.reduce((s, r) => s + Number(r.qty_kg || 0), 0);
-    document.getElementById("jptKpi").innerHTML = `
-      <div class="kpi"><div class="lbl">Total Baris JPT</div><div class="val">${rows.length}</div></div>
-      <div class="kpi"><div class="lbl">Total Qty (Kg)</div><div class="val">${totalKg.toLocaleString("id-ID")}</div></div>
-    `;
-    const hBody = document.getElementById("jptUploadHistory");
-    if (hBody) {
-      const hist = state.jpt_history || [];
-      hBody.innerHTML = hist.length
-        ? hist.slice().reverse().map(h => `<tr><td>${h.at || "-"}</td><td>${h.fileName || "-"}</td><td>${h.count ?? 0}</td><td>${h.by || "-"}</td></tr>`).join("")
-        : `<tr><td colspan="4">Belum ada riwayat upload.</td></tr>`;
-    }
-    document.querySelector("#jptTable tbody").innerHTML = rows.map(r =>
-      `<tr><td>${r.no_por || "-"}</td><td>${r.produk || "-"}</td><td>${r.no_batch || "-"}</td><td class="right">${Number(r.qty_kg || 0).toLocaleString("id-ID")}</td><td>${r.waktu || "-"}</td><td><span class="pill pill-info">${r.status || "Terjadwal"}</span></td></tr>`
-    ).join("") || `<tr><td colspan="6" style="text-align:center;color:var(--muted);">Belum ada data JPT.</td></tr>`;
-  }
-
-  function renderJprTab() {
-    const fTgl = document.getElementById("jprFilterTgl")?.value || "";
-    const fMesin = document.getElementById("jprFilterMesin")?.value || "";
-    const rows = state.jpr_baris.filter(r => (!fTgl || r.tanggal === fTgl) && (!fMesin || r.mesin === fMesin));
-    const totalKg = rows.reduce((s, r) => s + Number(r.qty_kg || 0), 0);
-    const totalCtn = rows.reduce((s, r) => s + Number(r.qty_ctn || 0), 0);
-    document.getElementById("jprKpi").innerHTML = `
-      <div class="kpi"><div class="lbl">Total Baris JPR</div><div class="val">${rows.length}</div></div>
-      <div class="kpi"><div class="lbl">Total Qty (Kg)</div><div class="val">${totalKg.toLocaleString("id-ID")}</div></div>
-      <div class="kpi"><div class="lbl">Total Karton</div><div class="val">${totalCtn.toLocaleString("id-ID")}</div></div>
-    `;
-    document.querySelector("#jprTable tbody").innerHTML = rows.map(r =>
-      `<tr><td>${r.no_por || "-"}</td><td>${r.mesin || "-"} / ${r.produk || "-"}</td><td>${r.no_batch || "-"}</td><td class="right">${Number(r.qty_kg || 0).toLocaleString("id-ID")}</td><td class="right">${Number(r.qty_ctn || 0).toLocaleString("id-ID")}</td><td>${r.waktu || "-"}</td><td><span class="pill pill-info">${r.status || "Terjadwal"}</span></td></tr>`
-    ).join("") || `<tr><td colspan="7" style="text-align:center;color:var(--muted);">Belum ada data JPR.</td></tr>`;
-  }
-
-  function renderDowntimeTab() {
-    const dari = document.getElementById("dtFilterDari")?.value || "";
-    const sampai = document.getElementById("dtFilterSampai")?.value || "";
-    const mesin = document.getElementById("dtFilterMesin")?.value || "";
-    const kat = document.getElementById("dtFilterKategori")?.value || "";
-
-    const selM = document.getElementById("dtFilterMesin");
-    if (selM && selM.options.length <= 1) selM.innerHTML = `<option value="">Semua mesin</option>` + MESIN.map(m => `<option value="${m}">${m}</option>`).join("");
-    const selK = document.getElementById("dtFilterKategori");
-    if (selK && selK.options.length <= 1) selK.innerHTML = `<option value="">Semua kategori</option>` + KATEGORI.map(k => `<option value="${k}">${k}</option>`).join("");
-
-    const rows = state.downtimes.filter(d => {
-      const t = String(d.tanggal || "").slice(0, 10);
-      if (dari && t < dari) return false;
-      if (sampai && t > sampai) return false;
-      if (mesin && d.mesin !== mesin) return false;
-      if (kat && d.kategori !== kat) return false;
-      return true;
-    });
-    const totalMnt = rows.reduce((s, d) => s + Number(d.durasi || 0), 0);
-    document.getElementById("dtKpi").innerHTML = `
-      <div class="kpi"><div class="lbl">Jumlah Kejadian</div><div class="val">${rows.length}</div></div>
-      <div class="kpi"><div class="lbl">Total Downtime (mnt)</div><div class="val">${totalMnt}</div></div>
-    `;
-    document.querySelector("#dtTable tbody").innerHTML = rows.map(d =>
-      `<tr><td>${d.no_por || "-"}</td><td>${d.no_batch || "-"}</td><td>${d.produk || "-"}</td><td>${d.mesin || "-"}</td><td>${fmtDateId(d.tanggal)}</td><td>${d.shift || "-"}</td><td>${d.kategori || "-"}</td><td class="right">${Number(d.durasi || 0)}</td><td>${d.keterangan || "-"}</td></tr>`
-    ).join("") || `<tr><td colspan="9" style="text-align:center;color:var(--muted);">Belum ada data downtime.</td></tr>`;
-  }
-
-  // Patch renderAll to include Matrix, JPT, JPR, Downtime
-  const _origRenderAll = renderAll;
-  renderAll = function() {
-    _origRenderAll();
-    renderMatrixTab();
-    renderJptTab();
-    renderJprTab();
-    renderDowntimeTab();
-  };
-
-  // Upload Matrix Excel
-  document.getElementById("matrixFile")?.addEventListener("change", async (ev) => {
-    const file = ev.target.files?.[0];
-    if (!file) return;
-    try {
-      const wb = await readWorkbookFromFile(file);
-      const parsed = parseMatrixWorkbook(wb);
-      const by = document.getElementById("sesiForeman")?.value || "Foreman";
-      const at = new Date().toLocaleString("id-ID");
-      state.matrix_data = { ...parsed, fileName: file.name, uploadedAt: at, uploadedBy: by };
-      state.matrix_history = [...(state.matrix_history || []), { at, fileName: file.name, count: parsed.products.length, by }];
-      saveLocal();
-      renderMatrixTab();
-      toast(`Matrix "${file.name}" dimuat (${parsed.products.length} produk).`);
-    } catch (err) {
-      console.error(err);
-      toast(`Gagal membaca Matrix: ${err.message}`, true);
-    }
-  });
-
-  document.getElementById("btnMatrixDelete")?.addEventListener("click", async () => {
-    if (!(await confirmYesNo("Hapus data Matrix yang aktif?", "Konfirmasi Hapus Matrix"))) return;
-    state.matrix_data = { products: [], grid: {}, fileName: "", uploadedAt: "", uploadedBy: "" };
-    saveLocal();
-    renderMatrixTab();
-    toast("Data Matrix dihapus.");
-  });
-
-  document.getElementById("matrixPrevSearch")?.addEventListener("input", () => renderMatrixTab());
-  document.getElementById("matrixNextSearch")?.addEventListener("input", () => renderMatrixTab());
-  document.getElementById("matrixPrev")?.addEventListener("change", evaluateMatrixResult);
-  document.getElementById("matrixNext")?.addEventListener("change", evaluateMatrixResult);
-  document.getElementById("btnMatrixReset")?.addEventListener("click", () => {
-    document.getElementById("matrixPrevSearch").value = "";
-    document.getElementById("matrixNextSearch").value = "";
-    document.getElementById("matrixPrev").value = "";
-    document.getElementById("matrixNext").value = "";
-    evaluateMatrixResult();
-  });
-
-  // Upload JPT Excel
-  document.getElementById("jptFile")?.addEventListener("change", async (ev) => {
-    const file = ev.target.files?.[0];
-    if (!file) return;
-    try {
-      const wb = await readWorkbookFromFile(file);
-      const rows = parseScheduleRows(wb, "jpt");
-      const by = document.getElementById("sesiForeman")?.value || "Foreman";
-      const at = new Date().toLocaleString("id-ID");
-      state.jpt_baris = rows;
-      state.jpt_history = [...(state.jpt_history || []), { at, fileName: file.name, count: rows.length, by }];
-      saveLocal();
-      renderJptTab();
-      toast(`JPT "${file.name}" dimuat (${rows.length} baris).`);
-    } catch (err) {
-      console.error(err);
-      toast(`Gagal membaca JPT: ${err.message}`, true);
-    }
-  });
-
-  document.getElementById("btnHapusSemuaJpt")?.addEventListener("click", async () => {
-    if (!(await confirmYesNo("Hapus semua data JPT?", "Konfirmasi Hapus JPT"))) return;
-    state.jpt_baris = [];
-    saveLocal();
-    renderJptTab();
-    toast("Semua data JPT dihapus.");
-  });
-  ["jptFilterTgl", "jptFilterMesin"].forEach(id => document.getElementById(id)?.addEventListener("change", renderJptTab));
-  document.getElementById("btnPrintJpt")?.addEventListener("click", () => window.print());
-
-  // Upload JPR Excel
-  document.getElementById("jprFile")?.addEventListener("change", async (ev) => {
-    const file = ev.target.files?.[0];
-    if (!file) return;
-    try {
-      const wb = await readWorkbookFromFile(file);
-      const rows = parseScheduleRows(wb, "jpr");
-      const by = document.getElementById("sesiForeman")?.value || "Foreman";
-      const at = new Date().toLocaleString("id-ID");
-      state.jpr_baris = rows;
-      state.jpr_history = [...(state.jpr_history || []), { at, fileName: file.name, count: rows.length, by }];
-      saveLocal();
-      renderJprTab();
-      toast(`JPR "${file.name}" dimuat (${rows.length} baris).`);
-    } catch (err) {
-      console.error(err);
-      toast(`Gagal membaca JPR: ${err.message}`, true);
-    }
-  });
-
-  document.getElementById("btnHapusSemuaJpr")?.addEventListener("click", async () => {
-    if (!(await confirmYesNo("Hapus semua data JPR?", "Konfirmasi Hapus JPR"))) return;
-    state.jpr_baris = [];
-    saveLocal();
-    renderJprTab();
-    toast("Semua data JPR dihapus.");
-  });
-  ["jprFilterTgl", "jprFilterMesin"].forEach(id => document.getElementById(id)?.addEventListener("change", renderJprTab));
-  document.getElementById("btnPrintJpr")?.addEventListener("click", () => window.print());
-
-  // Export Downtime & Template SPV Excel
-  document.getElementById("btnExportDtXlsx")?.addEventListener("click", () => {
-    const ws = XLSX.utils.json_to_sheet(state.downtimes);
-    const wb = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(wb, ws, "Downtime");
-    XLSX.writeFile(wb, `Downtime_GMK_${todayStr()}.xlsx`);
-  });
-  document.getElementById("btnExportXlsx")?.addEventListener("click", async () => {
-    const expTgl = document.getElementById("expTgl")?.value || todayStr();
-    const expShift = Number(document.getElementById("expShift")?.value || 1);
-    const expBuilding = document.getElementById("expBuilding")?.value || "D";
-    const expGroup = document.getElementById("expGroup")?.value || "SPV";
+    const dari = document.getElementById("dtFilterDari").value;
+    const sampai = document.getElementById("dtFilterSampai").value;
+    const fMesin = document.getElementById("dtFilterMesin").value || "Semua Mesin";
+    const fKat = document.getElementById("dtFilterKategori").value || "Semua Kategori";
+    const periodeText = (dari || sampai)
+      ? `${dari ? fmtDateId(dari) : "Awal"} s/d ${sampai ? fmtDateId(sampai) : "Sekarang"}`
+      : "Semua Tanggal";
 
     const wb = new ExcelJS.Workbook();
-    const sheetName = expTgl.slice(5).replace("-", " ") || "OEE SPV";
-    const ws = wb.addWorksheet(sheetName, { views: [{ state: "frozen", ySplit: 6 }] });
+    wb.creator = "Aplikasi OEE GMK Powder";
+    wb.created = new Date();
 
-    // 1. Metadata block (rows 1-4) matching OEE.xlsx SPV existing
-    ws.getCell("A1").value = "Date :";
-    ws.getCell("C1").value = new Date(expTgl + "T00:00:00");
-    ws.getCell("C1").numFmt = "dd mmm yyyy";
-    ws.getCell("A2").value = "Shift :";
-    ws.getCell("C2").value = expShift;
-    ws.getCell("A3").value = "Building :";
-    ws.getCell("C3").value = expBuilding;
-    ws.getCell("A4").value = "Group :";
-    ws.getCell("C4").value = expGroup;
-    for (let r = 1; r <= 4; r++) {
-      ws.getCell(`A${r}`).font = { bold: true };
-      ws.getCell(`C${r}`).font = { bold: true };
-    }
-
-    // 2. 20-column Header (row 6) matching OEE.xlsx SPV existing
-    const headers = [
-      "No Bor", "BN", "Product Description", "line", "Running Hour ",
-      "Target/shift", "Target/shift ctn", "Target / running", "Achievement (cartons)", "Percentage",
-      "Waste RM/Bulk", "Waste PM", "AR %", "PR %", "QR %", "OEE %",
-      "Hasil cetak (kg)", "Yield", "Status", "Keterangan"
-    ];
-    const hdrRow = ws.getRow(6);
-    headers.forEach((h, i) => {
-      const cell = hdrRow.getCell(i + 1);
-      cell.value = h;
-      cell.font = { bold: true, color: { argb: "FFFFFFFF" } };
-      cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FF163A5F" } };
-      cell.alignment = { horizontal: "center", vertical: "center", wrapText: true };
-      cell.border = {
-        top: { style: "thin" }, left: { style: "thin" },
-        bottom: { style: "thin" }, right: { style: "thin" }
-      };
-    });
-    hdrRow.height = 30;
-
-    // Filter data for selected date & shift (fallback to all if none match)
-    let dataRows = state.batches.filter(b => String(b.tanggal || "").slice(0, 10) === expTgl && Number(b.shift || 0) === expShift);
-    if (!dataRows.length) dataRows = state.batches.slice();
-
-    // Sort by line code (N1, N2, N3, N4, SM4, Metdec, FM11-14, Kartoning, Manual)
-    const lineOrder = ["N1", "N2", "N3", "N4", "SM4", "Metdec 1", "Metdec 2", "Metdec 3", "FM11", "FM12", "FM13", "FM14", "Kartoning", "Manual"];
-    dataRows.sort((a, b) => {
-      const la = MESIN_KE_LINE[a.mesin] || a.mesin || "";
-      const lb = MESIN_KE_LINE[b.mesin] || b.mesin || "";
-      const ia = lineOrder.indexOf(la);
-      const ib = lineOrder.indexOf(lb);
-      return (ia === -1 ? 99 : ia) - (ib === -1 ? 99 : ib);
+    // SHEET 1: DETAIL RIWAYAT DOWNTIME
+    const ws = wb.addWorksheet("Riwayat Downtime", {
+      views: [{ state: "frozen", ySplit: 6 }]
     });
 
     const thinBorder = {
@@ -1349,111 +2705,273 @@
       right: { style: "thin", color: { argb: "FFCBD5E1" } }
     };
 
-    let r = 7;
-    let prevLine = null;
-    dataRows.forEach(b => {
-      const lineCode = MESIN_KE_LINE[b.mesin] || b.mesin || "";
-      if (prevLine !== null && lineCode !== prevLine) {
-        r++; // blank separator row between production lines
-      }
-      prevLine = lineCode;
+    ws.mergeCells("A1:I1");
+    const titleCell = ws.getCell("A1");
+    titleCell.value = "LAPORAN RIWAYAT DOWNTIME — GMK POWDER";
+    titleCell.font = { name: "Calibri", size: 16, bold: true, color: { argb: "FFFFFFFF" } };
+    titleCell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FF0F2942" } };
+    titleCell.alignment = { vertical: "middle", horizontal: "center" };
+    ws.getRow(1).height = 34;
 
-      const isCuci = b.tipe_aktivitas === "CUCI_MESIN";
-      const runMin = Number(b.cycle || hitungDurasiMenit(b.mulai, b.selesai) || 0);
-      const runHrs = runMin / 1440; // Excel time fraction
-      const kgCtn = Number(b.kg_ctn || 0) > 0 ? Number(b.kg_ctn) : 10; // default 10 kg/ctn
-      const targetShift = Number(b.target || 0);
-      const outputKg = Number(b.total || 0);
-      const wasteRm = Number(b.waste || 0);
-      const wastePm = Number(b.waste_pm || 0);
-      const m = hitungMetrik(b);
+    ws.mergeCells("A2:I2");
+    const subCell = ws.getCell("A2");
+    subCell.value = `Periode: ${periodeText}   |   Mesin: ${fMesin}   |   Kategori: ${fKat}   |   Diekspor: ${new Date().toLocaleString("id-ID")}`;
+    subCell.font = { name: "Calibri", size: 10, italic: true, color: { argb: "FFE2E8F0" } };
+    subCell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FF0369A1" } };
+    subCell.alignment = { vertical: "middle", horizontal: "center" };
+    ws.getRow(2).height = 20;
 
-      const row = ws.getRow(r);
-      if (isCuci) {
-        row.getCell(3).value = "Cuci Mesin";
-        row.getCell(4).value = lineCode;
-        row.getCell(5).value = runHrs;
-        row.getCell(5).numFmt = "h:mm";
-        row.getCell(20).value = b.alasan_hold || b.produk || "Cuci Mesin";
-      } else {
-        row.getCell(1).value = b.no_por || "";
-        row.getCell(2).value = b.no_batch || "";
-        row.getCell(3).value = b.produk || "";
-        row.getCell(4).value = lineCode;
-        row.getCell(5).value = runHrs;
-        row.getCell(5).numFmt = "h:mm";
-        row.getCell(6).value = targetShift;
-        row.getCell(7).value = { formula: `=IFERROR(F${r}/${kgCtn},0)` };
-        row.getCell(8).value = { formula: `=IFERROR((F${r}/8)/60*${runMin}/${kgCtn},0)` };
-        row.getCell(9).value = { formula: `=IFERROR(${outputKg}/${kgCtn},0)` };
-        row.getCell(10).value = { formula: `=IFERROR(I${r}/H${r},0)` };
-        row.getCell(11).value = wasteRm;
-        row.getCell(12).value = wastePm;
-        row.getCell(13).value = m.A !== null ? Number((m.A / 100).toFixed(4)) : 0;
-        row.getCell(14).value = { formula: `=IFERROR(MIN(1,I${r}/H${r}),0)` };
-        row.getCell(15).value = { formula: `=IFERROR(I${r}/(I${r}+K${r}/${kgCtn}),0)` };
-        row.getCell(16).value = { formula: `=M${r}*N${r}*O${r}` };
-        row.getCell(18).value = { formula: `=IFERROR(${outputKg}/(${outputKg}+K${r}),0)` };
-        row.getCell(19).value = b.is_ended ? "Ended" : (b.hasil === "Hold" ? "Hold" : "Belum ended");
-        row.getCell(20).value = b.alasan_hold || (b.status === "Valid" ? `Valid SPV (${b.validator || expGroup})` : "");
+    const totalMenit = rows.reduce((s, d) => s + Number(d.durasi || 0), 0);
+    ws.getRow(3).height = 8;
+    ws.mergeCells("A4:C4");
+    ws.getCell("A4").value = `Total Kejadian: ${rows.length} kali`;
+    ws.mergeCells("D4:F4");
+    ws.getCell("D4").value = `Total Durasi: ${totalMenit.toLocaleString("id-ID")} menit`;
+    ws.mergeCells("G4:I4");
+    ws.getCell("G4").value = `Total Jam: ${(totalMenit / 60).toFixed(2)} jam`;
+    ["A4", "D4", "G4"].forEach(addr => {
+      const c = ws.getCell(addr);
+      c.font = { name: "Calibri", size: 11, bold: true, color: { argb: "FF0F172A" } };
+      c.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFE0F2FE" } };
+      c.alignment = { vertical: "middle", horizontal: "center" };
+      c.border = thinBorder;
+    });
+    ws.getRow(4).height = 24;
+    ws.getRow(5).height = 8;
 
-        row.getCell(10).numFmt = "0.0%";
-        row.getCell(13).numFmt = "0.0%";
-        row.getCell(14).numFmt = "0.0%";
-        row.getCell(15).numFmt = "0.0%";
-        row.getCell(16).numFmt = "0.0%";
-        row.getCell(18).numFmt = "0.0%";
-      }
+    const headers = ["No", "No BOR", "No Batch", "Mesin", "Tanggal", "Shift", "Kategori Downtime", "Durasi (mnt)", "Keterangan"];
+    const hRow = ws.getRow(6);
+    headers.forEach((h, i) => {
+      const cell = hRow.getCell(i + 1);
+      cell.value = h;
+      cell.font = { name: "Calibri", size: 11, bold: true, color: { argb: "FFFFFFFF" } };
+      cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FF1E3A5F" } };
+      cell.alignment = { vertical: "middle", horizontal: i === 7 ? "right" : (i === 0 || i === 4 || i === 5 ? "center" : "left") };
+      cell.border = thinBorder;
+    });
+    hRow.height = 26;
 
-      for (let c = 1; c <= 20; c++) {
-        row.getCell(c).border = thinBorder;
-        if (isCuci) {
-          row.getCell(c).fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFCCFBF1" } };
-        }
-      }
-      r++;
+    rows.forEach((d, idx) => {
+      const r = ws.addRow([
+        idx + 1,
+        d._no_por,
+        d._no_batch,
+        d._mesin,
+        fmtDateId(d.tanggal),
+        d.shift ? `Shift ${d.shift}` : "-",
+        d.kategori,
+        Number(d.durasi || 0),
+        d.ket || "-"
+      ]);
+      const isEven = idx % 2 === 1;
+      r.eachCell((cell, colNum) => {
+        cell.font = { name: "Calibri", size: 10, color: { argb: "FF0F172A" } };
+        cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: isEven ? "FFF1F5F9" : "FFFFFFFF" } };
+        cell.border = thinBorder;
+        cell.alignment = {
+          vertical: "middle",
+          horizontal: colNum === 8 ? "right" : (colNum === 1 || colNum === 5 || colNum === 6 ? "center" : "left"),
+          wrapText: colNum === 9
+        };
+        if (colNum === 8) cell.numFmt = "#,##0";
+      });
+      r.height = 20;
     });
 
-    const widths = [15, 13, 34, 10, 13, 13, 15, 16, 18, 12, 13, 11, 9, 9, 9, 9, 15, 9, 13, 30];
-    widths.forEach((w, i) => { ws.getColumn(i + 1).width = w; });
+    const tRow = ws.addRow(["", "", "", "", "", "", "TOTAL DOWNTIME", { formula: `SUM(H7:H${6 + rows.length})`, result: totalMenit }, `${(totalMenit / 60).toFixed(2)} jam`]);
+    tRow.eachCell((cell, colNum) => {
+      cell.font = { name: "Calibri", size: 11, bold: true, color: { argb: "FF0F2942" } };
+      cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFFEF08A" } };
+      cell.border = {
+        top: { style: "medium", color: { argb: "FF0F2942" } },
+        bottom: { style: "double", color: { argb: "FF0F2942" } },
+        left: thinBorder.left,
+        right: thinBorder.right
+      };
+      cell.alignment = { vertical: "middle", horizontal: colNum === 8 ? "right" : (colNum === 7 ? "right" : "left") };
+      if (colNum === 8) cell.numFmt = "#,##0";
+    });
+    tRow.height = 24;
 
-    const buf = await wb.xlsx.writeBuffer();
-    const blob = new Blob([buf], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
+    ws.autoFilter = { from: "A6", to: "I6" };
+    ws.columns = [
+      { width: 6 }, { width: 16 }, { width: 16 }, { width: 18 },
+      { width: 13 }, { width: 10 }, { width: 24 }, { width: 14 }, { width: 34 }
+    ];
+
+    // SHEET 2: REKAP PER KATEGORI
+    const wsRekap = wb.addWorksheet("Rekap per Kategori");
+    wsRekap.mergeCells("A1:D1");
+    const rTitle = wsRekap.getCell("A1");
+    rTitle.value = "REKAPITULASI DOWNTIME PER KATEGORI";
+    rTitle.font = { name: "Calibri", size: 14, bold: true, color: { argb: "FFFFFFFF" } };
+    rTitle.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FF0F2942" } };
+    rTitle.alignment = { vertical: "middle", horizontal: "center" };
+    wsRekap.getRow(1).height = 30;
+
+    wsRekap.mergeCells("A2:D2");
+    const rSub = wsRekap.getCell("A2");
+    rSub.value = `Periode: ${periodeText}`;
+    rSub.font = { name: "Calibri", size: 10, italic: true, color: { argb: "FFE2E8F0" } };
+    rSub.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FF0369A1" } };
+    rSub.alignment = { vertical: "middle", horizontal: "center" };
+    wsRekap.getRow(2).height = 20;
+
+    wsRekap.getRow(3).height = 8;
+    const rhRow = wsRekap.getRow(4);
+    ["Kategori Downtime", "Jumlah Kejadian", "Total Durasi (mnt)", "Persentase"].forEach((h, i) => {
+      const c = rhRow.getCell(i + 1);
+      c.value = h;
+      c.font = { name: "Calibri", size: 11, bold: true, color: { argb: "FFFFFFFF" } };
+      c.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FF1E3A5F" } };
+      c.alignment = { vertical: "middle", horizontal: i === 0 ? "left" : "right" };
+      c.border = thinBorder;
+    });
+    rhRow.height = 24;
+
+    const katMap = {};
+    rows.forEach(d => {
+      if (!katMap[d.kategori]) katMap[d.kategori] = { count: 0, durasi: 0 };
+      katMap[d.kategori].count += 1;
+      katMap[d.kategori].durasi += Number(d.durasi || 0);
+    });
+    const katSorted = Object.entries(katMap).sort((a, b) => b[1].durasi - a[1].durasi);
+
+    katSorted.forEach(([kat, info], idx) => {
+      const r = wsRekap.addRow([kat, info.count, info.durasi, totalMenit > 0 ? info.durasi / totalMenit : 0]);
+      r.eachCell((cell, colNum) => {
+        cell.font = { name: "Calibri", size: 10, color: { argb: "FF0F172A" } };
+        cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: idx % 2 === 1 ? "FFF1F5F9" : "FFFFFFFF" } };
+        cell.border = thinBorder;
+        cell.alignment = { vertical: "middle", horizontal: colNum === 1 ? "left" : "right" };
+        if (colNum === 2 || colNum === 3) cell.numFmt = "#,##0";
+        if (colNum === 4) cell.numFmt = "0.0%";
+      });
+      r.height = 20;
+    });
+
+    wsRekap.columns = [{ width: 28 }, { width: 18 }, { width: 20 }, { width: 14 }];
+
+    const buffer = await wb.xlsx.writeBuffer();
+    const blob = new Blob([buffer], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
+    const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
-    a.href = URL.createObjectURL(blob);
-    a.download = `OEE_SPV_${expTgl}_S${expShift}.xlsx`;
+    const suffix = (dari || sampai) ? `${dari || "awal"}_sd_${sampai || "skrg"}` : todayStr();
+    a.href = url;
+    a.download = `Riwayat_Downtime_GMK_${suffix}.xlsx`;
+    document.body.appendChild(a);
     a.click();
-    URL.revokeObjectURL(a.href);
-    toast(`Export Excel OEE SPV (${expTgl} Shift ${expShift}) selesai.`);
+    a.remove();
+    URL.revokeObjectURL(url);
+    toast(`Export berhasil: ${rows.length} baris downtime.`);
   });
 
-  // Filter listeners for Riwayat Foreman & Downtime
-  ["rfFilterTgl", "rfFilterShift", "rfFilterForeman", "rfFilterMesin", "rfFilterStatus"].forEach(id =>
-    document.getElementById(id)?.addEventListener("change", renderRiwayatForeman)
-  );
-  document.getElementById("rfSearch")?.addEventListener("input", renderRiwayatForeman);
-  document.getElementById("btnRfReset")?.addEventListener("click", () => {
-    ["rfFilterTgl", "rfFilterShift", "rfFilterForeman", "rfFilterMesin", "rfFilterStatus", "rfSearch"].forEach(id => {
-      const el = document.getElementById(id);
-      if (el) el.value = "";
-    });
-    renderRiwayatForeman();
-  });
-  ["dtFilterDari", "dtFilterSampai", "dtFilterMesin", "dtFilterKategori"].forEach(id =>
-    document.getElementById(id)?.addEventListener("change", renderDowntimeTab)
-  );
-  document.getElementById("btnDtResetFilter")?.addEventListener("click", () => {
-    ["dtFilterDari", "dtFilterSampai", "dtFilterMesin", "dtFilterKategori"].forEach(id => {
-      const el = document.getElementById(id);
-      if (el) el.value = "";
-    });
-    renderDowntimeTab();
-  });
-
-    loadLocal();
-  renderAll();
   initFirebase();
-  document.getElementById("matrixPrevSearch")?.focus({ preventScroll: true });
+
+  const escapeHtml = value => String(value ?? "").replace(/[&<>"']/g, ch => ({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;", "'":"&#39;"}[ch]));
+
+  // Riwayat upload JPT (tersimpan pada browser/perangkat ini)
+  const JPT_HISTORY_KEY = `${DB_PREFIX}_jpt_upload_history_v1`;
+  let jptUploadHistory = [];
+  try { jptUploadHistory = JSON.parse(localStorage.getItem(JPT_HISTORY_KEY) || "[]"); } catch { jptUploadHistory=[]; }
+  function renderJptUploadHistory(){
+    const el=document.getElementById("jptUploadHistory"); if(!el)return;
+    el.innerHTML=jptUploadHistory.length ? jptUploadHistory.slice().reverse().map(h=>`<tr><td>${escapeHtml(h.date)}</td><td>${escapeHtml(h.file)}</td><td>${h.count}</td><td>${escapeHtml(h.by)}</td></tr>`).join("") : '<tr><td colspan="4">Belum ada riwayat upload.</td></tr>';
+  }
+  renderJptUploadHistory();
+
+  // ================= MATRIX CUCI PRODUK ==================
+  const MATRIX_STORE_KEY = `${DB_PREFIX}_matrix_data_v1`;
+  const MATRIX_HISTORY_KEY = `${DB_PREFIX}_matrix_history_v1`;
+  let matrixData = null;
+  let matrixHistory = [];
+  const matrixNorm = v => String(v ?? "").replace(/\u00a0/g," ").replace(/\s+/g," ").trim().toLowerCase();
+  function matrixLoadSaved(){
+    try { matrixData = JSON.parse(localStorage.getItem(MATRIX_STORE_KEY) || "null"); } catch { matrixData=null; }
+    try { matrixHistory = JSON.parse(localStorage.getItem(MATRIX_HISTORY_KEY) || "[]"); } catch { matrixHistory=[]; }
+    renderMatrix();
+  }
+  function renderMatrix(){
+    const prev=document.getElementById("matrixPrev"), next=document.getElementById("matrixNext");
+    const keepP=prev.value, keepN=next.value;
+    const names=matrixData?.productLabels || matrixData?.products || [];
+    function fillProductSelect(select, search, keepValue, label){
+      const q=matrixNorm(search.value);
+      const filtered=names.map((name,index)=>({name,index})).filter(x=>!q || matrixNorm(x.name).includes(q));
+      select.innerHTML='<option value="">'+(q ? `-- ${filtered.length} produk ditemukan --` : `-- Pilih ${label} --`)+'</option>'+filtered.map(x=>`<option value="${x.index}">${escapeHtml(x.name)}</option>`).join("");
+      if(keepValue && filtered.some(x=>String(x.index)===keepValue)) select.value=keepValue;
+    }
+    fillProductSelect(prev,document.getElementById("matrixPrevSearch"),keepP,"produk sebelumnya");
+    fillProductSelect(next,document.getElementById("matrixNextSearch"),keepN,"produk berikutnya");
+    const info=document.getElementById("matrixInfo");
+    info.textContent=matrixData ? `${matrixData.products.length} produk tersedia · Sumber: ${matrixData.fileName}` : "Belum ada data matrix yang dimuat.";
+    const body=document.getElementById("matrixHistory");
+    const latestUpload=matrixHistory.length ? matrixHistory[matrixHistory.length-1] : null;
+    body.innerHTML=latestUpload ? `<tr><td>${escapeHtml(latestUpload.date)}</td><td>${escapeHtml(latestUpload.file)}</td><td>${latestUpload.count}</td><td>${escapeHtml(latestUpload.by)}</td></tr>` : '<tr><td colspan="4">Belum ada riwayat upload.</td></tr>';
+    updateMatrixResult();
+  }
+  function updateMatrixResult(){
+    const a=document.getElementById("matrixPrev").value, b=document.getElementById("matrixNext").value, el=document.getElementById("matrixResult");
+    el.style.removeProperty("background"); el.style.removeProperty("border-color"); el.style.removeProperty("border"); el.style.removeProperty("color");
+    if(a===""||b===""){el.className="notice";el.textContent="Pilih kedua produk untuk melihat hasil matrix.";return;}
+    const code=matrixData?.values?.[Number(a)]?.[Number(b)] || "";
+    if(/^L/i.test(code)){el.className="notice ok";el.textContent="LANJUT PROSES";}
+    else {el.className="notice";el.style.background="var(--err-bg)";el.style.borderColor="var(--danger)";el.style.color="var(--err-text)";el.textContent="WAJIB CLEANING";}
+  }
+  document.getElementById("matrixPrev").addEventListener("change",updateMatrixResult);
+  document.getElementById("matrixNext").addEventListener("change",updateMatrixResult);
+  document.getElementById("matrixPrevSearch").addEventListener("input",()=>{const s=document.getElementById("matrixPrev");s.value="";renderMatrix();});
+  document.getElementById("matrixNextSearch").addEventListener("input",()=>{const s=document.getElementById("matrixNext");s.value="";renderMatrix();});
+  document.getElementById("btnMatrixReset").addEventListener("click",()=>{document.getElementById("matrixPrev").value="";document.getElementById("matrixNext").value="";document.getElementById("matrixPrevSearch").value="";document.getElementById("matrixNextSearch").value="";renderMatrix();});
+  document.getElementById("matrixFile").addEventListener("change",async e=>{
+    const file=e.target.files?.[0]; if(!file)return;
+    try{
+      if(!(await confirmYesNo(`Upload file matrix "${file.name}" dan mengganti data matrix aktif?`,"Konfirmasi Upload Matrix"))){e.target.value="";return;}
+      const wb=XLSX.read(await file.arrayBuffer(),{type:"array"});
+      const sheetName="Matriks Cuci Produksi";
+      const ws=wb.Sheets[sheetName];
+      if(!ws) throw new Error(`Sheet "${sheetName}" tidak ditemukan. Pastikan nama sheet sesuai.`);
+      const rows=XLSX.utils.sheet_to_json(ws,{header:1,raw:false,defval:""});
+      const headers=[]; let group="";
+      for(let c=2;c<(rows[12]||[]).length;c++){
+        if(String(rows[12][c]||"").trim()) group=String(rows[12][c]).trim();
+        const sub=String(rows[13]?.[c]||"").trim();
+        headers.push([group,sub].filter(Boolean).join(" ").replace(/\s+/g," ").trim());
+      }
+      const products=[], productLabels=[], values=[]; let sourceGroup="";
+      for(let r=14;r<rows.length;r++){
+        const groupCell=String(rows[r]?.[0]||"").trim(); if(groupCell) sourceGroup=groupCell;
+        const group=sourceGroup, sub=String(rows[r]?.[1]||"").trim();
+        const rowMarker=matrixNorm([groupCell,sub].join(" "));
+        if(/\b(catatan|simbol|keterangan|warna)\b/.test(rowMarker) || rowMarker.includes("menunggu hasil trial")) break;
+        const name=[group,sub].filter(Boolean).join(" ").replace(/\s+/g," ").trim();
+        if(!name) continue;
+        products.push(name);
+        productLabels.push(name);
+        values.push(headers.map((_,j)=>String(rows[r]?.[j+2]||"").trim().toUpperCase()));
+      }
+      if(!products.length||!headers.length) throw new Error("Data produk pada sheet matrix tidak terbaca.");
+      const destIndex=new Map(); headers.forEach((h,i)=>{if(h&&!destIndex.has(matrixNorm(h)))destIndex.set(matrixNorm(h),i);});
+      const normalizedProducts=products.map(matrixNorm);
+      const aligned=products.map((_,i)=>normalizedProducts.map(n=>{const j=destIndex.get(n);return j===undefined?"":values[i][j]||"";}));
+      const cleanProducts=products;
+      matrixData={products:cleanProducts,productLabels,values:aligned,fileName:file.name,uploadedAt:new Date().toISOString()};
+      localStorage.setItem(MATRIX_STORE_KEY,JSON.stringify(matrixData));
+      matrixHistory=[{date:new Date().toLocaleString("id-ID"),file:file.name,count:cleanProducts.length,by:getUploaderName()||"Pengguna"}];
+      localStorage.setItem(MATRIX_HISTORY_KEY,JSON.stringify(matrixHistory));
+      renderMatrix();
+      toast(`Matrix berhasil diunggah: ${cleanProducts.length} produk.`);
+    }catch(err){console.error(err);toast("Upload matrix gagal: "+(err.message||err));}
+    finally{e.target.value="";}
+  });
+  document.getElementById("btnMatrixDelete").addEventListener("click",async()=>{
+    if(!matrixData){toast("Data matrix sudah kosong.");return;}
+    if(!(await confirmYesNo("Hapus seluruh data matrix aktif? Riwayat upload tetap disimpan.","Konfirmasi Hapus Matrix")))return;
+    matrixData=null;localStorage.removeItem(MATRIX_STORE_KEY);renderMatrix();
+    toast("Data matrix aktif berhasil dihapus.");
+  });
+  matrixLoadSaved();
+
 </script>
 </body>
 </html>
