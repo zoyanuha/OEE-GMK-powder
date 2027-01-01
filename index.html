@@ -543,6 +543,11 @@
     </div>
     <div id="jprReminder" class="notice hidden"></div>
     <div class="kpi-grid" id="jprKpi"></div>
+    <div class="card" style="margin-top:12px">
+      <h3>Riwayat Upload JPR (Terakhir)</h3>
+      <div class="table-wrap"><table><thead><tr><th>Tanggal &amp; Jam</th><th>Nama File</th><th>Jumlah Baris</th><th>Diunggah oleh</th></tr></thead>
+      <tbody id="jprUploadHistory"><tr><td colspan="4">Belum ada riwayat upload.</td></tr></tbody></table></div>
+    </div>
     <div class="card">
       <div class="table-wrap"><table id="jprTable"><thead><tr>
         <th>No BOR</th><th>Mesin / Produk</th><th>No Batch</th><th class="right">Qty (Kg)</th><th class="right">Qty Karton</th><th>Rencana Kemas</th><th>Status</th>
@@ -788,7 +793,7 @@
   <section id="tab-spv" class="tab-panel hidden">
     <div class="card">
       <h2>Export Excel OEE SPV</h2>
-      <p style="color:var(--muted);margin-top:-4px">Laporan aktual harian yang ditarik dari data Foreman, mencakup Shift 1, Shift 2, dan Shift 3 dalam satu sheet.</p>
+      <p style="color:var(--muted);margin-top:-4px">Laporan aktual harian dari data Foreman. Monitoring menampilkan Shift 1, Shift 2, dan Shift 3 dalam satu dashboard; kolom Shift tetap dicantumkan pada setiap aktivitas.</p>
       <div class="grid-3">
         <div><label>Tanggal Laporan</label><input type="date" id="expTgl" /></div>
         <div><label>Building</label><input type="text" id="expBuilding" value="D" /></div>
@@ -799,6 +804,7 @@
 
     <div class="card">
       <h2>Monitoring Batch dan Hasil Produksi</h2>
+      <p style="color:var(--muted);margin-top:-4px">Tanggal mengikuti pilihan Tanggal Laporan di atas. Seluruh shift ditampilkan bersama, tetapi identitas Shift pada setiap baris tetap dipertahankan.</p>
       <div class="kpi-grid" id="spvMonitorKpi"></div>
       <div class="table-wrap"><table id="spvMonitorTable"><thead><tr>
         <th>Tanggal</th><th>Shift</th><th>No BOR</th><th>No Batch</th><th>Produk</th><th>Mesin</th><th>Foreman</th><th>Status Batch</th>
@@ -1502,20 +1508,45 @@
     return "99999999";
   }
 
+  function shiftBerikutnya(tanggal, shift) {
+    const sh = Number(shift || 0);
+    let nextShift = sh >= 3 ? 1 : sh + 1;
+    let nextDate = String(tanggal || todayStr()).slice(0, 10);
+    if (sh >= 3) {
+      const d = new Date(`${nextDate}T12:00:00`);
+      d.setDate(d.getDate() + 1);
+      nextDate = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+    }
+    return { tanggal: nextDate, shift: nextShift };
+  }
+
+  function getBatchStatusLabel(b) {
+    if (b.status_hold === "Hold" || b.hasil === "Hold") return "Hold";
+    if (b.is_ended === true || (b.is_ended === undefined && Boolean(b.selesai) && b.hasil === "OK")) return "Ended";
+
+    // Gunakan catatan hasil shift terakhir sebagai acuan shift berikutnya.
+    const logs = state.hasil_shift
+      .filter(h => h.batch_id === b.id && h.lanjut_shift === true)
+      .sort((a, z) => `${String(a.tanggal || "").slice(0,10)}|${String(a.shift || 0).padStart(2,"0")}`
+        .localeCompare(`${String(z.tanggal || "").slice(0,10)}|${String(z.shift || 0).padStart(2,"0")}`));
+    const last = logs[logs.length - 1];
+    const baseDate = last?.tanggal || b.tanggal;
+    const baseShift = Number(last?.shift || b.shift || 0);
+    if (b.lanjut_shift && baseShift >= 1 && baseShift <= 3) {
+      const next = shiftBerikutnya(baseDate, baseShift);
+      return `Lanjut Proses – Shift ${next.shift} (${fmtDateId(next.tanggal)})`;
+    }
+    return b.status_hold === "Hold" ? "Hold" : "Belum selesai";
+  }
+
   function buildBatchStatusMap() {
     const map = {};
-    const rank = { "Belum dikerjakan": 0, "Belum selesai": 1, "Not OK": 2, "Ended": 3 };
+    const rank = label => label === "Ended" ? 3 : label === "Hold" || label === "Not OK" ? 2 : label.startsWith("Lanjut Proses") || label === "Belum selesai" ? 1 : 0;
     state.batches.forEach(b => {
       const k = batchKey(b.no_batch);
       if (!k) return;
-      const st = b.lanjut_shift
-        ? "Belum selesai"
-        : (b.is_ended === true || (b.is_ended === undefined && b.selesai && b.hasil === "OK")
-            ? "Ended"
-            : (b.status_hold === "Hold" ? "Not OK" : "Belum selesai"));
-      if (!map[k] || (rank[st] ?? 0) >= (rank[map[k]] ?? 0)) {
-        map[k] = st;
-      }
+      const st = getBatchStatusLabel(b);
+      if (!map[k] || rank(st) >= rank(map[k])) map[k] = st;
     });
     return map;
   }
@@ -1535,7 +1566,8 @@
       // Baris Cuci Mesin dari JPT hanya estimasi, bukan transaksi/status produksi.
       if (r.jenis_baris === "estimasi_cuci_mesin") return;
       const st = statusMap[batchKey(r.no_batch)] || "Belum dikerjakan";
-      counts[st] = (counts[st] || 0) + 1;
+      const bucket = st.startsWith("Lanjut Proses") ? "Belum selesai" : st;
+      counts[bucket] = (counts[bucket] || 0) + 1;
     });
     document.getElementById("jptKpi").innerHTML = Object.entries(counts)
       .map(([k, v]) => `<div class="kpi"><div class="lbl">${k}</div><div class="val">${v}</div></div>`).join("");
@@ -1570,7 +1602,7 @@
       }
       const stApp = statusMap[batchKey(r.no_batch)] || "Belum dikerjakan";
       const stLabel = r.status_por ? `${stApp} (${r.status_por})` : stApp;
-      const pill = stApp === "Ended" ? "pill-ok" : stApp === "Belum selesai" ? "pill-warn" : "pill-info";
+      const pill = stApp === "Ended" ? "pill-ok" : stApp === "Hold" || stApp === "Not OK" ? "pill-err" : stApp.startsWith("Lanjut Proses") || stApp === "Belum selesai" ? "pill-warn" : "pill-info";
       const porVal = r.no_por || cariPor(r.no_batch) || "-";
       const waktuVal = formatWaktuExcel(r.waktu);
       const matchBatch = state.batches.find(b => normalizeBatchKey(b.no_batch) === normalizeBatchKey(r.no_batch) && b.produk);
@@ -1628,7 +1660,8 @@
     const counts = { "Belum dikerjakan": 0, "Belum selesai": 0, "Ended": 0 };
     rows.forEach(r => {
       const st = statusMap[batchKey(r.no_batch)] || "Belum dikerjakan";
-      counts[st] = (counts[st] || 0) + 1;
+      const bucket = st.startsWith("Lanjut Proses") ? "Belum selesai" : st;
+      counts[bucket] = (counts[bucket] || 0) + 1;
     });
     document.getElementById("jprKpi").innerHTML = Object.entries(counts)
       .map(([k, v]) => `<div class="kpi"><div class="lbl">${k}</div><div class="val">${v}</div></div>`).join("");
@@ -1865,12 +1898,13 @@
   }
 
   function renderSpv() {
-    const rows = state.batches.map(b => {
+    // Satu dashboard harian untuk seluruh shift; identitas shift tetap tampil per baris.
+    const tanggalMonitor = document.getElementById("expTgl")?.value || todayStr();
+    const rows = state.batches
+      .filter(b => String(b.tanggal || "").slice(0, 10) === tanggalMonitor)
+      .map(b => {
       const m = hitungMetrik(b);
-      let status = "Belum selesai";
-      if (b.status_hold === "Hold" || b.hasil === "Hold") status = "Hold";
-      else if (b.is_ended === true || (b.is_ended === undefined && Boolean(b.selesai) && b.hasil === "OK")) status = "Ended";
-      else if (b.lanjut_shift) status = "Lanjut shift";
+      const status = getBatchStatusLabel(b);
       return { b, m, status };
     }).sort((a,b) => `${b.b.tanggal||""}|${b.b.shift||""}`.localeCompare(`${a.b.tanggal||""}|${a.b.shift||""}`));
 
@@ -1900,6 +1934,7 @@
   ["sesiTanggal", "jptFilterTgl", "expTgl"].forEach(id => {
     document.getElementById(id).value = today;
   });
+  document.getElementById("expTgl").addEventListener("change", renderSpv);
   ["inMesin"].forEach(id => {
     document.getElementById(id).innerHTML = MESIN.map(m => `<option value="${m}">${m}</option>`).join("");
   });
@@ -2443,6 +2478,9 @@
       docs.forEach(d => { d.revisi = nextJprRev; d.jam_upload = jamJpr; d.upload_by = uploaderJpr; d.uploader_role = roleJpr; });
       await clearCollectionChunked("jpr_baris", 400);
       await putDocsChunked("jpr_baris", docs, 400);
+      jprLatestUpload = { date: new Date().toLocaleString("id-ID"), file: file.name, count: docs.length, by: getUploaderName() || "Pengguna" };
+      localStorage.setItem(JPR_HISTORY_KEY, JSON.stringify(jprLatestUpload));
+      renderJprUploadHistory();
       toast(`${docs.length} baris JPR berhasil diimpor dari "${sheetName}"${truncated ? " (terpotong batas aman)" : ""}.`);
     } catch (err) {
       console.error(err);
@@ -2901,9 +2939,25 @@
   try { jptUploadHistory = JSON.parse(localStorage.getItem(JPT_HISTORY_KEY) || "[]"); } catch { jptUploadHistory=[]; }
   function renderJptUploadHistory(){
     const el=document.getElementById("jptUploadHistory"); if(!el)return;
-    el.innerHTML=jptUploadHistory.length ? jptUploadHistory.slice().reverse().map(h=>`<tr><td>${escapeHtml(h.date)}</td><td>${escapeHtml(h.file)}</td><td>${h.count}</td><td>${escapeHtml(h.by)}</td></tr>`).join("") : '<tr><td colspan="4">Belum ada riwayat upload.</td></tr>';
+    const latestUpload = jptUploadHistory.length ? jptUploadHistory[jptUploadHistory.length - 1] : null;
+    el.innerHTML = latestUpload
+      ? `<tr><td>${escapeHtml(latestUpload.date)}</td><td>${escapeHtml(latestUpload.file)}</td><td>${Number(latestUpload.count || 0)}</td><td>${escapeHtml(latestUpload.by)}</td></tr>`
+      : '<tr><td colspan="4">Belum ada riwayat upload.</td></tr>';
   }
   renderJptUploadHistory();
+
+  // Riwayat upload JPR: tampilkan hanya upload terbaru agar halaman tetap ringkas.
+  const JPR_HISTORY_KEY = `${DB_PREFIX}_jpr_upload_history_latest_v1`;
+  let jprLatestUpload = null;
+  try { jprLatestUpload = JSON.parse(localStorage.getItem(JPR_HISTORY_KEY) || "null"); } catch { jprLatestUpload = null; }
+  function renderJprUploadHistory(){
+    const el = document.getElementById("jprUploadHistory");
+    if (!el) return;
+    el.innerHTML = jprLatestUpload
+      ? `<tr><td>${escapeHtml(jprLatestUpload.date)}</td><td>${escapeHtml(jprLatestUpload.file)}</td><td>${Number(jprLatestUpload.count || 0)}</td><td>${escapeHtml(jprLatestUpload.by)}</td></tr>`
+      : '<tr><td colspan="4">Belum ada riwayat upload.</td></tr>';
+  }
+  renderJprUploadHistory();
 
   // ================= MATRIX CUCI PRODUK ==================
   const MATRIX_STORE_KEY = `${DB_PREFIX}_matrix_data_v1`;
