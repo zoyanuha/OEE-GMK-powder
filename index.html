@@ -775,28 +775,6 @@
 
   <!-- TAB: HASIL OEE -->
   <section id="tab-oee" class="tab-panel hidden">
-    <div class="card">
-      <h2>Filter Hasil OEE</h2>
-      <div class="grid-3">
-        <div>
-          <label>Tanggal</label>
-          <input type="date" id="oeeFilterTgl" />
-        </div>
-        <div>
-          <label>Shift</label>
-          <select id="oeeFilterShift">
-            <option value="">Semua shift</option>
-            <option value="1">Shift 1 (06-14)</option>
-            <option value="2">Shift 2 (14-22)</option>
-            <option value="3">Shift 3 (22-06)</option>
-          </select>
-        </div>
-        <div style="display:flex;align-items:flex-end;gap:8px;flex-wrap:wrap;">
-          <button type="button" class="btn btn-secondary btn-sm" id="btnOeeReset">↻ Reset Filter</button>
-          <span id="oeeFilterInfo" style="font-size:0.82rem;color:var(--muted);"></span>
-        </div>
-      </div>
-    </div>
     <div class="kpi-grid" id="oeeKpi"></div>
     <div class="card">
       <h2>Total Downtime per Kategori (menit)</h2>
@@ -1153,66 +1131,20 @@
     return r ? Number(r.std_jam) : 0;
   }
 
-  function getRunningMinutesSpv(b, dt) {
-    const logs = state.hasil_shift.filter(h => h.batch_id === b.id);
-    const explicitLogRun = logs.reduce((s, h) => s + Number(h.running_minutes ?? h.run_minutes ?? h.run_min ?? 0), 0);
-    if (explicitLogRun > 0) return Math.max(explicitLogRun - dt, 0);
-    if (b.mulai && b.selesai && String(b.mulai).includes(":") && String(b.selesai).includes(":")) {
-      const [h1, m1] = String(b.mulai).split(":").map(Number);
-      const [h2, m2] = String(b.selesai).split(":").map(Number);
-      if ([h1, m1, h2, m2].every(Number.isFinite)) {
-        let diff = (h2 * 60 + m2) - (h1 * 60 + m1);
-        if (diff <= 0) diff += 1440;
-        const ist = logs.reduce((s, h) => s + Number(h.istirahat || 0), 0);
-        return Math.max(diff - ist - dt, 0);
-      }
-    }
-    const cycle = Number(b.cycle || 0);
-    return cycle > 0 ? Math.max(cycle - dt, 0) : 0;
-  }
-
   function hitungMetrik(b) {
     const dt = state.downtimes.filter(d => d.batch_id === b.id).reduce((s, d) => s + Number(d.durasi || 0), 0);
-    const runMin = getRunningMinutesSpv(b, dt);
-    const cycle = Number(b.cycle || 0) > 0 ? Number(b.cycle || 0) : (runMin + dt);
+    const cycle = Number(b.cycle || 0);
     const total = Number(b.total || 0);
     const waste = Number(b.waste || 0);
-    const wastePm = Number(b.waste_pm || 0);
-    const targetShift = Number(b.target || 0);
     const std = Number(b.std_jam || cariStandar(b.mesin, b.produk) || 0);
-
-    // Ikuti pola existing OEE SPV (sheet 22 Des):
-    // - Target/running (kg) = (Target/Shift / 8 jam / 60 mnt) * runMin  (atau std * runMin/60 jika std_jam tersedia)
-    // - A % = (runMin / cycle) * 100 (fallback 100% jika ada running hour & belum ada cycle/dt)
-    // - P % = total / targetRunning (fallback total / targetShift jika runMin 0)
-    // - Q % = (total - waste) / total (fallback (total - waste - wastePm)/total)
-    // - OEE % = (A * P * Q) / 10000
-    const good = Math.max(total - waste, 0);
-    const stdOut = targetShift > 0
-      ? (targetShift / 8 / 60) * runMin
-      : (std > 0 ? std * (runMin / 60) : 0);
-
-    const A = cycle > 0
-      ? Math.min(Math.max((runMin / cycle) * 100, 0), 100)
-      : (runMin > 0 ? 100 : null);
-
-    let P = null;
-    if (stdOut > 0 && total > 0) {
-      P = (total / stdOut) * 100;
-    } else if (targetShift > 0 && total > 0) {
-      P = (total / targetShift) * 100;
-    }
-
-    const Q = total > 0
-      ? Math.min(Math.max((good / total) * 100, 0), 100)
-      : null;
-
-    const OEE = (A !== null && P !== null && Q !== null)
-      ? (A * P * Q) / 10000
-      : null;
-
-    const yieldPct = total > 0 ? (total - waste - wastePm) / total : null;
-    return { dt, runMin, good, stdOut, A, P, Q, OEE, yieldPct };
+    const runMin = Math.max(cycle - dt, 0);
+    const good = total - waste;
+    const stdOut = std > 0 ? std * (runMin / 60) : 0;
+    const A = cycle > 0 ? (runMin / cycle) * 100 : null;
+    const P = stdOut > 0 ? (total / stdOut) * 100 : null;
+    const Q = total > 0 ? (good / total) * 100 : null;
+    const OEE = (A !== null && P !== null && Q !== null) ? (A * P * Q) / 10000 : null;
+    return { dt, runMin, good, stdOut, A, P, Q, OEE };
   }
 
   // Safe Excel reader: Web Worker anti-freeze + sheetRows limit
@@ -1953,24 +1885,7 @@
   }
 
   function renderOee() {
-    const fTgl = document.getElementById("oeeFilterTgl")?.value || "";
-    const fShift = document.getElementById("oeeFilterShift")?.value || "";
-
-    const baseRows = state.batches.filter(b => b.jenis_input !== "cuci_mesin" && (b.hasil === "OK" || Number(b.total || 0) > 0) && (b.selesai || b.status === "Menunggu" || b.is_ended));
-    const rows = baseRows.filter(b => {
-      const tgl = String(b.tanggal || "").slice(0, 10);
-      if (fTgl && tgl !== fTgl) return false;
-      if (fShift && String(b.shift || "") !== fShift) return false;
-      return true;
-    });
-
-    const infoEl = document.getElementById("oeeFilterInfo");
-    if (infoEl) {
-      const labelTgl = fTgl ? fmtDateId(fTgl) : "Semua tanggal";
-      const labelShift = fShift ? `Shift ${fShift}` : "Semua shift";
-      infoEl.textContent = `${labelTgl} · ${labelShift} (${rows.length} batch)`;
-    }
-
+    const rows = state.batches.filter(b => b.hasil === "OK" && b.selesai);
     let sumRun = 0, sumCyc = 0, sumGood = 0, sumTot = 0, sumStd = 0, sumTotP = 0;
     const dtMap = {};
     rows.forEach(b => {
@@ -1978,12 +1893,7 @@
       sumRun += m.runMin; sumCyc += Number(b.cycle || 0);
       sumGood += m.good; sumTot += Number(b.total || 0);
       if (m.stdOut > 0) { sumStd += m.stdOut; sumTotP += Number(b.total || 0); }
-      state.downtimes.filter(d => {
-        if (d.batch_id !== b.id) return false;
-        if (fTgl && String(d.tanggal || "").slice(0, 10) !== fTgl) return false;
-        if (fShift && String(d.shift || "") !== fShift) return false;
-        return true;
-      }).forEach(d => {
+      state.downtimes.filter(d => d.batch_id === b.id).forEach(d => {
         dtMap[d.kategori] = (dtMap[d.kategori] || 0) + Number(d.durasi || 0);
       });
     });
@@ -1998,7 +1908,7 @@
 
     document.querySelector("#oeeTable tbody").innerHTML = rows.map(b => {
       const m = hitungMetrik(b);
-      return `<tr><td>${b.no_por||"-"}</td><td>${b.no_batch}</td><td>${b.produk}</td><td>${b.mesin}</td><td><span class="pill ${getBatchStatusLabel(b) === 'Ended' ? 'pill-ok' : (getBatchStatusLabel(b) === 'Hold' ? 'pill-err' : 'pill-warn')}">${getBatchStatusLabel(b)}</span></td><td>${fmtDateId(b.tanggal)}</td><td class="right">${m.A!==null?m.A.toFixed(1)+"%":"-"}</td><td class="right">${m.P!==null?m.P.toFixed(1)+"%":"-"}</td><td class="right">${m.Q!==null?m.Q.toFixed(1)+"%":"-"}</td><td class="right">${m.OEE!==null?m.OEE.toFixed(1)+"%":"-"}</td><td class="right">${Number(b.total||0)}</td><td class="right">${Number(b.waste||0)}</td><td class="right">${m.dt}</td></tr>`;
+      return `<tr><td>${b.no_por||"-"}</td><td>${b.no_batch}</td><td>${b.produk}</td><td>${b.mesin}</td><td>${b.status}</td><td>${fmtDateId(b.tanggal)}</td><td class="right">${m.A!==null?m.A.toFixed(1)+"%":"-"}</td><td class="right">${m.P!==null?m.P.toFixed(1)+"%":"-"}</td><td class="right">${m.Q!==null?m.Q.toFixed(1)+"%":"-"}</td><td class="right">${m.OEE!==null?m.OEE.toFixed(1)+"%":"-"}</td><td class="right">${Number(b.total||0)}</td><td class="right">${Number(b.waste||0)}</td><td class="right">${m.dt}</td></tr>`;
     }).join("") || `<tr><td colspan="13" style="text-align:center;color:var(--muted);">Belum ada batch OK.</td></tr>`;
 
     const ctx = document.getElementById("dtChart");
@@ -2069,14 +1979,7 @@
       document.getElementById(`tab-${btn.dataset.tab}`).classList.remove("hidden");
       if (btn.dataset.tab === "riwayat-foreman") renderRiwayatForeman();
       else if (btn.dataset.tab === "downtime") renderDowntime();
-      else if (btn.dataset.tab === "oee") {
-        const oeeTglEl = document.getElementById("oeeFilterTgl");
-        if (oeeTglEl && !oeeTglEl.dataset.init && !oeeTglEl.value) {
-          oeeTglEl.value = document.getElementById("sesiTanggal")?.value || todayStr();
-          oeeTglEl.dataset.init = "1";
-        }
-        renderOee();
-      }
+      else if (btn.dataset.tab === "oee") renderOee();
       else if (btn.dataset.tab === "spv") renderSpv();
       else if (btn.dataset.tab === "jpt") renderJpt();
       else if (btn.dataset.tab === "jpr") renderJpr();
@@ -2915,7 +2818,7 @@
 
         if (colNum === 6) cell.numFmt = "0.00";
         else if ([7, 8, 9, 10, 12, 13, 18].includes(colNum)) cell.numFmt = "#,##0.0";
-        else if ([11, 14, 15, 16, 17, 19].includes(colNum)) cell.numFmt = "0.0%";
+        else if ([11, 14, 15, 16, 17, 19].includes(colNum)) cell.numFmt = "0.00%";
 
         if (colNum === 17 && typeof cell.value === "number") {
           cell.font = { name: "Calibri", size: 10, bold: true, color: { argb: cell.value >= 0.75 ? "FF15803D" : (cell.value >= 0.5 ? "FFB45309" : "FFB91C1C") } };
@@ -2932,6 +2835,7 @@
     const endDataRow = startDataRow + detailRows.length - 1;
 
     // Baris Total Detail
+    const totRowNum = endDataRow + 1;
     const totRow = ws.addRow([
       "", "", "", "TOTAL HARIAN", "",
       { formula: `SUM(F${startDataRow}:F${endDataRow})` },
@@ -2947,7 +2851,7 @@
       { formula: `AVERAGE(P${startDataRow}:P${endDataRow})` },
       { formula: `AVERAGE(Q${startDataRow}:Q${endDataRow})` },
       { formula: `SUM(R${startDataRow}:R${endDataRow})` },
-      totalOut > 0 ? (totalOut - totalWasteRm - totalWastePm) / totalOut : null,
+      { formula: `IF(R${totRowNum}>0,(R${totRowNum}-L${totRowNum}-M${totRowNum})/R${totRowNum},0)` },
       "", ""
     ]);
     totRow.eachCell((cell, colNum) => {
@@ -2962,7 +2866,7 @@
       cell.alignment = { vertical: "middle", horizontal: colNum === 4 ? "left" : (colNum >= 6 && colNum <= 19 ? "right" : "center") };
       if (colNum === 6) cell.numFmt = "0.00";
       else if ([7, 8, 9, 10, 12, 13, 18].includes(colNum)) cell.numFmt = "#,##0.0";
-      else if ([11, 14, 15, 16, 17, 19].includes(colNum)) cell.numFmt = "0.0%";
+      else if ([11, 14, 15, 16, 17, 19].includes(colNum)) cell.numFmt = "0.00%";
     });
     totRow.height = 25;
 
@@ -3123,17 +3027,6 @@
   guardActionButton("btnSimpanHasil", "Apakah Anda ingin menyimpan data ini?", "Konfirmasi Simpan Data");
   guardActionButton("btnSimpanDt", "Simpan data downtime batch ini?", "Konfirmasi Simpan Downtime");
   guardActionButton("btnExportXlsx", "Ekspor laporan Excel OEE SPV (.xlsx)?", "Konfirmasi Ekspor Excel");
-
-  // Filter Hasil OEE (Tanggal & Shift)
-  document.getElementById("oeeFilterTgl")?.addEventListener("change", renderOee);
-  document.getElementById("oeeFilterShift")?.addEventListener("change", renderOee);
-  document.getElementById("btnOeeReset")?.addEventListener("click", () => {
-    const tglEl = document.getElementById("oeeFilterTgl");
-    const shEl = document.getElementById("oeeFilterShift");
-    if (tglEl) { tglEl.value = ""; tglEl.dataset.init = "1"; }
-    if (shEl) shEl.value = "";
-    renderOee();
-  });
 
   // Filter Riwayat Input Foreman
   ["rfFilterTgl", "rfFilterShift", "rfFilterForeman", "rfFilterMesin", "rfFilterStatus"].forEach(id => {
