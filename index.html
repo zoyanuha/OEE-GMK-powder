@@ -2788,6 +2788,16 @@
   if (!jprInputEl.dataset.bound) { jprInputEl.dataset.bound = "1"; jprInputEl.addEventListener("change", async e => {
     const file = e.target.files[0];
     if (!file) return;
+    // Samakan alur konfirmasi upload JPR dengan JPT.
+    // Batalkan sebelum file dibaca atau data JPR lama disentuh.
+    const confirmed = await confirmYesNo(
+      `Upload file JPR "${file.name}"? Data JPR aktif akan diganti dengan isi file ini.`,
+      "Konfirmasi Upload JPR"
+    );
+    if (!confirmed) {
+      e.target.value = "";
+      return;
+    }
     e.target.disabled = true;
     toast("Membaca JPR di background (anti-freeze)...");
     try {
