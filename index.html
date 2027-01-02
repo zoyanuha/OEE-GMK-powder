@@ -515,7 +515,7 @@
         </div>
         <div>
           <label>Tanggal JPT</label>
-          <input type="date" id="jptFilterTgl" />
+          <input type="text" id="jptFilterTgl"  inputmode="numeric" placeholder="dd-mm-yyyy" maxlength="10" autocomplete="off" data-dmy-input="1" />
         </div>
         <div>
           <label>Filter Mesin</label>
@@ -548,7 +548,7 @@
         </div>
         <div>
           <label>Tanggal JPR</label>
-          <input type="date" id="jprFilterTgl" />
+          <input type="text" id="jprFilterTgl"  inputmode="numeric" placeholder="dd-mm-yyyy" maxlength="10" autocomplete="off" data-dmy-input="1" />
         </div>
         <div>
           <label>Filter Mesin JPR</label>
@@ -587,7 +587,7 @@
   <div class="session-bar">
     <div>
       <label>Tanggal Shift <span class="req-star">*</span></label>
-      <input type="date" id="sesiTanggal" />
+      <input type="text" id="sesiTanggal"  inputmode="numeric" placeholder="dd-mm-yyyy" maxlength="10" autocomplete="off" data-dmy-input="1" />
     </div>
     <div>
       <label>Shift <span class="req-star">*</span></label>
@@ -696,7 +696,7 @@
       <div class="grid-4">
         <div>
           <label>Tanggal Shift</label>
-          <input type="date" id="rfFilterTgl" />
+          <input type="text" id="rfFilterTgl"  inputmode="numeric" placeholder="dd-mm-yyyy" maxlength="10" autocomplete="off" data-dmy-input="1" />
         </div>
         <div>
           <label>Shift</label>
@@ -764,11 +764,11 @@
       <div class="grid-4">
         <div>
           <label>Dari Tanggal</label>
-          <input type="date" id="dtFilterDari" />
+          <input type="text" id="dtFilterDari"  inputmode="numeric" placeholder="dd-mm-yyyy" maxlength="10" autocomplete="off" data-dmy-input="1" />
         </div>
         <div>
           <label>Sampai Tanggal</label>
-          <input type="date" id="dtFilterSampai" />
+          <input type="text" id="dtFilterSampai"  inputmode="numeric" placeholder="dd-mm-yyyy" maxlength="10" autocomplete="off" data-dmy-input="1" />
         </div>
         <div>
           <label>Filter Mesin</label>
@@ -807,11 +807,11 @@
       <div class="grid-4">
         <div>
           <label>Dari Tanggal</label>
-          <input type="date" id="oeeFilterDari" />
+          <input type="text" id="oeeFilterDari"  inputmode="numeric" placeholder="dd-mm-yyyy" maxlength="10" autocomplete="off" data-dmy-input="1" />
         </div>
         <div>
           <label>Sampai Tanggal</label>
-          <input type="date" id="oeeFilterSampai" />
+          <input type="text" id="oeeFilterSampai"  inputmode="numeric" placeholder="dd-mm-yyyy" maxlength="10" autocomplete="off" data-dmy-input="1" />
         </div>
         <div>
           <label>Mesin</label>
@@ -853,7 +853,7 @@
       <h2>Export Excel OEE SPV</h2>
       <p style="color:var(--muted);margin-top:-4px">Laporan aktual harian dari data Foreman. Monitoring menampilkan Shift 1, Shift 2, dan Shift 3 dalam satu dashboard; kolom Shift tetap dicantumkan pada setiap aktivitas.</p>
       <div class="grid-3">
-        <div><label>Tanggal Laporan</label><input type="date" id="expTgl" /></div>
+        <div><label>Tanggal Laporan</label><input type="text" id="expTgl"  inputmode="numeric" placeholder="dd-mm-yyyy" maxlength="10" autocomplete="off" data-dmy-input="1" /></div>
         <div><label>Building</label><input type="text" id="expBuilding" value="D" /></div>
         <div><label>Group / Nama SPV</label><input type="text" id="expGroup" placeholder="Nama SPV" /></div>
       </div>
@@ -1018,10 +1018,90 @@
     return `${prefix}_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
   }
 
+  function formatDMY(val) {
+    if (!val && val !== 0) return "-";
+    if (val instanceof Date && !Number.isNaN(val.getTime())) {
+      const dd = String(val.getDate()).padStart(2, "0");
+      const mm = String(val.getMonth() + 1).padStart(2, "0");
+      const yyyy = val.getFullYear();
+      return `${dd}-${mm}-${yyyy}`;
+    }
+    if (typeof val === "object" && val !== null) {
+      if (typeof val.toDate === "function") return formatDMY(val.toDate());
+      if (typeof val.seconds === "number") return formatDMY(new Date(val.seconds * 1000));
+    }
+    const s = String(val).trim();
+    if (!s || s === "-") return "-";
+    let m = s.match(/^(\d{4})-(\d{2})-(\d{2})/);
+    if (m) return `${m[3]}-${m[2]}-${m[1]}`;
+    m = s.match(/^(\d{2})[-/](\d{2})[-/](\d{4})$/);
+    if (m) return `${m[1]}-${m[2]}-${m[3]}`;
+    const iso = parseExcelDateToIso(s);
+    if (iso) {
+      const [y, mo, d] = iso.split("-");
+      return `${d}-${mo}-${y}`;
+    }
+    return s;
+  }
+
+  function parseDMYToISO(val) {
+    if (!val && val !== 0) return "";
+    if (val instanceof Date && !Number.isNaN(val.getTime())) {
+      const dd = String(val.getDate()).padStart(2, "0");
+      const mm = String(val.getMonth() + 1).padStart(2, "0");
+      const yyyy = val.getFullYear();
+      return `${yyyy}-${mm}-${dd}`;
+    }
+    if (typeof val === "object" && val !== null) {
+      if (typeof val.toDate === "function") return parseDMYToISO(val.toDate());
+      if (typeof val.seconds === "number") return parseDMYToISO(new Date(val.seconds * 1000));
+    }
+    const s = String(val).trim();
+    if (!s || s === "-") return "";
+    let m = s.match(/^(\d{4})-(\d{2})-(\d{2})/);
+    if (m) return `${m[1]}-${m[2]}-${m[3]}`;
+    m = s.match(/^(\d{2})-(\d{2})-(\d{4})$/);
+    if (m) {
+      const d = Number(m[1]), mo = Number(m[2]), y = Number(m[3]);
+      if (mo >= 1 && mo <= 12 && d >= 1 && d <= 31) {
+        const dt = new Date(Date.UTC(y, mo - 1, d));
+        if (dt.getUTCFullYear() === y && dt.getUTCMonth() === mo - 1 && dt.getUTCDate() === d) {
+          return `${m[3]}-${m[2]}-${m[1]}`;
+        }
+      }
+      return "";
+    }
+    m = s.match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
+    if (m) return parseDMYToISO(`${m[1]}-${m[2]}-${m[3]}`);
+    const excelIso = parseExcelDateToIso(s);
+    if (/^\d{4}-\d{2}-\d{2}$/.test(excelIso)) return excelIso;
+    return "";
+  }
+
+  function toDateObj(val) {
+    const iso = parseDMYToISO(val);
+    if (!iso) return null;
+    const [y, m, d] = iso.split("-").map(Number);
+    const dt = new Date(y, m - 1, d);
+    return Number.isNaN(dt.getTime()) ? null : dt;
+  }
+
+  function getDateInputISO(id) {
+    const el = document.getElementById(id);
+    if (!el) return "";
+    return parseDMYToISO(el.value || "");
+  }
+
+  function setDateInputDMY(id, val) {
+    const el = document.getElementById(id);
+    if (!el) return;
+    if (!val) { el.value = ""; return; }
+    el.value = formatDMY(val);
+  }
+
   function fmtDateId(s) {
-    if (!s) return "-";
-    const [y, m, d] = String(s).slice(0, 10).split("-");
-    return (y && m && d) ? `${d}-${m}-${y}` : s;
+    return formatDMY(s);
+  }-${m}-${y}` : s;
   }
 
   function formatWaktuExcel(val) {
@@ -1858,7 +1938,7 @@
       selMesin.innerHTML = `<option value="">Semua mesin</option>` + MESIN.map(m => `<option value="${m}">${m}</option>`).join("");
     }
 
-    const fTgl = document.getElementById("rfFilterTgl")?.value || "";
+    const fTgl = parseDMYToISO(document.getElementById("rfFilterTgl")?.value || "");
     const fShift = document.getElementById("rfFilterShift")?.value || "";
     const fForeman = document.getElementById("rfFilterForeman")?.value || "";
     const fMesin = document.getElementById("rfFilterMesin")?.value || "";
@@ -1945,8 +2025,8 @@
   }
 
   function getFilteredDowntimes() {
-    const dari = document.getElementById("dtFilterDari")?.value || "";
-    const sampai = document.getElementById("dtFilterSampai")?.value || "";
+    const dari = parseDMYToISO(document.getElementById("dtFilterDari")?.value || "");
+    const sampai = parseDMYToISO(document.getElementById("dtFilterSampai")?.value || "");
     const fMesin = document.getElementById("dtFilterMesin")?.value || "";
     const fKat = document.getElementById("dtFilterKategori")?.value || "";
 
@@ -2007,8 +2087,8 @@
     if (selMesin && selMesin.options.length <= 1) {
       selMesin.innerHTML = `<option value="">Semua mesin</option>` + MESIN.map(m => `<option value="${m}">${m}</option>`).join("");
     }
-    const dari = document.getElementById("oeeFilterDari")?.value || "";
-    const sampai = document.getElementById("oeeFilterSampai")?.value || "";
+    const dari = parseDMYToISO(document.getElementById("oeeFilterDari")?.value || "");
+    const sampai = parseDMYToISO(document.getElementById("oeeFilterSampai")?.value || "");
     const fMesin = document.getElementById("oeeFilterMesin")?.value || "";
     const fShift = document.getElementById("oeeFilterShift")?.value || "";
 
@@ -2270,7 +2350,7 @@
       missing.push(label);
     };
 
-    const tglShift = document.getElementById("sesiTanggal")?.value || "";
+    const tglShift = parseDMYToISO(document.getElementById("sesiTanggal")?.value || "") || "";
     const shiftVal = document.getElementById("sesiShift")?.value || "";
     const foremanVal = (document.getElementById("sesiForeman")?.value || "").trim();
     const hsTotalRaw = document.getElementById("hsTotal")?.value;
@@ -3235,8 +3315,8 @@
     document.getElementById(id)?.addEventListener("change", renderDowntime);
   });
   document.getElementById("btnDtResetFilter")?.addEventListener("click", () => {
-    document.getElementById("dtFilterDari").value = "";
-    document.getElementById("dtFilterSampai").value = "";
+    document.getElementById("dtFilterDari").value = formatDMY("");
+    document.getElementById("dtFilterSampai").value = formatDMY("");
     document.getElementById("dtFilterMesin").value = "";
     document.getElementById("dtFilterKategori").value = "";
     renderDowntime();
@@ -3495,7 +3575,7 @@
     if (b.jenis_input === "cuci_mesin") {
       document.getElementById("modeCuciMesin").checked = true;
       setJenisInputForeman();
-      if (b.tanggal) document.getElementById("sesiTanggal").value = String(b.tanggal).slice(0, 10);
+      if (b.tanggal) document.getElementById("sesiTanggal").value = formatDMY(String(b.tanggal).slice(0, 10));
       if (b.shift) document.getElementById("sesiShift").value = String(b.shift);
       if (b.foreman) document.getElementById("sesiForeman").value = b.foreman;
       document.getElementById("cuciMesin").value = b.mesin || "";
@@ -3505,7 +3585,7 @@
     } else {
       document.getElementById("modeNoBor").checked = true;
       setJenisInputForeman();
-      if (b.tanggal) document.getElementById("sesiTanggal").value = String(b.tanggal).slice(0, 10);
+      if (b.tanggal) document.getElementById("sesiTanggal").value = formatDMY(String(b.tanggal).slice(0, 10));
       if (b.shift) document.getElementById("sesiShift").value = String(b.shift);
       if (b.foreman) document.getElementById("sesiForeman").value = b.foreman;
       document.getElementById("inNoPor").value = b.no_por || "";
@@ -3634,6 +3714,34 @@
   });
   matrixLoadSaved();
 
+
+(function initDMYInputs() {
+  document.addEventListener("input", (e) => {
+    const el = e.target;
+    if (!el || el.dataset?.dmyInput !== "1") return;
+    let digits = el.value.replace(/\D/g, "").slice(0, 8);
+    if (digits.length > 4) {
+      el.value = `${digits.slice(0, 2)}-${digits.slice(2, 4)}-${digits.slice(4)}`;
+    } else if (digits.length > 2) {
+      el.value = `${digits.slice(0, 2)}-${digits.slice(2)}`;
+    } else {
+      el.value = digits;
+    }
+  });
+  document.addEventListener("blur", (e) => {
+    const el = e.target;
+    if (!el || el.dataset?.dmyInput !== "1") return;
+    const raw = el.value.trim();
+    if (!raw) return;
+    const iso = parseDMYToISO(raw);
+    if (iso) {
+      el.value = formatDMY(iso);
+      el.setCustomValidity("");
+    } else {
+      el.setCustomValidity("Format tanggal harus dd-mm-yyyy");
+    }
+  }, true);
+})();
 </script>
 </body>
 </html>
