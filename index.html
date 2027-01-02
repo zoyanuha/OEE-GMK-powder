@@ -296,6 +296,10 @@
     .confirm-box h3 { margin: 0 0 8px; font-size: 1.05rem; color: var(--text); }
     .confirm-box p { margin: 0 0 16px; font-size: 0.9rem; color: var(--muted); }
     .confirm-actions { display: flex; justify-content: flex-end; gap: 10px; }
+    .dt-edit-box { width:100%; max-width:520px; max-height:90vh; overflow:auto; background:var(--surface); border:1px solid var(--border); border-radius:14px; padding:18px 20px; box-shadow:0 20px 45px rgba(0,0,0,.45); }
+    .dt-edit-grid { display:grid; grid-template-columns:1fr 1fr; gap:12px; margin:14px 0; }
+    .dt-edit-grid .full { grid-column:1 / -1; }
+    @media(max-width:520px){ .dt-edit-grid{grid-template-columns:1fr;} .dt-edit-grid .full{grid-column:auto;} }
 
     /* Toggle Switch ERP untuk aksi penentu proses */
     .toggle-group {
@@ -768,7 +772,7 @@
     <div class="card">
       <h2>Daftar Downtime</h2>
       <div class="table-wrap"><table id="dtTable"><thead><tr>
-        <th>No BOR</th><th>No Batch</th><th>Produk</th><th>Mesin</th><th>Tanggal</th><th>Shift</th><th>Kategori</th><th class="right">Durasi (mnt)</th><th>Keterangan</th>
+        <th>No BOR</th><th>No Batch</th><th>Produk</th><th>Mesin</th><th>Tanggal</th><th>Shift</th><th>Kategori</th><th class="right">Durasi (mnt)</th><th>Keterangan</th><th>Aksi</th>
       </tr></thead><tbody></tbody></table></div>
     </div>
   </section>
@@ -852,6 +856,21 @@
     <div class="confirm-actions">
       <button type="button" class="btn btn-secondary" id="confirmNo">No</button>
       <button type="button" class="btn" id="confirmYes">Yes</button>
+    </div>
+  </div>
+</div>
+<div id="dtEditModal" class="confirm-backdrop" role="dialog" aria-modal="true" aria-labelledby="dtEditTitle">
+  <div class="dt-edit-box">
+    <h3 id="dtEditTitle">Recall / Revisi Downtime</h3>
+    <p id="dtEditInfo" style="color:var(--muted);font-size:.88rem;margin:4px 0 12px;"></p>
+    <div class="dt-edit-grid">
+      <div><label for="dtEditKategori">Kategori Downtime</label><select id="dtEditKategori"></select></div>
+      <div><label for="dtEditDurasi">Durasi (menit)</label><input id="dtEditDurasi" type="number" min="1" step="1" /></div>
+      <div class="full"><label for="dtEditKet">Keterangan</label><textarea id="dtEditKet" rows="3" style="width:100%;"></textarea></div>
+    </div>
+    <div class="confirm-actions">
+      <button type="button" class="btn btn-secondary" id="btnBatalEditDt">Batal</button>
+      <button type="button" class="btn" id="btnSimpanEditDt">Simpan Revisi Downtime</button>
     </div>
   </div>
 </div>
@@ -1992,8 +2011,9 @@
 
     const tbody = document.querySelector("#dtTable tbody");
     tbody.innerHTML = rows.map(d => {
-      return `<tr><td>${d._no_por}</td><td>${d._no_batch}</td><td>${d._produk}</td><td>${d._mesin}</td><td>${fmtDateId(d.tanggal)}</td><td>${d.shift || "-"}</td><td>${d.kategori}</td><td class="right">${d.durasi}</td><td>${d.ket || "-"}</td></tr>`;
-    }).join("") || `<tr><td colspan="9" style="text-align:center;color:var(--muted);">Tidak ada data downtime sesuai filter.</td></tr>`;
+      const safeId = escapeHtml(d.id || "");
+      return `<tr><td>${escapeHtml(d._no_por)}</td><td>${escapeHtml(d._no_batch)}</td><td>${escapeHtml(d._produk)}</td><td>${escapeHtml(d._mesin)}</td><td>${fmtDateId(d.tanggal)}</td><td>${d.shift || "-"}</td><td>${escapeHtml(d.kategori)}</td><td class="right">${Number(d.durasi || 0)}</td><td>${escapeHtml(d.ket || "-")}</td><td><button type="button" class="btn btn-warn btn-sm btn-recall-dt" data-dt-id="${safeId}">↩ Recall</button></td></tr>`;
+    }).join("") || `<tr><td colspan="10" style="text-align:center;color:var(--muted);">Tidak ada data downtime sesuai filter.</td></tr>`;
   }
 
   function renderOee() {
@@ -3222,6 +3242,59 @@
       if (el) el.value = "";
     });
     renderRiwayatForeman();
+  });
+
+  // Recall khusus satu catatan downtime: tidak membuka/mengubah batch atau hasil shift.
+  let activeDowntimeEditId = "";
+  const dtEditModal = document.getElementById("dtEditModal");
+  const dtEditKategori = document.getElementById("dtEditKategori");
+  if (dtEditKategori) dtEditKategori.innerHTML = KATEGORI.map(k => `<option value="${k}">${k}</option>`).join("");
+
+  document.querySelector("#dtTable tbody")?.addEventListener("click", (ev) => {
+    const btn = ev.target.closest(".btn-recall-dt");
+    if (!btn) return;
+    const d = state.downtimes.find(x => x.id === btn.dataset.dtId);
+    if (!d) return toast("Data downtime tidak ditemukan. Muat ulang riwayat lalu coba kembali.", true);
+    activeDowntimeEditId = d.id;
+    const b = state.batches.find(x => x.id === d.batch_id) || {};
+    document.getElementById("dtEditInfo").textContent = `${d.no_batch || b.no_batch || "Tanpa No Batch"} · ${d.mesin || b.mesin || "-"} · ${fmtDateId(d.tanggal)} · Shift ${d.shift || "-"}`;
+    dtEditKategori.value = d.kategori || KATEGORI[KATEGORI.length - 1];
+    document.getElementById("dtEditDurasi").value = Number(d.durasi || 0);
+    document.getElementById("dtEditKet").value = d.ket || "";
+    dtEditModal.classList.add("open");
+  });
+
+  document.getElementById("btnBatalEditDt")?.addEventListener("click", () => {
+    activeDowntimeEditId = "";
+    dtEditModal?.classList.remove("open");
+  });
+  dtEditModal?.addEventListener("click", ev => {
+    if (ev.target === dtEditModal) {
+      activeDowntimeEditId = "";
+      dtEditModal.classList.remove("open");
+    }
+  });
+  document.getElementById("btnSimpanEditDt")?.addEventListener("click", async () => {
+    if (!activeDowntimeEditId) return toast("Pilih catatan downtime yang akan direvisi.", true);
+    const old = state.downtimes.find(x => x.id === activeDowntimeEditId);
+    if (!old) return toast("Catatan downtime tidak ditemukan.", true);
+    const kategori = dtEditKategori.value;
+    const durasi = Number(document.getElementById("dtEditDurasi").value || 0);
+    const ket = document.getElementById("dtEditKet").value.trim();
+    if (!kategori) return toast("Pilih kategori downtime.", true);
+    if (!Number.isFinite(durasi) || durasi <= 0) return toast("Durasi downtime harus lebih dari 0 menit.", true);
+    const ok = await confirmYesNo(`Simpan revisi downtime ${old.no_batch || "(tanpa batch)"}? Hanya kategori, durasi, dan keterangan downtime yang diubah.`, "Konfirmasi Revisi Downtime");
+    if (!ok) return;
+    try {
+      await putDoc("downtimes", { ...old, kategori, durasi, ket }, { skipRender: true });
+      activeDowntimeEditId = "";
+      dtEditModal.classList.remove("open");
+      renderAll();
+      toast("Revisi downtime berhasil disimpan. Hasil produksi dan catatan shift tidak diubah.");
+    } catch (err) {
+      console.error("Gagal revisi downtime:", err);
+      toast("Revisi downtime gagal disimpan. Data lama tetap dipertahankan.", true);
+    }
   });
 
   // Filter Riwayat Downtime
