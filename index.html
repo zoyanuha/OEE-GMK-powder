@@ -288,6 +288,11 @@
       z-index: 2000; padding: 16px;
     }
     .confirm-backdrop.open { display: flex; }
+    /* Dialog konfirmasi harus berada di atas modal edit downtime.
+       Jika z-index sama, modal edit yang berada lebih akhir di DOM
+       menutupi dialog Yes/No dan layar tampak hanya gelap. */
+    #confirmModal { z-index: 2100; }
+    #dtEditModal { z-index: 2000; }
     .confirm-box {
       width: 100%; max-width: 420px; background: var(--surface);
       border: 1px solid var(--border); border-radius: 14px;
@@ -3283,8 +3288,26 @@
     const ket = document.getElementById("dtEditKet").value.trim();
     if (!kategori) return toast("Pilih kategori downtime.", true);
     if (!Number.isFinite(durasi) || durasi <= 0) return toast("Durasi downtime harus lebih dari 0 menit.", true);
-    const ok = await confirmYesNo(`Simpan revisi downtime ${old.no_batch || "(tanpa batch)"}? Hanya kategori, durasi, dan keterangan downtime yang diubah.`, "Konfirmasi Revisi Downtime");
-    if (!ok) return;
+    // Tutup sementara modal edit agar dialog konfirmasi tidak bertumpuk
+    // dengan backdrop modal edit. Jika pengguna memilih No, buka kembali
+    // form dengan seluruh nilai revisi yang masih tersimpan di input.
+    dtEditModal.classList.remove("open");
+    let ok = false;
+    try {
+      ok = await confirmYesNo(
+        `Simpan revisi downtime ${old.no_batch || "(tanpa batch)"}? Hanya kategori, durasi, dan keterangan downtime yang diubah.`,
+        "Konfirmasi Revisi Downtime"
+      );
+    } catch (confirmErr) {
+      dtEditModal.classList.add("open");
+      console.error("Dialog konfirmasi revisi downtime gagal:", confirmErr);
+      toast("Konfirmasi revisi tidak dapat dibuka. Perubahan belum disimpan.", true);
+      return;
+    }
+    if (!ok) {
+      dtEditModal.classList.add("open");
+      return;
+    }
     try {
       await putDoc("downtimes", { ...old, kategori, durasi, ket }, { skipRender: true });
       activeDowntimeEditId = "";
