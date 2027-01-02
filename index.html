@@ -1240,7 +1240,9 @@
     const jprMatches = cariJprBerdasarkanBor(noBor);
     if (!jptMatches.length && !jprMatches.length) {
       resetFieldTerkaitBor();
-      if (showMessage) toast(`No BOR ${noBor.trim()} tidak ditemukan pada data JPT/JPR yang diupload.`);
+      const masihMemuat = useFirebase && ["jpt_baris", "jpr_baris"].some(k => !listeners.get(k)?.received);
+      if (showMessage && masihMemuat) toast("Data JPT/JPR masih dimuat. Coba lagi sebentar.");
+      else if (showMessage) toast(`No BOR ${noBor.trim()} tidak ditemukan pada data JPT/JPR yang diupload.`);
       return false;
     }
     const jptRow = jptMatches[0] || null;
@@ -1564,6 +1566,9 @@
         for (const d of slice) {
           batch.delete(fs.doc(db, COL[colKey], d.id));
         }
+        if (i === 0 && UPLOAD_COLLECTIONS.includes(colKey)) {
+          await fs.deleteDoc(fs.doc(db, COL[colKey], UPLOAD_META_ID));
+        }
         await batch.commit();
         toast(`Menghapus ${colKey.toUpperCase()}: ${Math.min(i + batchSize, items.length)} / ${items.length}...`);
       }
@@ -1666,6 +1671,9 @@
     if (from > to) return;
     const cacheKey = `${from}|${to}`;
     if (!force && loadedHistoryRanges.has(cacheKey)) return;
+    // Rentang yang sudah dipantau listener tidak perlu dibaca ulang.
+    if (!force && from >= dateDaysAgo(RECENT_DATA_DAYS)
+        && PRODUCTION_COLLECTIONS.every(k => listeners.get(k)?.ready && !listeners.get(k).fromCache)) return;
 
     const jobs = PRODUCTION_COLLECTIONS.map(async key => {
       const q = fs.query(
@@ -1697,6 +1705,160 @@
     await loadProductionRange(from, to);
   }
 
+  // Listener dipasang hanya saat menu yang membutuhkannya dibuka, lalu dipertahankan.
+  const BASE_DATA = ["batches", "hasil_shift", "downtimes", "standar", "por_referensi"];
+  const TAB_DATA = {
+    jpt: [...BASE_DATA, "jpt_baris"],
+    jpr: [...BASE_DATA, "jpr_baris"],
+    input: [...BASE_DATA, "jpt_baris", "jpr_baris"],
+    "riwayat-foreman": BASE_DATA,
+    downtime: BASE_DATA,
+    oee: BASE_DATA,
+    spv: BASE_DATA
+  };
+  const UPLOAD_COLLECTIONS = ["jpt_baris", "jpr_baris"];
+  const UPLOAD_META_ID = "_upload_meta";
+  const UPLOAD_META_FIELDS = ["tanggal_upload", "jam_upload", "upload_by", "uploader_role", "revisi"];
+  const listeners = new Map(); // key -> { ready, fromCache, promise }
+
+  function applyUploadMeta(docs) {
+    const meta = docs.find(d => d.id === UPLOAD_META_ID);
+    const rows = docs.filter(d => d.id !== UPLOAD_META_ID);
+    if (!meta) return rows;
+    const fields = {};
+    UPLOAD_META_FIELDS.forEach(f => { if (meta[f] !== undefined) fields[f] = meta[f]; });
+    return rows.map(r => ({ ...r, ...fields }));
+  }
+
+  function updateDbStatus() {
+    const syncing = [...listeners.values()].some(l => !l.ready || l.fromCache);
+    document.getElementById("dbDot").className = "dot live";
+    document.getElementById("dbStatus").textContent = syncing
+      ? "Menyinkronkan (menampilkan cache)..."
+      : `Live: Firestore (${DB_PREFIX}_*) · produksi ${RECENT_DATA_DAYS} hari`;
+  }
+
+  function ensureListeners(keys) {
+    if (!useFirebase || !db || !fs) return Promise.resolve();
+    return Promise.all(keys.map(key => {
+      if (listeners.has(key)) return listeners.get(key).promise;
+      let done;
+      const entry = { ready: false, fromCache: true, received: false };
+      entry.promise = new Promise(resolve => { done = resolve; });
+      listeners.set(key, entry);
+
+      const isProduction = PRODUCTION_COLLECTIONS.includes(key);
+      const recentFrom = dateDaysAgo(RECENT_DATA_DAYS);
+      const source = fs.collection(db, COL[key]);
+      // Tanpa batas atas tanggal, supaya data hari berikutnya tetap masuk bila aplikasi dibiarkan terbuka.
+      const listenQuery = isProduction
+        ? fs.query(source, fs.where("tanggal", ">=", recentFrom))
+        : source;
+
+      fs.onSnapshot(listenQuery, { includeMetadataChanges: true }, snap => {
+        const changed = !entry.received || snap.docChanges().length > 0;
+        entry.received = true;
+        entry.fromCache = snap.metadata.fromCache;
+        // Siap = sudah dikonfirmasi server (cache kosong belum berarti datanya kosong).
+        if (!snap.metadata.fromCache && !entry.ready) { entry.ready = true; done(); }
+        if (changed) {
+          const incoming = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+          if (isProduction) {
+            const incomingIds = new Set(incoming.map(x => x.id));
+            state[key] = [
+              ...state[key].filter(x => String(x.tanggal || "").slice(0, 10) < recentFrom && !incomingIds.has(x.id)),
+              ...incoming
+            ];
+          } else {
+            state[key] = UPLOAD_COLLECTIONS.includes(key) ? applyUploadMeta(incoming) : incoming;
+          }
+          scheduleRenderAll();
+        }
+        updateDbStatus();
+      }, err => {
+        console.error(`Firestore ${COL[key]}:`, err);
+        listeners.delete(key); // bisa dicoba lagi saat menu dibuka ulang
+        done();
+        document.getElementById("dbDot").className = "dot err";
+        document.getElementById("dbStatus").textContent = err.code === "permission-denied"
+          ? "Firestore: Akses ditolak"
+          : "Firestore: Koneksi bermasalah";
+        document.getElementById("configNotice").classList.remove("hidden");
+        document.getElementById("configNoticeText").textContent = err.code === "permission-denied"
+          ? "Firestore menolak akses. Periksa Firestore Database → Rules agar pengguna aplikasi memiliki izin baca/tulis yang sesuai."
+          : `Gagal membaca koleksi ${COL[key]}. Periksa koneksi internet dan konfigurasi Firebase. Detail: ${err.message || err.code || "Unknown error"}`;
+      });
+      return entry.promise;
+    }));
+  }
+
+  // Upload bertahap (differential): hanya baris yang berubah yang ditulis atau dihapus.
+  function rowSignature(row) {
+    return JSON.stringify(Object.keys(row)
+      .filter(k => k !== "id" && !UPLOAD_META_FIELDS.includes(k))
+      .sort()
+      .map(k => [k, row[k]]));
+  }
+
+  function diffRows(oldRows, newRows, newId) {
+    const pool = new Map();
+    oldRows.forEach(r => {
+      const sig = rowSignature(r);
+      if (!pool.has(sig)) pool.set(sig, []);
+      pool.get(sig).push(r);
+    });
+    const writes = [];
+    newRows.forEach(r => {
+      const same = pool.get(rowSignature(r));
+      if (same && same.length) same.shift();
+      else writes.push({ ...r, id: newId() });
+    });
+    return { writes, deletes: [...pool.values()].flat(), unchanged: newRows.length - writes.length };
+  }
+
+  // Tunggu data server sebelum menghitung nomor revisi; gagal cepat bila offline.
+  async function ensureUploadReady(colKey) {
+    let timer;
+    await Promise.race([
+      ensureListeners([colKey, "batches", "por_referensi"]),
+      new Promise((_, reject) => { timer = setTimeout(() => reject(new Error("Server belum terjangkau. Periksa internet lalu coba lagi.")), 20000); })
+    ]);
+    clearTimeout(timer);
+  }
+
+  async function replaceUploadRows(colKey, docs) {
+    if (!docs.length) throw new Error("Tidak ada baris yang terbaca; data lama tidak diubah.");
+    const meta = {};
+    UPLOAD_META_FIELDS.forEach(f => { meta[f] = docs[0][f]; });
+
+    if (!(useFirebase && db && fs)) {
+      const total = docs.length;
+      state[colKey] = docs;
+      saveLocal();
+      renderAll();
+      return `${total} baris`;
+    }
+
+    // Bandingkan dengan data SERVER terbaru (bukan cache), termasuk upload pengguna lain.
+    const snap = await fs.getDocsFromServer(fs.collection(db, COL[colKey]));
+    const oldRows = snap.docs.map(d => ({ ...d.data(), id: d.id })).filter(r => r.id !== UPLOAD_META_ID);
+    const { writes, deletes, unchanged } = diffRows(oldRows, docs, () => uid(colKey));
+
+    const ref = id => fs.doc(db, COL[colKey], id);
+    const ops = [
+      ...writes.map(d => batch => batch.set(ref(d.id), d)),
+      batch => batch.set(ref(UPLOAD_META_ID), { ...meta, id: UPLOAD_META_ID }),
+      ...deletes.map(d => batch => batch.delete(ref(d.id)))
+    ];
+    // Sampai 400 operasi menjadi satu batch atomik.
+    for (let i = 0; i < ops.length; i += 400) {
+      const batch = fs.writeBatch(db);
+      ops.slice(i, i + 400).forEach(op => op(batch));
+      await batch.commit();
+    }
+    return `${docs.length} baris (${writes.length} ditulis, ${deletes.length} dihapus, ${unchanged} tidak berubah)`;
+  }
+
   async function initFirebase() {
     const dot = document.getElementById("dbDot");
     const status = document.getElementById("dbStatus");
@@ -1720,59 +1882,24 @@
       const appMod = await import("https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js");
       fs = await import("https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js");
       const app = appMod.initializeApp(firebaseConfig);
-      db = fs.getFirestore(app);
-
-      let renderTimer = null;
-      let firstSnapshotReceived = false;
-      let snapshotErrors = 0;
-      const scheduleRender = () => {
-        clearTimeout(renderTimer);
-        renderTimer = setTimeout(() => scheduleRenderAll(), 80);
-      };
-
-      const recentFrom = dateDaysAgo(RECENT_DATA_DAYS);
-      Object.keys(COL).forEach(key => {
-        const source = fs.collection(db, COL[key]);
-        const listenQuery = PRODUCTION_COLLECTIONS.includes(key)
-          ? fs.query(source, fs.where("tanggal", ">=", recentFrom), fs.where("tanggal", "<=", todayStr()))
-          : source;
-        fs.onSnapshot(listenQuery, snap => {
-          const incoming = snap.docs.map(d => ({ id: d.id, ...d.data() }));
-          if (PRODUCTION_COLLECTIONS.includes(key)) {
-            // Snapshot terbaru mengganti jendela realtime, tetapi data histori yang
-            // sudah diminta pengguna tetap dipertahankan di memori untuk laporan/export.
-            const incomingIds = new Set(incoming.map(x => x.id));
-            state[key] = [
-              ...state[key].filter(x => String(x.tanggal || "").slice(0, 10) < recentFrom && !incomingIds.has(x.id)),
-              ...incoming
-            ];
-          } else {
-            state[key] = incoming;
-          }
-          snapshotErrors = 0;
-          if (!firstSnapshotReceived) {
-            firstSnapshotReceived = true;
-            useFirebase = true;
-            const resetBtn = document.getElementById("btnResetDataUji");
-            if (resetBtn) resetBtn.disabled = false;
-            dot.className = "dot live";
-            status.textContent = `Live: Firestore (${DB_PREFIX}_*) · produksi ${RECENT_DATA_DAYS} hari`;
-            notice.classList.add("hidden");
-          }
-          scheduleRender();
-        }, err => {
-          console.error(`Firestore ${COL[key]}:`, err);
-          snapshotErrors++;
-          dot.className = "dot err";
-          status.textContent = err.code === "permission-denied"
-            ? "Firestore: Akses ditolak"
-            : "Firestore: Koneksi bermasalah";
-          notice.classList.remove("hidden");
-          noticeText.textContent = err.code === "permission-denied"
-            ? "Firestore menolak akses. Periksa Firestore Database → Rules agar pengguna aplikasi memiliki izin baca/tulis yang sesuai."
-            : `Gagal membaca koleksi ${COL[key]}. Periksa koneksi internet dan konfigurasi Firebase. Detail: ${err.message || err.code || "Unknown error"}`;
+      // Cache permanen (IndexedDB): buka ulang aplikasi tidak selalu mengunduh semua dokumen lagi.
+      try {
+        db = fs.initializeFirestore(app, {
+          localCache: fs.persistentLocalCache({ tabManager: fs.persistentMultipleTabManager() })
         });
-      });
+      } catch (cacheErr) {
+        console.warn("Cache permanen tidak tersedia:", cacheErr);
+        db = fs.getFirestore(app);
+      }
+      // Aktif sejak awal, agar penyimpanan tidak jatuh ke mode lokal sebelum listener terpasang.
+      useFirebase = true;
+      const resetBtn = document.getElementById("btnResetDataUji");
+      if (resetBtn) resetBtn.disabled = false;
+      notice.classList.add("hidden");
+
+      const activeTab = document.querySelector(".tab-btn.active")?.dataset.tab;
+      ensureListeners(["standar", "por_referensi"]);
+      ensureListeners(TAB_DATA[activeTab] || []);
     } catch (err) {
       console.error("Firebase initialization failed:", err);
       useFirebase = false;
@@ -2291,6 +2418,7 @@
       document.querySelectorAll(".tab-panel").forEach(p => p.classList.add("hidden"));
       btn.classList.add("active");
       document.getElementById(`tab-${btn.dataset.tab}`).classList.remove("hidden");
+      ensureListeners(TAB_DATA[btn.dataset.tab] || []);
       if (btn.dataset.tab === "riwayat-foreman") renderRiwayatForeman();
       else if (btn.dataset.tab === "downtime") renderDowntime();
       else if (btn.dataset.tab === "oee") renderOee();
@@ -2953,6 +3081,7 @@
         return "";
       }
 
+      await ensureUploadReady("jpt_baris");
       const prevJptRevs = state.jpt_baris
         .filter(x => x.tanggal_upload === todayStr())
         .map(x => Number(x.revisi || 0));
@@ -3073,9 +3202,8 @@
       }
 
 
-      await clearCollectionChunked("jpt_baris", 400);
-      await putDocsChunked("jpt_baris", docs, 400);
-      toast(`${docs.length} baris JPT berhasil diimpor dari "${sheetName}" (A..G)${truncated ? " (terpotong batas aman)" : ""}.`);
+      const ringkasanJpt = await replaceUploadRows("jpt_baris", docs);
+      toast(`JPT: ${ringkasanJpt} berhasil diimpor dari "${sheetName}" (A..G)${truncated ? " (terpotong batas aman)" : ""}.`);
     } catch (err) {
       console.error(err);
       toast("Gagal memproses file JPT: " + (err.message || ""));
@@ -3170,6 +3298,7 @@
           rencana_kemas: rkFinal
         });
       }
+      await ensureUploadReady("jpr_baris");
       const prevJprRevs = state.jpr_baris
         .filter(x => x.tanggal_upload === todayStr())
         .map(x => Number(x.revisi || 0));
@@ -3178,9 +3307,8 @@
       const uploaderJpr = getUploaderName();
       const roleJpr = document.getElementById("sesiRole")?.value || "SPV";
       docs.forEach(d => { d.revisi = nextJprRev; d.jam_upload = jamJpr; d.upload_by = uploaderJpr; d.uploader_role = roleJpr; });
-      await clearCollectionChunked("jpr_baris", 400);
-      await putDocsChunked("jpr_baris", docs, 400);
-      toast(`${docs.length} baris JPR berhasil diimpor dari "${sheetName}"${truncated ? " (terpotong batas aman)" : ""}.`);
+      const ringkasanJpr = await replaceUploadRows("jpr_baris", docs);
+      toast(`JPR: ${ringkasanJpr} berhasil diimpor dari "${sheetName}"${truncated ? " (terpotong batas aman)" : ""}.`);
     } catch (err) {
       console.error(err);
       toast("Gagal memproses file JPR: " + (err.message || ""));
