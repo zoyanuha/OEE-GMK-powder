@@ -421,32 +421,6 @@
 
     .cuci-note { display:inline-block; margin-top:3px; font-size:0.92rem; line-height:1.45; font-weight:500; color:var(--text); white-space:normal; min-width:220px; }
   #batchShiftTable td:nth-child(5) { min-width:260px; }
-
-    /* Compact no-scroll layout for Daftar Riwayat Input Foreman */
-    #batchShiftTableWrap { overflow-x: hidden; max-height: 520px; overflow-y: auto; }
-    #batchShiftTable { table-layout: fixed; width: 100%; font-size: 0.75rem; }
-    #batchShiftTable th, #batchShiftTable td { padding: 6px 4px; white-space: normal; word-break: break-word; vertical-align: middle; line-height: 1.25; }
-    #batchShiftTable th { font-size: 0.72rem; }
-    #batchShiftTable th:nth-child(1), #batchShiftTable td:nth-child(1) { width: 66px; }
-    #batchShiftTable th:nth-child(2), #batchShiftTable td:nth-child(2) { width: 78px; }
-    #batchShiftTable th:nth-child(3), #batchShiftTable td:nth-child(3) { width: 82px; }
-    #batchShiftTable th:nth-child(4), #batchShiftTable td:nth-child(4) { width: auto; min-width: 150px; }
-    #batchShiftTable th:nth-child(5), #batchShiftTable td:nth-child(5) { width: 86px; min-width: 0; }
-    #batchShiftTable th:nth-child(6), #batchShiftTable td:nth-child(6) { width: 66px; }
-    #batchShiftTable th:nth-child(7), #batchShiftTable td:nth-child(7) { width: 74px; }
-    #batchShiftTable th:nth-child(8), #batchShiftTable td:nth-child(8) { width: 58px; }
-    #batchShiftTable th:nth-child(9), #batchShiftTable td:nth-child(9) { width: 58px; }
-    #batchShiftTable th:nth-child(10), #batchShiftTable td:nth-child(10) { width: 46px; }
-    #batchShiftTable th:nth-child(11), #batchShiftTable td:nth-child(11) { width: 66px; }
-    #batchShiftTable th:nth-child(12), #batchShiftTable td:nth-child(12) { width: 84px; }
-    #batchShiftTable .btn-sm { padding: 4px 6px; font-size: 0.7rem; }
-    #batchShiftTable .pill { padding: 2px 5px; font-size: 0.68rem; }
-    #batchShiftTable .sub-line { font-size: 0.68rem; color: var(--muted); margin-top: 2px; }
-    #batchShiftTable .cell-wrap { overflow: visible; display: block; }
-    #batchShiftTable .cell-clip { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-    #batchShiftTable .cuci-note { min-width: 0; font-size: 0.7rem; line-height: 1.25; }
-    .foreman-hint { font-size: 0.8rem; color: var(--warn-text); background: var(--warn-bg); border: 1px solid rgba(245, 158, 11, 0.35); border-radius: 8px; padding: 7px 11px; margin-bottom: 10px; }
-
 </style>
 </head>
 <body>
@@ -515,7 +489,7 @@
         </div>
         <div>
           <label>Tanggal JPT</label>
-          <input type="text" id="jptFilterTgl"  inputmode="numeric" placeholder="dd-mm-yyyy" maxlength="10" autocomplete="off" data-dmy-input="1" />
+          <input type="date" id="jptFilterTgl" />
         </div>
         <div>
           <label>Filter Mesin</label>
@@ -548,7 +522,7 @@
         </div>
         <div>
           <label>Tanggal JPR</label>
-          <input type="text" id="jprFilterTgl"  inputmode="numeric" placeholder="dd-mm-yyyy" maxlength="10" autocomplete="off" data-dmy-input="1" />
+          <input type="date" id="jprFilterTgl" />
         </div>
         <div>
           <label>Filter Mesin JPR</label>
@@ -587,7 +561,7 @@
   <div class="session-bar">
     <div>
       <label>Tanggal Shift <span class="req-star">*</span></label>
-      <input type="text" id="sesiTanggal"  inputmode="numeric" placeholder="dd-mm-yyyy" maxlength="10" autocomplete="off" data-dmy-input="1" />
+      <input type="date" id="sesiTanggal" />
     </div>
     <div>
       <label>Shift <span class="req-star">*</span></label>
@@ -622,7 +596,6 @@
         <label class="toggle-card"><span class="toggle-label-text">Cuci mesin</span><span class="toggle-switch"><input type="radio" name="jenisInputForeman" id="modeCuciMesin" value="cuci"><span class="toggle-slider"></span></span></label>
       </div>
     </div>
-    <div id="foremanReminder" class="foreman-hint">💡 Pastikan <strong>Foreman</strong> dipilih pada bar sesi di atas sebelum menyimpan hasil shift agar histori per grup tetap rapi.</div>
     <div class="card" id="cardMulaiBatch">
       <h2>1. Mulai Batch</h2>
       <div class="grid-4">
@@ -696,7 +669,7 @@
       <div class="grid-4">
         <div>
           <label>Tanggal Shift</label>
-          <input type="text" id="rfFilterTgl"  inputmode="numeric" placeholder="dd-mm-yyyy" maxlength="10" autocomplete="off" data-dmy-input="1" />
+          <input type="date" id="rfFilterTgl" />
         </div>
         <div>
           <label>Shift</label>
@@ -749,10 +722,10 @@
 
     <div class="card">
       <h2>Daftar Riwayat Input Foreman</h2>
-      <div class="table-wrap" id="batchShiftTableWrap"><table id="batchShiftTable"><thead><tr>
-        <th>Aksi</th><th>Tgl / Shf</th><th>BOR / Batch</th><th>Produk</th><th>Mesin</th><th>Status</th>
-        <th>Waktu</th><th class="right">Target</th><th class="right">Output</th><th class="right">Waste</th>
-        <th class="right">DT / OEE</th><th>Foreman</th>
+      <div class="table-wrap" style="max-height:460px;overflow:auto;"><table id="batchShiftTable"><thead><tr>
+        <th>Aksi</th><th>Tanggal</th><th>Shift</th><th>No BOR</th><th>No Batch</th><th>Produk</th><th>Mesin</th><th>Status Batch</th><th>Mulai</th><th>Selesai</th>
+        <th class="right">Target (kg)</th><th class="right">Output (kg)</th><th class="right">Waste (kg)</th>
+        <th class="right">DT (mnt)</th><th class="right">OEE %</th><th>Foreman</th>
       </tr></thead><tbody></tbody></table></div>
     </div>
   </section>
@@ -764,11 +737,11 @@
       <div class="grid-4">
         <div>
           <label>Dari Tanggal</label>
-          <input type="text" id="dtFilterDari"  inputmode="numeric" placeholder="dd-mm-yyyy" maxlength="10" autocomplete="off" data-dmy-input="1" />
+          <input type="date" id="dtFilterDari" />
         </div>
         <div>
           <label>Sampai Tanggal</label>
-          <input type="text" id="dtFilterSampai"  inputmode="numeric" placeholder="dd-mm-yyyy" maxlength="10" autocomplete="off" data-dmy-input="1" />
+          <input type="date" id="dtFilterSampai" />
         </div>
         <div>
           <label>Filter Mesin</label>
@@ -807,11 +780,11 @@
       <div class="grid-4">
         <div>
           <label>Dari Tanggal</label>
-          <input type="text" id="oeeFilterDari"  inputmode="numeric" placeholder="dd-mm-yyyy" maxlength="10" autocomplete="off" data-dmy-input="1" />
+          <input type="date" id="oeeFilterDari" />
         </div>
         <div>
           <label>Sampai Tanggal</label>
-          <input type="text" id="oeeFilterSampai"  inputmode="numeric" placeholder="dd-mm-yyyy" maxlength="10" autocomplete="off" data-dmy-input="1" />
+          <input type="date" id="oeeFilterSampai" />
         </div>
         <div>
           <label>Mesin</label>
@@ -853,7 +826,7 @@
       <h2>Export Excel OEE SPV</h2>
       <p style="color:var(--muted);margin-top:-4px">Laporan aktual harian dari data Foreman. Monitoring menampilkan Shift 1, Shift 2, dan Shift 3 dalam satu dashboard; kolom Shift tetap dicantumkan pada setiap aktivitas.</p>
       <div class="grid-3">
-        <div><label>Tanggal Laporan</label><input type="text" id="expTgl"  inputmode="numeric" placeholder="dd-mm-yyyy" maxlength="10" autocomplete="off" data-dmy-input="1" /></div>
+        <div><label>Tanggal Laporan</label><input type="date" id="expTgl" /></div>
         <div><label>Building</label><input type="text" id="expBuilding" value="D" /></div>
         <div><label>Group / Nama SPV</label><input type="text" id="expGroup" placeholder="Nama SPV" /></div>
       </div>
@@ -1018,89 +991,10 @@
     return `${prefix}_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
   }
 
-  function formatDMY(val) {
-    if (!val && val !== 0) return "-";
-    if (val instanceof Date && !Number.isNaN(val.getTime())) {
-      const dd = String(val.getDate()).padStart(2, "0");
-      const mm = String(val.getMonth() + 1).padStart(2, "0");
-      const yyyy = val.getFullYear();
-      return `${dd}-${mm}-${yyyy}`;
-    }
-    if (typeof val === "object" && val !== null) {
-      if (typeof val.toDate === "function") return formatDMY(val.toDate());
-      if (typeof val.seconds === "number") return formatDMY(new Date(val.seconds * 1000));
-    }
-    const s = String(val).trim();
-    if (!s || s === "-") return "-";
-    let m = s.match(/^(\d{4})-(\d{2})-(\d{2})/);
-    if (m) return `${m[3]}-${m[2]}-${m[1]}`;
-    m = s.match(/^(\d{2})[-/](\d{2})[-/](\d{4})$/);
-    if (m) return `${m[1]}-${m[2]}-${m[3]}`;
-    const iso = parseExcelDateToIso(s);
-    if (iso) {
-      const [y, mo, d] = iso.split("-");
-      return `${d}-${mo}-${y}`;
-    }
-    return s;
-  }
-
-  function parseDMYToISO(val) {
-    if (!val && val !== 0) return "";
-    if (val instanceof Date && !Number.isNaN(val.getTime())) {
-      const dd = String(val.getDate()).padStart(2, "0");
-      const mm = String(val.getMonth() + 1).padStart(2, "0");
-      const yyyy = val.getFullYear();
-      return `${yyyy}-${mm}-${dd}`;
-    }
-    if (typeof val === "object" && val !== null) {
-      if (typeof val.toDate === "function") return parseDMYToISO(val.toDate());
-      if (typeof val.seconds === "number") return parseDMYToISO(new Date(val.seconds * 1000));
-    }
-    const s = String(val).trim();
-    if (!s || s === "-") return "";
-    let m = s.match(/^(\d{4})-(\d{2})-(\d{2})/);
-    if (m) return `${m[1]}-${m[2]}-${m[3]}`;
-    m = s.match(/^(\d{2})-(\d{2})-(\d{4})$/);
-    if (m) {
-      const d = Number(m[1]), mo = Number(m[2]), y = Number(m[3]);
-      if (mo >= 1 && mo <= 12 && d >= 1 && d <= 31) {
-        const dt = new Date(Date.UTC(y, mo - 1, d));
-        if (dt.getUTCFullYear() === y && dt.getUTCMonth() === mo - 1 && dt.getUTCDate() === d) {
-          return `${m[3]}-${m[2]}-${m[1]}`;
-        }
-      }
-      return "";
-    }
-    m = s.match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
-    if (m) return parseDMYToISO(`${m[1]}-${m[2]}-${m[3]}`);
-    const excelIso = parseExcelDateToIso(s);
-    if (/^\d{4}-\d{2}-\d{2}$/.test(excelIso)) return excelIso;
-    return "";
-  }
-
-  function toDateObj(val) {
-    const iso = parseDMYToISO(val);
-    if (!iso) return null;
-    const [y, m, d] = iso.split("-").map(Number);
-    const dt = new Date(y, m - 1, d);
-    return Number.isNaN(dt.getTime()) ? null : dt;
-  }
-
-  function getDateInputISO(id) {
-    const el = document.getElementById(id);
-    if (!el) return "";
-    return parseDMYToISO(el.value || "");
-  }
-
-  function setDateInputDMY(id, val) {
-    const el = document.getElementById(id);
-    if (!el) return;
-    if (!val) { el.value = ""; return; }
-    el.value = formatDMY(val);
-  }
-
   function fmtDateId(s) {
-    return formatDMY(s);
+    if (!s) return "-";
+    const [y, m, d] = String(s).slice(0, 10).split("-");
+    return (y && m && d) ? `${d}/${m}/${y}` : s;
   }
 
   function formatWaktuExcel(val) {
@@ -1493,41 +1387,9 @@
   function removeStateDoc(colKey, id) {
     state[colKey] = state[colKey].filter(x => x.id !== id);
   }
-  const REALTIME_KEYS = ["batches", "hasil_shift", "downtimes"];
-  const ON_DEMAND_KEYS = ["jpt_baris", "jpr_baris", "standar", "por_referensi"];
-  const loadedOnce = new Set();
-
-  function getActiveTabName() {
-    return document.querySelector(".tab-btn.active")?.dataset?.tab || "matrix";
-  }
-
-  function renderActiveTab() {
-    const tab = getActiveTabName();
-    if (tab === "jpt") renderJpt();
-    else if (tab === "jpr") renderJpr();
-    else if (tab === "input") renderInputSelectors();
-    else if (tab === "riwayat-foreman") renderRiwayatForeman();
-    else if (tab === "downtime") renderDowntime();
-    else if (tab === "oee") renderOee();
-    else if (tab === "spv") renderSpv();
-  }
-
-  async function loadCollectionOnce(colKey, force = false) {
-    if (!useFirebase || !db || !fs) return;
-    if (!force && loadedOnce.has(colKey)) return;
-    try {
-      const snap = await fs.getDocs(fs.collection(db, COL[colKey]));
-      state[colKey] = snap.docs.map(d => ({ id: d.id, ...d.data() }));
-      loadedOnce.add(colKey);
-      scheduleRenderAll();
-    } catch (err) {
-      console.error(`getDocs ${COL[colKey]}:`, err);
-    }
-  }
-
   function scheduleRenderAll() {
     clearTimeout(window.__renderTimer);
-    window.__renderTimer = setTimeout(() => renderActiveTab(), 40);
+    window.__renderTimer = setTimeout(() => renderAll(), 40);
   }
 
   async function putDoc(colKey, docObj, { skipRender = false } = {}) {
@@ -1634,7 +1496,7 @@
         renderTimer = setTimeout(() => scheduleRenderAll(), 80);
       };
 
-      REALTIME_KEYS.forEach(key => {
+      Object.keys(COL).forEach(key => {
         fs.onSnapshot(fs.collection(db, COL[key]), snap => {
           state[key] = snap.docs.map(d => ({ id: d.id, ...d.data() }));
           snapshotErrors = 0;
@@ -1644,12 +1506,6 @@
             dot.className = "dot live";
             status.textContent = `Live: Firestore (${DB_PREFIX}_*)`;
             notice.classList.add("hidden");
-            // Muat koleksi ringan sekali saja (tanpa listener realtime)
-            loadCollectionOnce("standar");
-            loadCollectionOnce("por_referensi");
-            const activeTab = getActiveTabName();
-            if (activeTab === "jpt") loadCollectionOnce("jpt_baris");
-            if (activeTab === "jpr") loadCollectionOnce("jpr_baris");
           }
           scheduleRender();
         }, err => {
@@ -1750,7 +1606,7 @@
   }
 
   function renderJpt() {
-    const fTgl = parseDMYToISO(document.getElementById("jptFilterTgl").value || "");
+    const fTgl = document.getElementById("jptFilterTgl").value;
     const fMesin = document.getElementById("jptFilterMesin").value;
     const selMesin = document.getElementById("jptFilterMesin");
     const mesinUnik = [...new Set(state.jpt_baris.map(x => x.mesin).filter(Boolean))].sort();
@@ -1843,7 +1699,7 @@
   }
 
   function renderJpr() {
-    const fTgl = parseDMYToISO(document.getElementById("jprFilterTgl").value || "");
+    const fTgl = document.getElementById("jprFilterTgl").value;
     const fMesin = document.getElementById("jprFilterMesin").value;
 
     const allowed = ["Manual Kemas", "Masema", "Leepack"];
@@ -1937,7 +1793,7 @@
       selMesin.innerHTML = `<option value="">Semua mesin</option>` + MESIN.map(m => `<option value="${m}">${m}</option>`).join("");
     }
 
-    const fTgl = parseDMYToISO(document.getElementById("rfFilterTgl")?.value || "");
+    const fTgl = document.getElementById("rfFilterTgl")?.value || "";
     const fShift = document.getElementById("rfFilterShift")?.value || "";
     const fForeman = document.getElementById("rfFilterForeman")?.value || "";
     const fMesin = document.getElementById("rfFilterMesin")?.value || "";
@@ -2002,30 +1858,13 @@
       const pill = st === "Ended" ? "pill-ok" : st === "Hold" ? "pill-err" : "pill-warn";
       const revBadge = b.updated_after_recall ? ` <span class="pill pill-info" title="Diperbarui setelah recall">Revisi</span>` : "";
       const safeId = escapeHtml(b.id || "");
-      const batchLabel = b.jenis_input==="cuci_mesin" ? "-" : (b.no_batch||"-");
-      const waktuLabel = `${b.mulai||"-"}-${b.selesai||"-"}`;
-      const oeeLabel = m.OEE!==null ? m.OEE.toFixed(1)+"%" : "-";
-      const cuciHtml = b.jenis_input==="cuci_mesin" ? `<div class="cuci-note">${escapeHtml(b.catatan_cuci||"")}</div>` : "";
-      return `<tr>
-        <td><button type="button" class="btn btn-warn btn-sm btn-recall-batch" data-recall-id="${safeId}">↩ Recall</button></td>
-        <td><div>${fmtDateId(b.tanggal)}</div><div class="sub-line">Shf ${b.shift || "-"}</div></td>
-        <td><div class="cell-clip" title="${escapeHtml(b.no_por||"-")}">${escapeHtml(b.no_por||"-")}</div><div class="sub-line cell-clip" title="${escapeHtml(batchLabel)}">${escapeHtml(batchLabel)}</div></td>
-        <td><div class="cell-wrap" title="${escapeHtml(b.produk||"-")}">${escapeHtml(b.produk||"-")}</div>${cuciHtml}</td>
-        <td><div class="cell-wrap">${escapeHtml(b.mesin||"-")}</div></td>
-        <td><span class="pill ${pill}">${escapeHtml(st)}</span>${revBadge}</td>
-        <td><div class="cell-clip">${escapeHtml(waktuLabel)}</div></td>
-        <td class="right">${Number(b.target||0).toLocaleString("id-ID")}</td>
-        <td class="right">${Number(b.total||0).toLocaleString("id-ID")}</td>
-        <td class="right">${Number(b.waste||0).toLocaleString("id-ID")}</td>
-        <td class="right"><div>${m.dt} m</div><div class="sub-line">${oeeLabel}</div></td>
-        <td><div class="cell-wrap">${escapeHtml(b.foreman||"-")}</div></td>
-      </tr>`;
+      return `<tr><td><button type="button" class="btn btn-warn btn-sm btn-recall-batch" data-recall-id="${safeId}">↩ Recall</button></td><td>${fmtDateId(b.tanggal)}</td><td>${b.shift || "-"}</td><td>${b.no_por||"-"}</td><td>${b.jenis_input==="cuci_mesin" ? "-" : (b.no_batch||"-")}</td><td>${b.produk||"-"}${b.jenis_input==="cuci_mesin" ? `<br><span class="cuci-note">${b.catatan_cuci||""}</span>` : ""}</td><td>${b.mesin}</td><td><span class="pill ${pill}">${st}</span></td><td>${b.mulai||"-"}</td><td>${b.selesai||"-"}</td><td class="right">${Number(b.target||0)}</td><td class="right">${Number(b.total||0)}</td><td class="right">${Number(b.waste||0)}</td><td class="right">${m.dt}</td><td class="right">${m.OEE!==null?m.OEE.toFixed(1)+"%":"-"}</td><td>${b.foreman||"-"}</td></tr>`;
     }).join("") || `<tr><td colspan="16" style="text-align:center;color:var(--muted);">Tidak ada batch sesuai filter.</td></tr>`;
   }
 
   function getFilteredDowntimes() {
-    const dari = parseDMYToISO(document.getElementById("dtFilterDari")?.value || "");
-    const sampai = parseDMYToISO(document.getElementById("dtFilterSampai")?.value || "");
+    const dari = document.getElementById("dtFilterDari")?.value || "";
+    const sampai = document.getElementById("dtFilterSampai")?.value || "";
     const fMesin = document.getElementById("dtFilterMesin")?.value || "";
     const fKat = document.getElementById("dtFilterKategori")?.value || "";
 
@@ -2086,8 +1925,8 @@
     if (selMesin && selMesin.options.length <= 1) {
       selMesin.innerHTML = `<option value="">Semua mesin</option>` + MESIN.map(m => `<option value="${m}">${m}</option>`).join("");
     }
-    const dari = parseDMYToISO(document.getElementById("oeeFilterDari")?.value || "");
-    const sampai = parseDMYToISO(document.getElementById("oeeFilterSampai")?.value || "");
+    const dari = document.getElementById("oeeFilterDari")?.value || "";
+    const sampai = document.getElementById("oeeFilterSampai")?.value || "";
     const fMesin = document.getElementById("oeeFilterMesin")?.value || "";
     const fShift = document.getElementById("oeeFilterShift")?.value || "";
 
@@ -2148,7 +1987,7 @@
 
   function renderSpv() {
     // Satu dashboard harian untuk seluruh shift; identitas shift tetap tampil per baris.
-    const tanggalMonitor = parseDMYToISO(document.getElementById("expTgl")?.value || "") || todayStr();
+    const tanggalMonitor = document.getElementById("expTgl")?.value || todayStr();
     const rows = state.batches
       .filter(b => String(b.tanggal || "").slice(0, 10) === tanggalMonitor)
       .map(b => {
@@ -2180,18 +2019,8 @@
 
   // Setup static UI controls
   const today = todayStr();
-  const sevenDaysAgo = (() => {
-    const d = new Date();
-    d.setDate(d.getDate() - 7);
-    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-  })();
-  ["sesiTanggal", "jptFilterTgl", "expTgl", "dtFilterSampai", "oeeFilterSampai"].forEach(id => {
-    const el = document.getElementById(id);
-    if (el) el.value = formatDMY(today);
-  });
-  ["dtFilterDari", "oeeFilterDari"].forEach(id => {
-    const el = document.getElementById(id);
-    if (el) el.value = formatDMY(sevenDaysAgo);
+  ["sesiTanggal", "jptFilterTgl", "expTgl"].forEach(id => {
+    document.getElementById(id).value = today;
   });
   document.getElementById("expTgl").addEventListener("change", renderSpv);
   ["inMesin"].forEach(id => {
@@ -2210,8 +2039,8 @@
       else if (btn.dataset.tab === "downtime") renderDowntime();
       else if (btn.dataset.tab === "oee") renderOee();
       else if (btn.dataset.tab === "spv") renderSpv();
-      else if (btn.dataset.tab === "jpt") { renderJpt(); loadCollectionOnce("jpt_baris"); }
-      else if (btn.dataset.tab === "jpr") { renderJpr(); loadCollectionOnce("jpr_baris"); }
+      else if (btn.dataset.tab === "jpt") renderJpt();
+      else if (btn.dataset.tab === "jpr") renderJpr();
     });
   });
   // Saat aplikasi dibuka, selalu tampilkan tab Matrix sebagai halaman awal.
@@ -2349,7 +2178,7 @@
       missing.push(label);
     };
 
-    const tglShift = parseDMYToISO(document.getElementById("sesiTanggal")?.value || "") || "";
+    const tglShift = document.getElementById("sesiTanggal")?.value || "";
     const shiftVal = document.getElementById("sesiShift")?.value || "";
     const foremanVal = (document.getElementById("sesiForeman")?.value || "").trim();
     const hsTotalRaw = document.getElementById("hsTotal")?.value;
@@ -2874,7 +2703,7 @@
 
   // Export Excel Format Template OEE SPV: 1 tanggal = 1 sheet, seluruh shift (ExcelJS styled).
   document.getElementById("btnExportXlsx").addEventListener("click", async () => {
-    const tgl = parseDMYToISO(document.getElementById("expTgl").value || "");
+    const tgl = document.getElementById("expTgl").value;
     const bld = document.getElementById("expBuilding").value || "D";
     const grp = document.getElementById("expGroup").value.trim() || "-";
     if (!tgl) return toast("Pilih tanggal laporan terlebih dahulu.", true);
@@ -3574,7 +3403,7 @@
     if (b.jenis_input === "cuci_mesin") {
       document.getElementById("modeCuciMesin").checked = true;
       setJenisInputForeman();
-      if (b.tanggal) document.getElementById("sesiTanggal").value = formatDMY(String(b.tanggal).slice(0, 10));
+      if (b.tanggal) document.getElementById("sesiTanggal").value = String(b.tanggal).slice(0, 10);
       if (b.shift) document.getElementById("sesiShift").value = String(b.shift);
       if (b.foreman) document.getElementById("sesiForeman").value = b.foreman;
       document.getElementById("cuciMesin").value = b.mesin || "";
@@ -3584,7 +3413,7 @@
     } else {
       document.getElementById("modeNoBor").checked = true;
       setJenisInputForeman();
-      if (b.tanggal) document.getElementById("sesiTanggal").value = formatDMY(String(b.tanggal).slice(0, 10));
+      if (b.tanggal) document.getElementById("sesiTanggal").value = String(b.tanggal).slice(0, 10);
       if (b.shift) document.getElementById("sesiShift").value = String(b.shift);
       if (b.foreman) document.getElementById("sesiForeman").value = b.foreman;
       document.getElementById("inNoPor").value = b.no_por || "";
@@ -3713,34 +3542,6 @@
   });
   matrixLoadSaved();
 
-
-(function initDMYInputs() {
-  document.addEventListener("input", (e) => {
-    const el = e.target;
-    if (!el || el.dataset?.dmyInput !== "1") return;
-    let digits = el.value.replace(/\D/g, "").slice(0, 8);
-    if (digits.length > 4) {
-      el.value = `${digits.slice(0, 2)}-${digits.slice(2, 4)}-${digits.slice(4)}`;
-    } else if (digits.length > 2) {
-      el.value = `${digits.slice(0, 2)}-${digits.slice(2)}`;
-    } else {
-      el.value = digits;
-    }
-  });
-  document.addEventListener("blur", (e) => {
-    const el = e.target;
-    if (!el || el.dataset?.dmyInput !== "1") return;
-    const raw = el.value.trim();
-    if (!raw) return;
-    const iso = parseDMYToISO(raw);
-    if (iso) {
-      el.value = formatDMY(iso);
-      el.setCustomValidity("");
-    } else {
-      el.setCustomValidity("Format tanggal harus dd-mm-yyyy");
-    }
-  }, true);
-})();
 </script>
 </body>
 </html>
