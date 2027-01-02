@@ -1387,9 +1387,41 @@
   function removeStateDoc(colKey, id) {
     state[colKey] = state[colKey].filter(x => x.id !== id);
   }
+  const REALTIME_KEYS = ["batches", "hasil_shift", "downtimes"];
+  const ON_DEMAND_KEYS = ["jpt_baris", "jpr_baris", "standar", "por_referensi"];
+  const loadedOnce = new Set();
+
+  function getActiveTabName() {
+    return document.querySelector(".tab-btn.active")?.dataset?.tab || "matrix";
+  }
+
+  function renderActiveTab() {
+    const tab = getActiveTabName();
+    if (tab === "jpt") renderJpt();
+    else if (tab === "jpr") renderJpr();
+    else if (tab === "input") renderInputSelectors();
+    else if (tab === "riwayat-foreman") renderRiwayatForeman();
+    else if (tab === "downtime") renderDowntime();
+    else if (tab === "oee") renderOee();
+    else if (tab === "spv") renderSpv();
+  }
+
+  async function loadCollectionOnce(colKey, force = false) {
+    if (!useFirebase || !db || !fs) return;
+    if (!force && loadedOnce.has(colKey)) return;
+    try {
+      const snap = await fs.getDocs(fs.collection(db, COL[colKey]));
+      state[colKey] = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+      loadedOnce.add(colKey);
+      scheduleRenderAll();
+    } catch (err) {
+      console.error(`getDocs ${COL[colKey]}:`, err);
+    }
+  }
+
   function scheduleRenderAll() {
     clearTimeout(window.__renderTimer);
-    window.__renderTimer = setTimeout(() => renderAll(), 40);
+    window.__renderTimer = setTimeout(() => renderActiveTab(), 40);
   }
 
   async function putDoc(colKey, docObj, { skipRender = false } = {}) {
@@ -1496,7 +1528,7 @@
         renderTimer = setTimeout(() => scheduleRenderAll(), 80);
       };
 
-      Object.keys(COL).forEach(key => {
+      REALTIME_KEYS.forEach(key => {
         fs.onSnapshot(fs.collection(db, COL[key]), snap => {
           state[key] = snap.docs.map(d => ({ id: d.id, ...d.data() }));
           snapshotErrors = 0;
@@ -1506,6 +1538,12 @@
             dot.className = "dot live";
             status.textContent = `Live: Firestore (${DB_PREFIX}_*)`;
             notice.classList.add("hidden");
+            // Muat koleksi ringan sekali saja (tanpa listener realtime)
+            loadCollectionOnce("standar");
+            loadCollectionOnce("por_referensi");
+            const activeTab = getActiveTabName();
+            if (activeTab === "jpt") loadCollectionOnce("jpt_baris");
+            if (activeTab === "jpr") loadCollectionOnce("jpr_baris");
           }
           scheduleRender();
         }, err => {
@@ -2019,8 +2057,18 @@
 
   // Setup static UI controls
   const today = todayStr();
-  ["sesiTanggal", "jptFilterTgl", "expTgl"].forEach(id => {
-    document.getElementById(id).value = today;
+  const sevenDaysAgo = (() => {
+    const d = new Date();
+    d.setDate(d.getDate() - 7);
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  })();
+  ["sesiTanggal", "jptFilterTgl", "expTgl", "rfFilterTgl", "dtFilterSampai", "oeeFilterSampai"].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.value = today;
+  });
+  ["dtFilterDari", "oeeFilterDari"].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.value = sevenDaysAgo;
   });
   document.getElementById("expTgl").addEventListener("change", renderSpv);
   ["inMesin"].forEach(id => {
@@ -2039,8 +2087,8 @@
       else if (btn.dataset.tab === "downtime") renderDowntime();
       else if (btn.dataset.tab === "oee") renderOee();
       else if (btn.dataset.tab === "spv") renderSpv();
-      else if (btn.dataset.tab === "jpt") renderJpt();
-      else if (btn.dataset.tab === "jpr") renderJpr();
+      else if (btn.dataset.tab === "jpt") { renderJpt(); loadCollectionOnce("jpt_baris"); }
+      else if (btn.dataset.tab === "jpr") { renderJpr(); loadCollectionOnce("jpr_baris"); }
     });
   });
   // Saat aplikasi dibuka, selalu tampilkan tab Matrix sebagai halaman awal.
