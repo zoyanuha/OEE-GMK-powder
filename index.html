@@ -1290,17 +1290,52 @@
     return r ? Number(r.std_jam) : 0;
   }
 
+  const STD_MESIN_DEFAULT = {
+    "Nautamix 1": 500, "Nautamix 2": 500, "Nautamix 3": 500, "Nautamix 4": 500,
+    "SM 4": 400, "Metdec 1": 350, "Metdec 2": 350, "Metdec 3": 350,
+    "FM 11 (Leepack)": 300, "FM 12": 300, "FM 13": 300, "FM 14": 300,
+    "Cartoning": 300, "Manual": 250
+  };
+
+  // ---- Kunci revisi: berlaku 30 menit, agar tidak terkunci selamanya bila browser ditutup.
+  const KUNCI_MENIT = 30;
+  function deviceId() {
+    const k = `${DB_PREFIX}_device_id`;
+    let v = localStorage.getItem(k);
+    if (!v) { v = uid("dev"); localStorage.setItem(k, v); }
+    return v;
+  }
+  function terkunciLain(b) {
+    if (!b || !b.direvisi_device || b.direvisi_device === deviceId()) return false;
+    return Date.now() - Date.parse(b.direvisi_at || 0) < KUNCI_MENIT * 60000;
+  }
+  // Klaim memakai transaksi: dua perangkat yang menekan bersamaan hanya satu yang berhasil.
+  async function kunciRevisi(id) {
+    const data = { direvisi_device: deviceId(), direvisi_at: new Date().toISOString(), direvisi_oleh: getUploaderName() };
+    if (useFirebase && db && fs) {
+      const ref = fs.doc(db, COL.batches, id);
+      await fs.runTransaction(db, async tx => {
+        const snap = await tx.get(ref);
+        if (!snap.exists()) throw new Error("Batch sudah tidak ada.");
+        if (terkunciLain(snap.data())) throw new Error(`Sedang direvisi oleh ${snap.data().direvisi_oleh || "pengguna lain"}.`);
+        tx.update(ref, data);
+      });
+    }
+    const b = state.batches.find(x => x.id === id);
+    if (b) Object.assign(b, data);
+    if (!useFirebase) saveLocal();
+  }
+  async function lepasKunci(id) {
+    const b = state.batches.find(x => x.id === id);
+    if (!b || b.direvisi_device !== deviceId()) return;
+    await putDoc("batches", { ...b, direvisi_device: "", direvisi_at: "", direvisi_oleh: "" });
+  }
+
   function hitungMetrik(b) {
     const dt = state.downtimes.filter(d => d.batch_id === b.id).reduce((s, d) => s + Number(d.durasi || 0), 0);
     const cycle = Number(b.cycle || 0);
     const total = Number(b.total || 0);
     const waste = Number(b.waste || 0);
-    const STD_MESIN_DEFAULT = {
-      "Nautamix 1": 500, "Nautamix 2": 500, "Nautamix 3": 500, "Nautamix 4": 500,
-      "SM 4": 400, "Metdec 1": 350, "Metdec 2": 350, "Metdec 3": 350,
-      "FM 11 (Leepack)": 300, "FM 12": 300, "FM 13": 300, "FM 14": 300,
-      "Cartoning": 300, "Manual": 250
-    };
     const std = Number(b.std_jam || cariStandar(b.mesin, b.produk) || STD_MESIN_DEFAULT[b.mesin] || 0);
     const runMin = Math.max(cycle - dt, 0);
     const good = total - waste;
@@ -2254,7 +2289,9 @@
       const pill = st === "Ended" ? "pill-ok" : st === "Hold" ? "pill-err" : "pill-warn";
       const revBadge = b.updated_after_recall ? ` <span class="pill pill-info" title="Diperbarui setelah recall">Revisi</span>` : "";
       const safeId = escapeHtml(b.id || "");
-      return `<tr><td><button type="button" class="btn btn-warn btn-sm btn-recall-batch" data-recall-id="${safeId}">↩ Recall</button></td><td>${fmtDateId(b.tanggal)}</td><td>${b.shift || "-"}</td><td>${b.no_por||"-"}</td><td>${b.jenis_input==="cuci_mesin" ? "-" : (b.no_batch||"-")}</td><td>${b.produk||"-"}${b.jenis_input==="cuci_mesin" ? `<br><span class="cuci-note">${b.catatan_cuci||""}</span>` : ""}</td><td>${b.mesin}</td><td><span class="pill ${pill}">${st}</span></td><td>${b.mulai||"-"}</td><td>${b.selesai||"-"}</td><td class="right">${Number(b.target||0)}</td><td class="right">${Number(b.total||0)}</td><td class="right">${Number(b.waste||0)}</td><td class="right">${m.dt}</td><td class="right">${m.OEE!==null?m.OEE.toFixed(1)+"%":"-"}</td><td>${b.foreman||"-"}</td></tr>`;
+      const kunci = terkunciLain(b);
+      const kunciBadge = kunci ? ` <span class="pill pill-warn" title="${escapeHtml(b.direvisi_oleh || "")}">Sedang direvisi</span>` : "";
+      return `<tr><td><button type="button" class="btn btn-warn btn-sm btn-recall-batch" data-recall-id="${safeId}"${kunci ? " disabled" : ""}>↩ Recall</button></td><td>${fmtDateId(b.tanggal)}</td><td>${b.shift || "-"}</td><td>${b.no_por||"-"}</td><td>${b.jenis_input==="cuci_mesin" ? "-" : (b.no_batch||"-")}</td><td>${b.produk||"-"}${b.jenis_input==="cuci_mesin" ? `<br><span class="cuci-note">${b.catatan_cuci||""}</span>` : ""}</td><td>${b.mesin}</td><td><span class="pill ${pill}">${st}</span>${revBadge}${kunciBadge}</td><td>${b.mulai||"-"}</td><td>${b.selesai||"-"}</td><td class="right">${Number(b.target||0)}</td><td class="right">${Number(b.total||0)}</td><td class="right">${Number(b.waste||0)}</td><td class="right">${m.dt}</td><td class="right">${m.OEE!==null?m.OEE.toFixed(1)+"%":"-"}</td><td>${b.foreman||"-"}</td></tr>`;
     }).join("") || `<tr><td colspan="16" style="text-align:center;color:var(--muted);">Tidak ada batch sesuai filter.</td></tr>`;
   }
 
@@ -2772,6 +2809,9 @@
       if (!tanggal || !shift || !foreman || !mesin || !mulai || !selesai || !ket) {
         return toast("Lengkapi tanggal, shift, foreman, mesin, jam start, jam end, dan keterangan cuci mesin.", true);
       }
+      if (terkunciLain(state.batches.find(x => x.id === window.__recallBatchId))) {
+        return toast("Batch ini sedang direvisi perangkat lain. Perubahan tidak disimpan.", true);
+      }
       await putDoc("batches", {
         id: window.__recallBatchId || uid("cuci"), jenis_input: "cuci_mesin", tanggal, shift, foreman,
         no_por: "", no_batch: "", produk: "Cuci Mesin", mesin,
@@ -2851,6 +2891,37 @@
       state.batches.find(x => noBatchInput && batchKey(x.no_batch) === batchKey(noBatchInput) && !x.is_ended) ||
       state.batches.find(x => noPorInput && String(x.no_por || "").trim().toLowerCase() === noPorInput.toLowerCase() && !x.is_ended) ||
       (!noBatchInput && !noPorInput ? aktifList[aktifList.length - 1] : null);
+
+    if (terkunciLain(b)) {
+      return toast(`Batch ${b.no_batch} sedang direvisi ${b.direvisi_oleh || "pengguna lain"}. Tidak disimpan.`, true);
+    }
+
+    // Peringatan jam / Performance tidak wajar (boleh tetap disimpan).
+    {
+      const jam1 = mulaiInput || b?.mulai || "";
+      const jam2 = document.getElementById("hsSelesai").value;
+      if (jam1 && jam2 && hsStatusVal !== "Hold") {
+        const menit = t => { const [h, m] = t.split(":").map(Number); return h * 60 + m; };
+        let durasi = menit(jam2) - menit(jam1);
+        if (durasi <= 0) durasi += 1440;
+        const istirahatCek = Number(document.getElementById("hsIstirahat").value || 0);
+        const ended = !lanjutChecked && (paksaChecked || !shortOfTarget);
+        const output = estTot + (ended && !recallId && !recallDraftMeta ? Number(b?.total || 0) : 0);
+        const dtForm = document.getElementById("dtKategori").value ? Number(document.getElementById("dtDurasi").value || 0) : 0;
+        const dtLain = state.downtimes.filter(d => b && d.batch_id === b.id && d.id !== window.__recallDtId
+          && d.tanggal === tglShift && Number(d.shift) === Number(shiftVal)).reduce((n, d) => n + Number(d.durasi || 0), 0);
+        const jalan = Math.max(durasi - istirahatCek - dtForm - dtLain, 0);
+        const std = Number(cariStandar(mesinInput, produkInput) || b?.std_jam || STD_MESIN_DEFAULT[mesinInput] || 0);
+        const perf = std > 0 && jalan > 0 ? (output / (std * jalan / 60)) * 100 : null;
+        const catatan = [];
+        if (durasi > 480) catatan.push(`Durasi ${(durasi / 60).toFixed(1)} jam, lebih dari 1 shift (${jam1}–${jam2}).`);
+        if (jalan <= 0) catatan.push("Istirahat + downtime sama dengan atau melebihi durasi.");
+        if (perf !== null && output > 0 && (perf > 100 || perf < 50)) {
+          catatan.push(`Performance ${perf.toFixed(0)}% (${output} kg dalam ${jalan} menit, standar ${std} kg/jam).`);
+        }
+        if (catatan.length && !(await confirmYesNo(`${catatan.join(" ")} Periksa jam dan output. Tetap simpan?`, "Data Tidak Wajar"))) return;
+      }
+    }
 
     // Jika belum ada batch aktif, otomatis buat batch baru dari form "1. Mulai Batch"
     if (!b) {
@@ -2961,6 +3032,9 @@
       upd.cycle = 0;
       upd.selesai = "";
       upd.validator = "";
+      upd.direvisi_device = "";
+      upd.direvisi_at = "";
+      upd.direvisi_oleh = "";
       upd.std_jam = cariStandar(upd.mesin, upd.produk);
     }
 
@@ -4093,6 +4167,7 @@
     const rid = window.__recallBatchId;
     const prev = rid ? state.batches.find(x => x.id === rid) : null;
     clearRecallMode();
+    if (rid) await lepasKunci(rid);
     window.__recallDraftMeta = null;
     if (prev && prev.recalled_out) {
       const snap = prev.recalled_prev_snapshot || {};
@@ -4129,6 +4204,12 @@
     );
     if (!ok) return;
 
+    try {
+      if (window.__recallBatchId && window.__recallBatchId !== b.id) await lepasKunci(window.__recallBatchId);
+      await kunciRevisi(b.id);
+    } catch (err) {
+      return toast(`Recall tidak bisa dibuka: ${err.message || err}`, true);
+    }
     // Data lama TIDAK dihapus di sini; baru diganti saat Save berhasil.
     window.__recallBatchId = b.id;
     window.__recallDraftMeta = { recalled_at: new Date().toISOString(), updated_after_recall: true };
