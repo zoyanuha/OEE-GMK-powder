@@ -1465,6 +1465,66 @@
     return items.length;
   }
 
+
+  // =========================================================================
+  // OPTIMASI FIRESTORE: data produksi terbaru realtime, histori diambil saat diminta.
+  // Histori tidak dihapus; rentang lama tetap dapat dibuka dan diekspor.
+  // =========================================================================
+  const PRODUCTION_COLLECTIONS = ["batches", "hasil_shift", "downtimes"];
+  const RECENT_DATA_DAYS = 90;
+  const loadedHistoryRanges = new Set();
+
+  function dateDaysAgo(days) {
+    const d = new Date();
+    d.setHours(12, 0, 0, 0);
+    d.setDate(d.getDate() - days);
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  }
+
+  function mergeDocsIntoState(colKey, docs) {
+    const byId = new Map((state[colKey] || []).map(item => [item.id, item]));
+    docs.forEach(item => byId.set(item.id, item));
+    state[colKey] = Array.from(byId.values());
+  }
+
+  async function loadProductionRange(fromDate, toDate, { force = false } = {}) {
+    if (!useFirebase || !db || !fs) return;
+    const from = fromDate || "1900-01-01";
+    const to = toDate || todayStr();
+    if (from > to) return;
+    const cacheKey = `${from}|${to}`;
+    if (!force && loadedHistoryRanges.has(cacheKey)) return;
+
+    const jobs = PRODUCTION_COLLECTIONS.map(async key => {
+      const q = fs.query(
+        fs.collection(db, COL[key]),
+        fs.where("tanggal", ">=", from),
+        fs.where("tanggal", "<=", to)
+      );
+      const snap = await fs.getDocs(q);
+      mergeDocsIntoState(key, snap.docs.map(d => ({ id: d.id, ...d.data() })));
+    });
+    await Promise.all(jobs);
+    loadedHistoryRanges.add(cacheKey);
+    scheduleRenderAll();
+  }
+
+  async function loadDefaultRecentProduction() {
+    const from = dateDaysAgo(RECENT_DATA_DAYS);
+    await loadProductionRange(from, todayStr());
+  }
+
+  async function ensureSelectedDateLoaded(dateInputId) {
+    const date = document.getElementById(dateInputId)?.value || todayStr();
+    await loadProductionRange(date, date);
+  }
+
+  async function ensureSelectedRangeLoaded(fromInputId, toInputId) {
+    const from = document.getElementById(fromInputId)?.value || dateDaysAgo(RECENT_DATA_DAYS);
+    const to = document.getElementById(toInputId)?.value || todayStr();
+    await loadProductionRange(from, to);
+  }
+
   async function initFirebase() {
     const dot = document.getElementById("dbDot");
     const status = document.getElementById("dbStatus");
@@ -1496,15 +1556,31 @@
         renderTimer = setTimeout(() => scheduleRenderAll(), 80);
       };
 
+      const recentFrom = dateDaysAgo(RECENT_DATA_DAYS);
       Object.keys(COL).forEach(key => {
-        fs.onSnapshot(fs.collection(db, COL[key]), snap => {
-          state[key] = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+        const source = fs.collection(db, COL[key]);
+        const listenQuery = PRODUCTION_COLLECTIONS.includes(key)
+          ? fs.query(source, fs.where("tanggal", ">=", recentFrom), fs.where("tanggal", "<=", todayStr()))
+          : source;
+        fs.onSnapshot(listenQuery, snap => {
+          const incoming = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+          if (PRODUCTION_COLLECTIONS.includes(key)) {
+            // Snapshot terbaru mengganti jendela realtime, tetapi data histori yang
+            // sudah diminta pengguna tetap dipertahankan di memori untuk laporan/export.
+            const incomingIds = new Set(incoming.map(x => x.id));
+            state[key] = [
+              ...state[key].filter(x => String(x.tanggal || "").slice(0, 10) < recentFrom && !incomingIds.has(x.id)),
+              ...incoming
+            ];
+          } else {
+            state[key] = incoming;
+          }
           snapshotErrors = 0;
           if (!firstSnapshotReceived) {
             firstSnapshotReceived = true;
             useFirebase = true;
             dot.className = "dot live";
-            status.textContent = `Live: Firestore (${DB_PREFIX}_*)`;
+            status.textContent = `Live: Firestore (${DB_PREFIX}_*) · produksi ${RECENT_DATA_DAYS} hari`;
             notice.classList.add("hidden");
           }
           scheduleRender();
@@ -2022,7 +2098,10 @@
   ["sesiTanggal", "jptFilterTgl", "expTgl"].forEach(id => {
     document.getElementById(id).value = today;
   });
-  document.getElementById("expTgl").addEventListener("change", renderSpv);
+  document.getElementById("expTgl").addEventListener("change", async () => {
+    await ensureSelectedDateLoaded("expTgl");
+    renderSpv();
+  });
   ["inMesin"].forEach(id => {
     document.getElementById(id).innerHTML = MESIN.map(m => `<option value="${m}">${m}</option>`).join("");
   });
@@ -2707,6 +2786,7 @@
     const bld = document.getElementById("expBuilding").value || "D";
     const grp = document.getElementById("expGroup").value.trim() || "-";
     if (!tgl) return toast("Pilih tanggal laporan terlebih dahulu.", true);
+    await loadProductionRange(tgl, tgl);
 
     let hsSub = state.hasil_shift
       .filter(h => String(h.tanggal || "").slice(0, 10) === tgl)
@@ -3115,7 +3195,10 @@
 
   // Filter Hasil OEE
   ["oeeFilterDari", "oeeFilterSampai", "oeeFilterMesin", "oeeFilterShift"].forEach(id => {
-    document.getElementById(id)?.addEventListener("change", renderOee);
+    document.getElementById(id)?.addEventListener("change", async () => {
+      await ensureSelectedRangeLoaded("oeeFilterDari", "oeeFilterSampai");
+      renderOee();
+    });
   });
   document.getElementById("btnOeeReset")?.addEventListener("click", () => {
     ["oeeFilterDari", "oeeFilterSampai", "oeeFilterMesin", "oeeFilterShift"].forEach(id => {
@@ -3127,7 +3210,10 @@
 
   // Filter Riwayat Input Foreman
   ["rfFilterTgl", "rfFilterShift", "rfFilterForeman", "rfFilterMesin", "rfFilterStatus"].forEach(id => {
-    document.getElementById(id)?.addEventListener("change", renderRiwayatForeman);
+    document.getElementById(id)?.addEventListener("change", async () => {
+      await ensureSelectedDateLoaded("rfFilterTgl");
+      renderRiwayatForeman();
+    });
   });
   document.getElementById("rfSearch")?.addEventListener("input", renderRiwayatForeman);
   document.getElementById("btnRfReset")?.addEventListener("click", () => {
@@ -3140,7 +3226,10 @@
 
   // Filter Riwayat Downtime
   ["dtFilterDari", "dtFilterSampai", "dtFilterMesin", "dtFilterKategori"].forEach(id => {
-    document.getElementById(id)?.addEventListener("change", renderDowntime);
+    document.getElementById(id)?.addEventListener("change", async () => {
+      await ensureSelectedRangeLoaded("dtFilterDari", "dtFilterSampai");
+      renderDowntime();
+    });
   });
   document.getElementById("btnDtResetFilter")?.addEventListener("click", () => {
     document.getElementById("dtFilterDari").value = "";
@@ -3152,6 +3241,7 @@
 
   // Export Excel Riwayat Downtime dengan tampilan profesional (ExcelJS)
   document.getElementById("btnExportDtXlsx")?.addEventListener("click", async () => {
+    await ensureSelectedRangeLoaded("dtFilterDari", "dtFilterSampai");
     const rows = getFilteredDowntimes();
     if (!rows.length) {
       toast("Tidak ada data downtime untuk diekspor.");
