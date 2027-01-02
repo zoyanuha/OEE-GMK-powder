@@ -2854,7 +2854,14 @@
           tanggal_upload: tglUpload,
           tanggal: rkFinal || tglUpload,
           mesin: curMesinJpr,
-          no_por: cariPor(bn) || "",
+          // No BOR tersedia langsung pada kolom B file JPR.
+          // Utamakan nilai dari baris Excel; cariPor hanya fallback untuk template lama.
+          no_por: String(
+            pickField(r, ["No BOR", "NO BOR", "No POR", "NO POR", "BOR"]) ||
+            vals[1] ||
+            cariPor(bn) ||
+            ""
+          ).trim(),
           nama_produk: prod || "(Tanpa nama produk)",
           no_batch: bn || "-",
           qty_actual: qtyActual,
