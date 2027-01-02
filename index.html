@@ -441,6 +441,7 @@
     </div>
     <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
       <button class="btn btn-secondary btn-sm" id="btnThemeToggle" type="button">☀️ Light Mode</button>
+      <button class="btn btn-danger btn-sm" id="btnResetDataUji" type="button" disabled>♻️ Reset Data Uji</button>
       <div class="badge" id="dbBadge"><span class="dot" id="dbDot"></span><span id="dbStatus">Menghubungkan ke Firebase...</span></div>
     </div>
   </div>
@@ -1490,6 +1491,68 @@
   }
 
 
+  // Reset data operasional untuk memulai pengujian dari awal.
+  // Data master standar dan referensi POR sengaja dipertahankan.
+  const RESET_TEST_COLLECTIONS = ["batches", "hasil_shift", "downtimes", "jpt_baris", "jpr_baris"];
+
+  async function resetAllTestData() {
+    const btn = document.getElementById("btnResetDataUji");
+    if (btn) { btn.disabled = true; btn.textContent = "Menghapus data..."; }
+    try {
+      let totalDeleted = 0;
+
+      if (useFirebase && db && fs) {
+        // Ambil seluruh dokumen, bukan hanya data 90 hari yang sedang dimuat di layar.
+        for (const key of RESET_TEST_COLLECTIONS) {
+          const snap = await fs.getDocs(fs.collection(db, COL[key]));
+          const docs = snap.docs;
+          for (let i = 0; i < docs.length; i += 400) {
+            const batch = fs.writeBatch(db);
+            docs.slice(i, i + 400).forEach(docSnap => batch.delete(docSnap.ref));
+            await batch.commit();
+            totalDeleted += Math.min(400, docs.length - i);
+          }
+          state[key] = [];
+        }
+      } else {
+        totalDeleted = RESET_TEST_COLLECTIONS.reduce((n, key) => n + (state[key]?.length || 0), 0);
+        RESET_TEST_COLLECTIONS.forEach(key => { state[key] = []; });
+      }
+
+      // Matrix disimpan di localStorage browser, bukan Firestore.
+      localStorage.removeItem(`${DB_PREFIX}_matrix_data_v1`);
+      localStorage.removeItem(`${DB_PREFIX}_matrix_history_v1`);
+      localStorage.removeItem(`${DB_PREFIX}_local_state`);
+      // Simpan kembali state kosong untuk mencegah data demo/lokal muncul lagi.
+      saveLocal();
+
+      loadedHistoryRanges.clear();
+      renderAll();
+      if (typeof matrixLoadSaved === "function") matrixLoadSaved();
+      toast(`Reset selesai. Data batch, hasil shift, downtime, JPT, JPR, dan Matrix sudah dikosongkan.`);
+    } catch (err) {
+      console.error("Reset data uji gagal:", err);
+      toast(`Reset belum selesai: ${err.message || err}. Periksa koneksi dan izin Firestore.`, true);
+    } finally {
+      if (btn) { btn.disabled = false; btn.textContent = "♻️ Reset Data Uji"; }
+    }
+  }
+
+
+  document.getElementById("btnResetDataUji")?.addEventListener("click", async () => {
+    const first = await confirmYesNo(
+      "Reset seluruh data pengujian? Batch, hasil shift, downtime, JPT, JPR, Matrix aktif, dan riwayat upload Matrix akan dihapus. Data master standar dan referensi POR tetap dipertahankan.",
+      "Konfirmasi Reset Data Uji"
+    );
+    if (!first) return;
+    const second = await confirmYesNo(
+      "PERHATIAN: penghapusan data operasional ini permanen dan berlaku untuk semua pengguna aplikasi. Lanjutkan reset sekarang?",
+      "Konfirmasi Terakhir"
+    );
+    if (!second) return;
+    await resetAllTestData();
+  });
+
   // =========================================================================
   // OPTIMASI FIRESTORE: data produksi terbaru realtime, histori diambil saat diminta.
   // Histori tidak dihapus; rentang lama tetap dapat dibuka dan diekspor.
@@ -1562,6 +1625,8 @@
       noticeText.textContent = "Isi konfigurasi Firebase yang benar untuk mengaktifkan sinkronisasi real-time. Data saat ini hanya tersimpan di browser.";
       loadLocal();
       renderAll();
+      const resetBtn = document.getElementById("btnResetDataUji");
+      if (resetBtn) resetBtn.disabled = false;
       return;
     }
 
@@ -1603,6 +1668,8 @@
           if (!firstSnapshotReceived) {
             firstSnapshotReceived = true;
             useFirebase = true;
+            const resetBtn = document.getElementById("btnResetDataUji");
+            if (resetBtn) resetBtn.disabled = false;
             dot.className = "dot live";
             status.textContent = `Live: Firestore (${DB_PREFIX}_*) · produksi ${RECENT_DATA_DAYS} hari`;
             notice.classList.add("hidden");
