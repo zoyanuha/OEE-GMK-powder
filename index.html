@@ -2956,6 +2956,14 @@
       updated_after_recall: recallDraftMeta ? true : Boolean(b.updated_after_recall)
     };
 
+    // Recall: nilai turunan lama tidak boleh terbawa; validasi SPV diulang.
+    if (recallId === bid) {
+      upd.cycle = 0;
+      upd.selesai = "";
+      upd.validator = "";
+      upd.std_jam = cariStandar(upd.mesin, upd.produk);
+    }
+
     if (isHold) {
       upd.hasil = "Hold"; upd.status_hold = "Hold"; upd.alasan_hold = cat; upd.status = "Menunggu Hold";
       upd.is_ended = false;
@@ -2968,7 +2976,7 @@
       upd.is_ended = false;
     } else if (isEnded) {
       if (!jamSelesai) return toast("Isi jam selesai untuk batch yang Ended.");
-      const [h1, m1] = (b.mulai || "06:00").split(":").map(Number);
+      const [h1, m1] = (upd.mulai || "06:00").split(":").map(Number);
       const [h2, m2] = jamSelesai.split(":").map(Number);
       let diff = (h2 * 60 + m2) - (h1 * 60 + m1);
       if (diff <= 0) diff += 1440;
