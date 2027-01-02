@@ -1750,7 +1750,7 @@
   }
 
   function renderJpt() {
-    const fTgl = document.getElementById("jptFilterTgl").value;
+    const fTgl = parseDMYToISO(document.getElementById("jptFilterTgl").value || "");
     const fMesin = document.getElementById("jptFilterMesin").value;
     const selMesin = document.getElementById("jptFilterMesin");
     const mesinUnik = [...new Set(state.jpt_baris.map(x => x.mesin).filter(Boolean))].sort();
@@ -1843,7 +1843,7 @@
   }
 
   function renderJpr() {
-    const fTgl = document.getElementById("jprFilterTgl").value;
+    const fTgl = parseDMYToISO(document.getElementById("jprFilterTgl").value || "");
     const fMesin = document.getElementById("jprFilterMesin").value;
 
     const allowed = ["Manual Kemas", "Masema", "Leepack"];
@@ -2148,7 +2148,7 @@
 
   function renderSpv() {
     // Satu dashboard harian untuk seluruh shift; identitas shift tetap tampil per baris.
-    const tanggalMonitor = document.getElementById("expTgl")?.value || todayStr();
+    const tanggalMonitor = parseDMYToISO(document.getElementById("expTgl")?.value || "") || todayStr();
     const rows = state.batches
       .filter(b => String(b.tanggal || "").slice(0, 10) === tanggalMonitor)
       .map(b => {
@@ -2187,11 +2187,11 @@
   })();
   ["sesiTanggal", "jptFilterTgl", "expTgl", "dtFilterSampai", "oeeFilterSampai"].forEach(id => {
     const el = document.getElementById(id);
-    if (el) el.value = today;
+    if (el) el.value = formatDMY(today);
   });
   ["dtFilterDari", "oeeFilterDari"].forEach(id => {
     const el = document.getElementById(id);
-    if (el) el.value = sevenDaysAgo;
+    if (el) el.value = formatDMY(sevenDaysAgo);
   });
   document.getElementById("expTgl").addEventListener("change", renderSpv);
   ["inMesin"].forEach(id => {
@@ -2874,7 +2874,7 @@
 
   // Export Excel Format Template OEE SPV: 1 tanggal = 1 sheet, seluruh shift (ExcelJS styled).
   document.getElementById("btnExportXlsx").addEventListener("click", async () => {
-    const tgl = document.getElementById("expTgl").value;
+    const tgl = parseDMYToISO(document.getElementById("expTgl").value || "");
     const bld = document.getElementById("expBuilding").value || "D";
     const grp = document.getElementById("expGroup").value.trim() || "-";
     if (!tgl) return toast("Pilih tanggal laporan terlebih dahulu.", true);
@@ -3314,8 +3314,8 @@
     document.getElementById(id)?.addEventListener("change", renderDowntime);
   });
   document.getElementById("btnDtResetFilter")?.addEventListener("click", () => {
-    document.getElementById("dtFilterDari").value = formatDMY("");
-    document.getElementById("dtFilterSampai").value = formatDMY("");
+    document.getElementById("dtFilterDari").value = "";
+    document.getElementById("dtFilterSampai").value = "";
     document.getElementById("dtFilterMesin").value = "";
     document.getElementById("dtFilterKategori").value = "";
     renderDowntime();
