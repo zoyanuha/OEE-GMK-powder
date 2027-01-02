@@ -2755,13 +2755,15 @@
         return toast("Lengkapi tanggal, shift, foreman, mesin, jam start, jam end, dan keterangan cuci mesin.", true);
       }
       await putDoc("batches", {
-        id: uid("cuci"), jenis_input: "cuci_mesin", tanggal, shift, foreman,
+        id: window.__recallBatchId || uid("cuci"), jenis_input: "cuci_mesin", tanggal, shift, foreman,
         no_por: "", no_batch: "", produk: "Cuci Mesin", mesin,
         mulai, selesai, tgl_selesai: tanggal, shift_selesai: shift,
         cycle: 0, total: 0, waste: 0, waste_pm: 0, target: 0,
         hasil: "Cuci Mesin", status: "Cuci Mesin", status_hold: "",
         alasan_hold: ket, catatan_cuci: ket, is_ended: true
       });
+      clearRecallMode();
+      window.__recallDraftMeta = null;
       document.getElementById("cuciMulai").value = "";
       document.getElementById("cuciSelesai").value = "";
       document.getElementById("cuciKet").value = "";
@@ -2827,7 +2829,7 @@
       (recallId ? state.batches.find(x => x.id === recallId) : null) ||
       state.batches.find(x => noBatchInput && batchKey(x.no_batch) === batchKey(noBatchInput) && !x.is_ended) ||
       state.batches.find(x => noPorInput && String(x.no_por || "").trim().toLowerCase() === noPorInput.toLowerCase() && !x.is_ended) ||
-      aktifList[aktifList.length - 1];
+      (!noBatchInput && !noPorInput ? aktifList[aktifList.length - 1] : null);
 
     // Jika belum ada batch aktif, otomatis buat batch baru dari form "1. Mulai Batch"
     if (!b) {
@@ -2890,8 +2892,9 @@
       plannedMinShift = Math.max(dMin - istirahat, 1);
       runningMinShift = plannedMinShift;
     }
+    const hsBaruId = uid("hs");
     await putDoc("hasil_shift", {
-      id: uid("hs"), batch_id: bid, tanggal: document.getElementById("sesiTanggal").value,
+      id: hsBaruId, batch_id: bid, tanggal: document.getElementById("sesiTanggal").value,
       shift: Number(document.getElementById("sesiShift").value), foreman: document.getElementById("sesiForeman").value,
       total: addTot, waste: addWaste, waste_pm: addWastePm, istirahat, lanjut_shift: lanjutShift,
       jam_mulai_shift: jamMulaiShift, jam_selesai_shift: jamSelesaiShift,
@@ -2965,18 +2968,27 @@
     }
     await putDoc("batches", upd);
 
+    if (recallId === bid) {
+      for (const hs of state.hasil_shift.filter(h => h.batch_id === bid && h.id !== hsBaruId)) {
+        await delDoc("hasil_shift", hs.id);
+      }
+    }
+    const dtLamaId = window.__recallDtId || "";
+
     // Simpan downtime otomatis jika durasi diisi (> 0)
     const dtDurasiRaw = document.getElementById("dtDurasi")?.value;
     const dtDurasiVal = Number(dtDurasiRaw || 0);
     let dtSaved = false;
     const dtKatVal = document.getElementById("dtKategori")?.value || "";
+    // Form downtime dikosongkan saat recall = catatan lama dihapus.
+    if (dtLamaId && !(dtDurasiVal > 0 && dtKatVal)) await delDoc("downtimes", dtLamaId);
     if (dtDurasiRaw !== "" && dtDurasiVal > 0 && dtKatVal) {
       await putDoc("downtimes", {
-        id: uid("dt"), batch_id: bid,
-        no_por: b.no_por || "-",
-        no_batch: b.no_batch || "-",
-        produk: b.produk || "-",
-        mesin: b.mesin || "-",
+        id: dtLamaId || uid("dt"), batch_id: bid,
+        no_por: upd.no_por || "-",
+        no_batch: upd.no_batch || "-",
+        produk: upd.produk || "-",
+        mesin: upd.mesin || "-",
         tanggal: document.getElementById("sesiTanggal").value,
         shift: Number(document.getElementById("sesiShift").value),
         kategori: dtKatVal,
@@ -4044,6 +4056,7 @@
 
   function clearRecallMode() {
     window.__recallBatchId = "";
+    window.__recallDtId = "";
     const banner = document.getElementById("recallBanner");
     if (banner) banner.classList.add("hidden");
   }
@@ -4061,7 +4074,7 @@
         recalled_prev_snapshot: null
       });
     }
-    ["inNoPor", "inNoBatch", "inProduk", "inMulai", "inTarget", "inKgCtn", "hsSelesai", "hsCatatan", "cuciMulai", "cuciSelesai", "cuciKet"].forEach(id => {
+    ["inNoPor", "inNoBatch", "inProduk", "inMulai", "inTarget", "inKgCtn", "hsSelesai", "hsCatatan", "cuciMulai", "cuciSelesai", "cuciKet", "dtKategori", "dtDurasi", "dtKet"].forEach(id => {
       const el = document.getElementById(id);
       if (el) el.value = "";
     });
@@ -4087,17 +4100,18 @@
     );
     if (!ok) return;
 
-    window.__recallBatchId = "";
-    window.__recallDraftMeta = {
-      recalled_at: new Date().toISOString(),
-      prev_batch_id: b.id,
-      updated_after_recall: true
-    };
-    const oldHasilShift = state.hasil_shift.filter(h => h.batch_id === b.id);
-    for (const hs of oldHasilShift) {
-      await delDoc("hasil_shift", hs.id);
-    }
-    await delDoc("batches", b.id);
+    // Data lama TIDAK dihapus di sini; baru diganti saat Save berhasil.
+    window.__recallBatchId = b.id;
+    window.__recallDraftMeta = { recalled_at: new Date().toISOString(), updated_after_recall: true };
+
+    // Muat downtime batch ini ke form (termasuk yang tertinggal dari recall versi lama).
+    const dtLama = state.downtimes.filter(d => d.batch_id === b.id || (b.no_batch && d.no_batch === b.no_batch
+      && d.mesin === b.mesin && !state.batches.some(x => x.id === d.batch_id)));
+    const satu = dtLama.length === 1 ? dtLama[0] : null;
+    window.__recallDtId = satu ? satu.id : "";
+    document.getElementById("dtKategori").value = satu ? (satu.kategori || "") : "";
+    document.getElementById("dtDurasi").value = satu ? Number(satu.durasi || 0) : "";
+    document.getElementById("dtKet").value = satu ? (satu.ket || "") : "";
 
     if (b.jenis_input === "cuci_mesin") {
       document.getElementById("modeCuciMesin").checked = true;
@@ -4137,7 +4151,7 @@
     const banner = document.getElementById("recallBanner");
     const bannerText = document.getElementById("recallBannerText");
     if (banner && bannerText) {
-      bannerText.textContent = `${b.no_batch || "-"} · ${b.produk || "Cuci Mesin"} · ${b.mesin} (perubahan saat Save akan menimpa nilai batch ini)`;
+      bannerText.textContent = `${b.no_batch || "-"} · ${b.produk || "Cuci Mesin"} · ${b.mesin} (perubahan saat Save akan menimpa nilai batch ini)${dtLama.length > 1 ? ` · Ada ${dtLama.length} catatan downtime yang tetap tersimpan: revisi di Riwayat Downtime, jangan diisi ulang di sini.` : ""}`;
       banner.classList.remove("hidden");
     }
 
