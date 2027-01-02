@@ -2363,7 +2363,7 @@
 
     document.querySelector("#oeeTable tbody").innerHTML = rows.map(b => {
       const m = hitungMetrik(b);
-      return `<tr><td>${b.no_por||"-"}</td><td>${b.no_batch}</td><td>${b.produk}</td><td>${b.mesin}</td><td>${b.status}</td><td>${fmtDateId(b.tanggal)}</td><td class="right">${m.A!==null?m.A.toFixed(1)+"%":"-"}</td><td class="right">${m.P!==null?m.P.toFixed(1)+"%":"-"}</td><td class="right">${m.Q!==null?m.Q.toFixed(1)+"%":"-"}</td><td class="right">${m.OEE!==null?m.OEE.toFixed(1)+"%":"-"}</td><td class="right">${Number(b.total||0)}</td><td class="right">${Number(b.waste||0)}</td><td class="right">${m.dt}</td></tr>`;
+      return `<tr><td>${b.no_por||"-"}</td><td>${b.no_batch}</td><td>${b.produk}</td><td>${b.mesin}</td><td>${getBatchStatusLabel(b)}</td><td>${fmtDateId(b.tanggal)}</td><td class="right">${m.A!==null?m.A.toFixed(1)+"%":"-"}</td><td class="right">${m.P!==null?m.P.toFixed(1)+"%":"-"}</td><td class="right">${m.Q!==null?m.Q.toFixed(1)+"%":"-"}</td><td class="right">${m.OEE!==null?m.OEE.toFixed(1)+"%":"-"}</td><td class="right">${Number(b.total||0)}</td><td class="right">${Number(b.waste||0)}</td><td class="right">${m.dt}</td></tr>`;
     }).join("") || `<tr><td colspan="13" style="text-align:center;color:var(--muted);">Belum ada batch OK.</td></tr>`;
 
     const ctx = document.getElementById("dtChart");
@@ -3449,7 +3449,7 @@
         ? "Belum Selesai — Lanjut Shift"
         : (b.status_hold === "Hold" || b.hasil === "Hold" ? "Hold"
           : ((b.tgl_selesai === tgl && Number(b.shift_selesai) === shift && b.is_ended) ? "Ended"
-            : (b.status || "Belum Selesai")));
+            : getBatchStatusLabel(b)));
       const ketDt = dtRows.map(d => `${d.kategori || "Downtime"} (${Number(d.durasi || 0)} mnt)`).join("; ");
       const ket = [ketDt, b.validator ? `Validator: ${b.validator}` : "", b.alasan_hold || ""]
         .filter(Boolean).join(" | ");
