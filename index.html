@@ -428,6 +428,69 @@
       }
     }
 
+    .bor-combo { position: relative; }
+    .bor-dropdown {
+      position: absolute;
+      top: calc(100% + 4px);
+      left: 0;
+      right: 0;
+      max-height: 260px;
+      overflow-y: auto;
+      background: var(--surface);
+      border: 1px solid var(--accent);
+      border-radius: 10px;
+      box-shadow: 0 14px 32px rgba(0, 0, 0, 0.45);
+      z-index: 1200;
+      display: none;
+    }
+    .bor-dropdown.open { display: block; }
+    .bor-option {
+      width: 100%;
+      text-align: left;
+      background: transparent;
+      color: var(--text);
+      border: 0;
+      border-bottom: 1px solid var(--border);
+      padding: 8px 11px;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+    .bor-option:last-child { border-bottom: 0; }
+    .bor-option:hover, .bor-option.active {
+      background: var(--surface-2);
+    }
+    .bor-option-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 0.88rem;
+      font-weight: 700;
+      color: var(--accent);
+    }
+    .bor-option-source {
+      font-size: 0.72rem;
+      font-weight: 700;
+      padding: 1px 7px;
+      border-radius: 999px;
+      background: var(--info-bg);
+      color: var(--info-text);
+      flex-shrink: 0;
+    }
+    .bor-option-sub {
+      font-size: 0.79rem;
+      color: var(--muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .bor-empty {
+      padding: 10px 12px;
+      font-size: 0.82rem;
+      color: var(--muted);
+    }
     .cuci-note { display:inline-block; margin-top:3px; font-size:0.92rem; line-height:1.45; font-weight:500; color:var(--text); white-space:normal; min-width:220px; }
   #batchShiftTable td:nth-child(5) { min-width:260px; }
 </style>
@@ -609,7 +672,11 @@
     <div class="card" id="cardMulaiBatch">
       <h2>1. Mulai Batch</h2>
       <div class="grid-4">
-        <div><label>No BOR</label><input type="text" id="inNoPor" placeholder="Input No BOR dari JPT" autocomplete="off" /></div>
+        <div class="bor-combo" id="inNoPorCombo">
+          <label>No BOR</label>
+          <input type="text" id="inNoPor" placeholder="Ketik 4 angka terakhir, mis. 1234" autocomplete="off" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="inNoPorDropdown" />
+          <div id="inNoPorDropdown" class="bor-dropdown" role="listbox"></div>
+        </div>
         <div><label>No Batch</label><input type="text" id="inNoBatch" placeholder="Otomatis dari JPT" /></div>
         <div><label>Produk</label><input type="text" id="inProduk" placeholder="Contoh: Powder Mix 24 x 250 g" /></div>
         <div><label>Mesin Aktual</label><select id="inMesin"></select></div>
@@ -2218,9 +2285,211 @@
   // Tidak bergantung pada ada/tidaknya data lokal di browser.
   document.querySelector('.tab-btn[data-tab="matrix"]')?.click();
 
-  document.getElementById("inNoPor").addEventListener("change", () => isiBatchDariNoBor(true));
-  document.getElementById("inNoPor").addEventListener("keydown", e => {
-    if (e.key === "Enter") { e.preventDefault(); isiBatchDariNoBor(true); }
+  let borCandidates = [];
+  let borActiveIdx = -1;
+
+  function mapMesinFromJpt(mesinJpt) {
+    const raw = String(mesinJpt || "").trim();
+    if (!raw) return "";
+    if (MESIN.includes(raw)) return raw;
+    const up = raw.toUpperCase();
+    if (up === "LEEPACK" || up === "FM11" || up === "FM 11") return "FM 11 (Leepack)";
+    if (up === "MANUAL KEMAS" || up === "MANUAL") return "Manual";
+    if (up === "MASEMA") return "Cartoning";
+    return "";
+  }
+
+  function kumpulkanKandidatBor(query) {
+    const q = String(query || "").trim().toLowerCase();
+    const digitsOnly = q.replace(/[^0-9]/g, "");
+    const map = new Map();
+
+    const addItem = (item) => {
+      const bor = String(item.no_por || "").trim();
+      const batch = normalizeBatchKey(item.no_batch || "");
+      const produk = String(item.produk || "").trim();
+      if (!bor || bor === "-") return;
+      const key = `${bor.toLowerCase()}|${batch.toLowerCase()}|${item.sumber}`;
+      if (!map.has(key)) {
+        map.set(key, {
+          no_por: bor,
+          no_batch: batch,
+          produk,
+          qty: Number(item.qty || 0),
+          mesin: item.mesin || "",
+          sumber: item.sumber,
+          tanggal: item.tanggal || ""
+        });
+      }
+    };
+
+    state.jpt_baris.forEach(r => {
+      if (r.jenis_baris === "estimasi_cuci_mesin") return;
+      if (!r.no_por) return;
+      addItem({
+        no_por: r.no_por,
+        no_batch: r.no_batch,
+        produk: r.produk && r.produk !== "(Tanpa nama produk)" ? r.produk : "",
+        qty: r.qty,
+        mesin: r.mesin,
+        sumber: "JPT",
+        tanggal: r.hari_tanggal || r.tanggal || ""
+      });
+    });
+
+    state.jpr_baris.forEach(r => {
+      if (!r.no_por) return;
+      addItem({
+        no_por: r.no_por,
+        no_batch: r.no_batch,
+        produk: r.nama_produk && r.nama_produk !== "(Tanpa nama produk)" ? r.nama_produk : "",
+        qty: r.qty_actual,
+        mesin: r.mesin,
+        sumber: "JPR",
+        tanggal: r.rencana_kemas ? fmtDateId(r.rencana_kemas) : (r.tanggal_upload ? fmtDateId(r.tanggal_upload) : "")
+      });
+    });
+
+    const list = Array.from(map.values());
+    if (!q) return list.slice(0, 25);
+
+    const scored = [];
+    for (const item of list) {
+      const borLow = item.no_por.toLowerCase();
+      const borDigits = borLow.replace(/[^0-9]/g, "");
+      const batchLow = item.no_batch.toLowerCase();
+      const prodLow = item.produk.toLowerCase();
+
+      let score = 0;
+      if (digitsOnly && borDigits.endsWith(digitsOnly)) score += 100;
+      else if (digitsOnly && borDigits.includes(digitsOnly)) score += 60;
+      if (borLow.endsWith(q)) score += 90;
+      else if (borLow.startsWith(q)) score += 75;
+      else if (borLow.includes(q)) score += 50;
+      if (batchLow.includes(q) || prodLow.includes(q)) score += 25;
+
+      if (score > 0) scored.push({ item, score });
+    }
+
+    scored.sort((a, b) => b.score - a.score || a.item.no_por.localeCompare(b.item.no_por));
+    return scored.slice(0, 25).map(x => x.item);
+  }
+
+  function tutupDropdownBor() {
+    const dd = document.getElementById("inNoPorDropdown");
+    const inp = document.getElementById("inNoPor");
+    if (dd) { dd.classList.remove("open"); dd.innerHTML = ""; }
+    if (inp) inp.setAttribute("aria-expanded", "false");
+    borCandidates = [];
+    borActiveIdx = -1;
+  }
+
+  function pilihKandidatBor(item) {
+    if (!item) return;
+    const inpPor = document.getElementById("inNoPor");
+    const inpBatch = document.getElementById("inNoBatch");
+    const inpProduk = document.getElementById("inProduk");
+    const inpTarget = document.getElementById("inTarget");
+    const inpKgCtn = document.getElementById("inKgCtn");
+    const selMesin = document.getElementById("inMesin");
+
+    inpPor.value = item.no_por;
+    if (item.no_batch && item.no_batch !== "-") inpBatch.value = item.no_batch;
+    if (item.produk) {
+      inpProduk.value = item.produk;
+      inpKgCtn.value = ekstrakKgDariProduk(item.produk) || "";
+    }
+    if (Number(item.qty || 0) > 0) inpTarget.value = Number(item.qty);
+
+    const mappedMesin = mapMesinFromJpt(item.mesin);
+    if (mappedMesin && selMesin && item.sumber === "JPT") selMesin.value = mappedMesin;
+
+    tutupDropdownBor();
+    toast(`BOR ${item.no_por} (${item.sumber}) dipilih — Batch: ${item.no_batch || "-"}, Produk: ${item.produk || "-"}.`);
+  }
+
+  function tampilkanDropdownBor(query) {
+    const dd = document.getElementById("inNoPorDropdown");
+    const inp = document.getElementById("inNoPor");
+    if (!dd || !inp) return;
+
+    const trimmed = String(query || "").trim();
+    if (!trimmed) {
+      tutupDropdownBor();
+      return;
+    }
+
+    borCandidates = kumpulkanKandidatBor(trimmed);
+    borActiveIdx = borCandidates.length ? 0 : -1;
+
+    if (!borCandidates.length) {
+      dd.innerHTML = `<div class="bor-empty">Tidak ada No BOR cocok untuk "${escapeHtml(trimmed)}" pada data JPT/JPR.</div>`;
+      dd.classList.add("open");
+      inp.setAttribute("aria-expanded", "true");
+      return;
+    }
+
+    dd.innerHTML = borCandidates.map((c, idx) => {
+      const metaParts = [
+        c.no_batch && c.no_batch !== "-" ? `Batch: ${c.no_batch}` : "",
+        c.produk || "",
+        c.qty > 0 ? `${Number(c.qty).toLocaleString("id-ID")} kg` : "",
+        c.mesin || ""
+      ].filter(Boolean);
+      return `<button type="button" class="bor-option ${idx === 0 ? "active" : ""}" data-bor-idx="${idx}" role="option">
+        <span class="bor-option-top"><span>${escapeHtml(c.no_por)}</span><span class="bor-option-source">${escapeHtml(c.sumber)}</span></span>
+        <span class="bor-option-sub">${escapeHtml(metaParts.join(" · ") || "Tanpa detail")}</span>
+      </button>`;
+    }).join("");
+
+    dd.classList.add("open");
+    inp.setAttribute("aria-expanded", "true");
+  }
+
+  const inNoPorEl = document.getElementById("inNoPor");
+  const inNoPorDropdownEl = document.getElementById("inNoPorDropdown");
+
+  inNoPorEl.addEventListener("input", e => tampilkanDropdownBor(e.target.value));
+  inNoPorEl.addEventListener("focus", e => {
+    if (e.target.value.trim()) tampilkanDropdownBor(e.target.value);
+  });
+  inNoPorEl.addEventListener("keydown", e => {
+    const dd = document.getElementById("inNoPorDropdown");
+    const isOpen = dd && dd.classList.contains("open");
+    if (e.key === "ArrowDown") {
+      if (!isOpen && inNoPorEl.value.trim()) { tampilkanDropdownBor(inNoPorEl.value); return; }
+      if (borCandidates.length) {
+        e.preventDefault();
+        borActiveIdx = (borActiveIdx + 1) % borCandidates.length;
+        dd.querySelectorAll(".bor-option").forEach((el, i) => el.classList.toggle("active", i === borActiveIdx));
+        dd.querySelectorAll(".bor-option")[borActiveIdx]?.scrollIntoView({ block: "nearest" });
+      }
+    } else if (e.key === "ArrowUp" && isOpen && borCandidates.length) {
+      e.preventDefault();
+      borActiveIdx = (borActiveIdx - 1 + borCandidates.length) % borCandidates.length;
+      dd.querySelectorAll(".bor-option").forEach((el, i) => el.classList.toggle("active", i === borActiveIdx));
+      dd.querySelectorAll(".bor-option")[borActiveIdx]?.scrollIntoView({ block: "nearest" });
+    } else if (e.key === "Escape") {
+      tutupDropdownBor();
+    } else if (e.key === "Enter") {
+      e.preventDefault();
+      if (isOpen && borActiveIdx >= 0 && borCandidates[borActiveIdx]) {
+        pilihKandidatBor(borCandidates[borActiveIdx]);
+      } else {
+        isiBatchDariNoBor(true);
+      }
+    }
+  });
+  inNoPorDropdownEl?.addEventListener("mousedown", e => {
+    const opt = e.target.closest(".bor-option");
+    if (!opt) return;
+    e.preventDefault();
+    const idx = Number(opt.dataset.borIdx);
+    if (Number.isInteger(idx) && borCandidates[idx]) pilihKandidatBor(borCandidates[idx]);
+  });
+  document.addEventListener("click", e => {
+    const combo = document.getElementById("inNoPorCombo");
+    if (combo && !combo.contains(e.target)) tutupDropdownBor();
   });
   document.getElementById("inProduk").addEventListener("input", e => {
     document.getElementById("inKgCtn").value = ekstrakKgDariProduk(e.target.value) || "";
