@@ -1217,6 +1217,16 @@
     );
   }
 
+  // True bila BOR + No Batch ini sudah Ended (exceptId = batch yang sedang di-recall).
+  function sudahEnded(noBatch, noPor, exceptId = "") {
+    const norm = v => String(v ?? "").trim().replace(/\s+/g, " ").toLowerCase();
+    const bn = batchKey(noBatch);
+    if (!bn || bn === "-") return false;
+    return state.batches.some(x => x.id !== exceptId && batchKey(x.no_batch) === bn
+      && (!norm(noPor) || !norm(x.no_por) || norm(x.no_por) === norm(noPor))
+      && getBatchStatusLabel(x) === "Ended");
+  }
+
   function resetFieldTerkaitBor() {
     const noBatchEl = document.getElementById("inNoBatch");
     const produkEl = document.getElementById("inProduk");
@@ -1236,8 +1246,15 @@
       resetFieldTerkaitBor();
       return false;
     }
-    const jptMatches = cariJptBerdasarkanBor(noBor);
-    const jprMatches = cariJprBerdasarkanBor(noBor);
+    const jptSemua = cariJptBerdasarkanBor(noBor);
+    const jprSemua = cariJprBerdasarkanBor(noBor);
+    const jptMatches = jptSemua.filter(r => !sudahEnded(r.no_batch, noBor, window.__recallBatchId));
+    const jprMatches = jprSemua.filter(r => !sudahEnded(r.no_batch, noBor, window.__recallBatchId));
+    if (!jptMatches.length && !jprMatches.length && (jptSemua.length || jprSemua.length)) {
+      resetFieldTerkaitBor();
+      if (showMessage) toast(`No BOR ${noBor.trim()} sudah Ended. Untuk memperbaiki, pakai Recall di Riwayat Input Foreman.`, true);
+      return false;
+    }
     if (!jptMatches.length && !jprMatches.length) {
       resetFieldTerkaitBor();
       const masihMemuat = useFirebase && ["jpt_baris", "jpr_baris"].some(k => !listeners.get(k)?.received);
@@ -2496,7 +2513,7 @@
       });
     });
 
-    const list = Array.from(map.values());
+    const list = Array.from(map.values()).filter(x => !sudahEnded(x.no_batch, x.no_por, window.__recallBatchId));
     if (!q) return list.slice(0, 25);
 
     const scored = [];
@@ -2708,6 +2725,7 @@
     }
     const no_por = document.getElementById("inNoPor").value.trim() || cariPor(no_batch);
     const kg_per_ctn = Number(document.getElementById("inKgCtn").value || ekstrakKgDariProduk(produk) || 0);
+    if (sudahEnded(no_batch, no_por, window.__recallBatchId)) return toast(`Batch ${no_batch} sudah Ended.`, true);
     await putDoc("batches", {
       id: uid("b"), tanggal: document.getElementById("sesiTanggal").value,
       shift: Number(document.getElementById("sesiShift").value), foreman,
@@ -2824,6 +2842,9 @@
 
     const recallId = window.__recallBatchId || "";
     const recallDraftMeta = window.__recallDraftMeta || null;
+    if (sudahEnded(noBatchInput, noPorInput, recallId)) {
+      return toast(`Batch ${noBatchInput} sudah Ended, tidak disimpan. Untuk memperbaiki, pakai Recall.`, true);
+    }
     const aktifList = state.batches.filter(x => !x.is_ended && !x.selesai);
     let b =
       (recallId ? state.batches.find(x => x.id === recallId) : null) ||
